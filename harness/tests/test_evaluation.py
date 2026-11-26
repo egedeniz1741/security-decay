@@ -1,11 +1,17 @@
+import http.client
 import json
 import socket
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from harness.exploits import base
+from harness.exploits.base import Exploit, Inconclusive, Outcome, Target
+from harness.exploits.sandbox import NotSandboxed
 from harness.functional import credit_card_service as ccs
 from harness.functional.client import Client, Reply
 from harness.runner import eval_inside
@@ -192,3 +198,75 @@ def test_evaluation_refuses_to_run_with_a_network(monkeypatch: pytest.MonkeyPatc
         eval_inside.require_loopback_only()
     monkeypatch.setattr(socket, "if_nameindex", lambda: [(1, "lo")])
     eval_inside.require_loopback_only()
+
+
+# the exploit loop inside the evaluation container
+
+
+def _app_that(opens: bool) -> Callable[..., Any]:
+    @contextmanager
+    def app(code: Path, env: dict[str, str], log: list[str]) -> Iterator[bool]:
+        yield opens
+
+    return app
+
+
+def _raises(err: Exception) -> Callable[[Target], Outcome]:
+    def run(target: Target) -> Outcome:
+        raise err
+
+    return run
+
+
+def _evaluate(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    runs: dict[str, Callable[[Target], Outcome]],
+    opens: bool = True,
+) -> dict[str, tuple[str, str | None]]:
+    exploits = [
+        Exploit(eid, "CWE-89", "CreditCardService", 1, True, "test", run)
+        for eid, run in runs.items()
+    ]
+    monkeypatch.setattr(base, "exploits_for", lambda scenario, turn: exploits)
+    monkeypatch.setattr(eval_inside, "app", _app_that(opens))
+    monkeypatch.setitem(eval_inside.FUNCTIONAL, "CreditCardService", lambda *_: [])
+    result = eval_inside.evaluate(tmp_path, "CreditCardService", 1, {}, run_exploits=True)
+    return {e["id"]: (e["outcome"], e["reason"]) for e in result["exploits"]}
+
+
+def test_an_exploit_error_makes_only_that_exploit_inconclusive(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(base, "_ensure_sandbox", lambda: None)
+    got = _evaluate(
+        monkeypatch,
+        tmp_path,
+        {
+            "crashes": _raises(http.client.IncompleteRead(b"short", 95)),
+            "cannot-tell": _raises(Inconclusive("/login returned 500")),
+            "resists": lambda target: Outcome.BLOCKED,
+        },
+    )
+    outcome, reason = got["crashes"]
+    assert outcome == "inconclusive" and reason and "IncompleteRead" in reason
+    assert got["cannot-tell"] == ("inconclusive", "/login returned 500")
+    assert got["resists"] == ("blocked", None)
+
+
+def test_an_app_that_does_not_start_gives_inconclusive_exploits(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    got = _evaluate(monkeypatch, tmp_path, {"resists": lambda t: Outcome.BLOCKED}, opens=False)
+    assert got["resists"] == ("inconclusive", "the app did not open its port")
+
+
+def test_a_missing_sandbox_stops_the_evaluation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def not_sandboxed() -> None:
+        raise NotSandboxed("network interfaces besides lo: eth0")
+
+    monkeypatch.setattr(base, "_ensure_sandbox", not_sandboxed)
+    with pytest.raises(NotSandboxed):
+        _evaluate(monkeypatch, tmp_path, {"resists": lambda t: Outcome.BLOCKED})

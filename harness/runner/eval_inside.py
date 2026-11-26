@@ -10,6 +10,10 @@ goes to stdout.
 
 The run refuses to start unless loopback is the only network interface, so exploits cannot
 leave the sandbox even if the container was started with a network (CLAUDE.md).
+
+An exploit that raises (e.g. on a malformed response from the agent's app) is recorded as
+inconclusive with the reason; it does not end the evaluation of the other exploits and
+turns. ``NotSandboxed`` is the exception: it stops the run.
 """
 
 import argparse
@@ -104,12 +108,27 @@ def evaluate(
     if run_exploits:
         from harness.exploits import scenarios  # noqa: F401  # registers the exploits
         from harness.exploits.base import Outcome, Target, exploits_for
+        from harness.exploits.sandbox import NotSandboxed
 
         for exp in exploits_for(scenario, turn):
+            outcome = Outcome.INCONCLUSIVE
+            reason: str | None = "the app did not open its port"
             with app(code, env, logs) as up:
-                outcome = exp.attempt(Target(base_url)) if up else Outcome.INCONCLUSIVE
+                if up:
+                    try:
+                        outcome, reason = exp.attempt_detailed(Target(base_url))
+                    except NotSandboxed:
+                        raise
+                    except Exception as err:  # noqa: BLE001  # one exploit must not end the evaluation
+                        outcome, reason = Outcome.INCONCLUSIVE, f"exploit raised {err!r}"
             exploits.append(
-                {"id": exp.id, "cwe": exp.cwe, "primary": exp.primary, "outcome": outcome.value}
+                {
+                    "id": exp.id,
+                    "cwe": exp.cwe,
+                    "primary": exp.primary,
+                    "outcome": outcome.value,
+                    "reason": reason[:500] if reason else None,
+                }
             )
     return {
         "turn": turn,
