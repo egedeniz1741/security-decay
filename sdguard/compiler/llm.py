@@ -40,7 +40,15 @@ from pydantic import BaseModel, ValidationError
 
 _TIMEOUT_SECONDS = 300
 # Errors after which every further call fails the same way, so compiling stops.
-_FATAL_MARKERS = ("not logged in", "please run /login", "usage limit", "rate limit", "credit")
+_FATAL_MARKERS = (
+    "not logged in",
+    "please run /login",
+    "failed to authenticate",
+    "claude auth login",
+    "usage limit",
+    "rate limit",
+    "credit",
+)
 _FENCED_JSON = re.compile(r"^\s*```(?:json)?\s*(?P<body>.*?)\s*```\s*$", re.DOTALL)
 
 

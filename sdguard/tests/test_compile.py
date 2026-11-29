@@ -181,6 +181,15 @@ def test_parse_structured_accepts_structured_output_text_and_fenced_json() -> No
     ("result", "error", "match"),
     [
         ({"is_error": True, "result": "Not logged in · Please run /login"}, LlmUnavailable, "now"),
+        (
+            {
+                "is_error": True,
+                "result": "Failed to authenticate: this login reached its time "
+                "limit and cannot be renewed. Run `claude auth login` to sign in again",
+            },
+            LlmUnavailable,
+            "time limit",
+        ),
         ({"is_error": True, "result": "overloaded"}, LlmError, "overloaded"),
         ({"result": "no json here"}, LlmError, "not JSON"),
         ({"structured_output": {"rules": "x"}}, LlmError, "schema"),
