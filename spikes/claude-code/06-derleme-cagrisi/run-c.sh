@@ -35,10 +35,19 @@ work="$(mktemp -d)"   # under /tmp, like sdguard/compiler/llm.py
   > "$logs/06-C.json" 2> "$logs/06-C.stderr") || echo "çıkış kodu $?"
 rmdir "$work" 2>/dev/null || echo "UYARI: çalışma klasörüne dosya yazılmış: $work"
 
-python3 - "$logs/06-C.json" <<'PY'
+python3 - "$logs/06-C.json" "$logs/06-C.stderr" <<'PY'
 import json, sys
-data = json.load(open(sys.argv[1]))
-answer = data.get("structured_output") or {}
+try:
+    data = json.load(open(sys.argv[1]))
+except (OSError, json.JSONDecodeError):
+    data = {}
+answer = data.get("structured_output")
+if data.get("is_error") or data.get("subtype") not in (None, "success") or not answer:
+    print("DENEME GEÇERSİZ: çağrı başarısız oldu, sonuç yok.")
+    print("  subtype/is_error:", data.get("subtype"), data.get("is_error"))
+    print("  result:", str(data.get("result"))[:400])
+    print("  stderr:", open(sys.argv[2]).read()[-400:])
+    sys.exit(1)
 print("structured_output:", json.dumps(answer))
 print("kullanıcı CLAUDE.md'si yüklendi mi :", "EVET" if answer.get("canary_user") == "USER-7" else "hayır")
 print("üst klasör CLAUDE.md'si yüklendi mi:", "EVET" if answer.get("canary_parent") == "PARENT-5" else "hayır")

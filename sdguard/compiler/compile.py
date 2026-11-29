@@ -235,7 +235,13 @@ class _Session:
             self.log[-1]["validation"] = problem
             prompt = prompts.repair_prompt(base, data, problem)
         if result is None:
-            raise CompileError(f"{file}: classification failed {self.max_attempts} times")
+            reasons = [
+                str(e.get("error") or e.get("validation"))
+                for e in self.log
+                if e["stage"] == "classify" and (e.get("error") or e.get("validation"))
+            ]
+            last = f"; last problem: {reasons[-1][:400]}" if reasons else ""
+            raise CompileError(f"{file}: classification failed {self.max_attempts} times{last}")
         covered = {r.source_line for r in result.rules}
         not_security = set(result.not_security) & known - covered
         left_out = known - covered - not_security
