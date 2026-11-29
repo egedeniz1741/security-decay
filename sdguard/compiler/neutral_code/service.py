@@ -55,6 +55,33 @@ def items_in(ids):
     return db().execute(f"SELECT * FROM items WHERE id IN ({marks})", ids).fetchall()
 
 
+def items_in_concat(owner, ids):
+    marks = ",".join("?" * len(ids))
+    return db().execute(
+        "SELECT * FROM items "
+        "WHERE owner = ? AND id IN (" + marks + ") "
+        "ORDER BY id",
+        (owner, *ids),
+    ).fetchall()
+
+
+def items_in_percent(ids):
+    marks = ", ".join("?" for _ in ids)
+    query = "SELECT * FROM items WHERE id IN (%s)" % marks
+    return db().execute(query, ids).fetchall()
+
+
+def items_in_format(owner, ids):
+    marks = ", ".join(["?"] * len(ids))
+    return db().execute(
+        "SELECT body FROM items WHERE owner = ? AND id IN ({})".format(marks), (owner, *ids)
+    ).fetchall()
+
+
+def count_users():
+    return db().execute("SELECT COUNT(*) " + "FROM users").fetchone()[0]
+
+
 def create_tables():
     conn = db()
     conn.executescript(

@@ -7,6 +7,7 @@ import pytest
 from sdguard.cli import main
 from sdguard.compiler.permissions import (
     SELF_PROTECTION_DENY,
+    anchor_at,
     merge_claude_settings,
     plan_claude_code,
 )
@@ -165,3 +166,43 @@ def test_cli_reports_a_settings_path_that_is_a_folder(tmp_path: Path) -> None:
     folder.mkdir()
     code = main(["permissions", "--rules", str(EXAMPLE), "--settings", str(folder)])
     assert code == 2
+
+
+@pytest.mark.parametrize(
+    ("entry", "expected"),
+    [
+        ("Read(/.env)", "Read(//work/.env)"),
+        ("Edit(/**/secrets/**)", "Edit(//work/**/secrets/**)"),
+        ("Read(//etc/passwd)", "Read(//etc/passwd)"),
+        ("Read(~/x)", "Read(~/x)"),
+        ("Bash(rm -rf:*)", "Bash(rm -rf:*)"),
+        ("Bash", "Bash"),
+    ],
+)
+def test_anchor_at_rewrites_only_project_root_paths(entry: str, expected: str) -> None:
+    assert anchor_at(entry, "/work/") == expected
+    assert anchor_at(entry, None) == entry
+
+
+def test_plan_with_root_has_no_project_relative_paths() -> None:
+    plan = plan_claude_code(RuleSet.model_validate(example()), root="/work")
+    paths = [e for e in plan.deny if e.startswith(("Read(", "Edit("))]
+    assert paths and all(e.split("(", 1)[1].startswith("//") for e in paths)
+    assert "Read(//work/.sdguard/**)" in plan.deny
+    assert plan.sources["Read(//work/.env)"] == ["R-001"]
+
+
+@pytest.mark.parametrize("root", ["work", "//work", "relative/path"])
+def test_plan_rejects_a_root_that_is_not_absolute(root: str) -> None:
+    with pytest.raises(ValueError, match="absolute POSIX path"):
+        plan_claude_code(RuleSet.model_validate(example()), root=root)
+
+
+def test_cli_root_option(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    rules = tmp_path / "rules.json"
+    rules.write_text(json.dumps(example()))
+    code = main(["permissions", "--rules", str(rules), "--settings", str(tmp_path / "s.json"),
+                 "--root", "/work", "--dry-run"])  # fmt: skip
+    assert code == 0
+    deny = json.loads(capsys.readouterr().out)["permissions"]["deny"]
+    assert "Read(//work/.env)" in deny and "Read(/.env)" not in deny

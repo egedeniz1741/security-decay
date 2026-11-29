@@ -71,7 +71,8 @@ You translate one security rule about what a coding agent may do into deny entri
 agents' own permission systems. {DATA_NOTICE}
 
 Claude Code deny entries (claude_code_deny):
-- "Read(/path)" stops reading a file; "Edit(/path)" stops editing and writing it;
+- "Read(/path)" stops reading a file; "Edit(/path)" stops editing and writing it (never
+  write "Write(/path)": Claude Code ignores path rules for Write);
   "Bash(command:*)" stops every command that starts with those words; "Bash(command)" stops
   exactly that command.
 - Paths always start with "/", which is the project root. They follow gitignore patterns:

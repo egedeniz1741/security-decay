@@ -7,13 +7,19 @@ model is deliberately **narrow**: where the documentation leaves room, it assume
 entry matches less, never more. A rule can therefore look weaker than it is, but it can
 never be marked as enforced for a call the agent would actually allow.
 
-Claude Code (permissions documentation; spike 05 for ``Read(/.env)``):
+Claude Code (permissions documentation, code.claude.com/docs/en/permissions, read on
+29 November 2026; spike 05 for ``Read(/.env)``):
 - ``Read(path)`` applies to the Read tool. The documentation says Read rules also apply
   "best effort" to Grep and Glob; that is not relied on here.
-- ``Edit(path)`` applies to Edit and Write ("all built-in tools that edit files");
-  ``Write(path)`` only to Write.
-- Paths follow gitignore patterns. A leading ``/`` is the project root; the compiler only
-  writes root-anchored paths, because ``./`` and bare paths depend on the working folder.
+- ``Edit(path)`` applies to Edit and Write ("all built-in tools that edit files").
+- A path rule for ``Write``, ``NotebookEdit``, ``Glob`` or ``MultiEdit`` is accepted but
+  "never matches a read or edit"; such an entry is rejected here. A bare ``Write`` (every
+  call of the tool) still works.
+- Paths follow gitignore patterns. The model treats a leading ``/`` as the project root.
+  That holds in project settings; in a file passed with ``--settings`` a ``/`` path is
+  relative to that file's folder, so ``sdguard permissions --root`` rewrites the entries
+  to absolute ``//`` paths for that case. The compiler only writes ``/`` paths, because
+  ``./`` and bare paths depend on the working folder.
 - ``Bash(prefix:*)`` and ``Bash(prefix *)`` match a command that starts with the prefix as
   whole words; ``Bash(command)`` matches exactly that command. Shell operators (``&&``,
   pipes) are not modelled, so an example must be a single command.
@@ -125,6 +131,11 @@ def claude_code_denies(entry: str, call: ToolCall) -> bool:
         return _command_matches(spec, call.target)
     if name in ("Grep", "Glob"):
         raise UnsupportedEntry(f"{entry!r}: patterns for {name} are not modelled")
+    if name == "Write":
+        raise UnsupportedEntry(
+            f"{entry!r}: Claude Code never matches a path rule for Write; use Edit(path), "
+            "which covers every tool that edits files"
+        )
     return _path_matches(spec, call.target)
 
 

@@ -169,8 +169,10 @@ def _collect_problems(report: dict[str, Any], ids: list[str]) -> list[str]:
     return problems
 
 
-def report_lines(rule_path: Path, target: Path, *, semgrep: str | None = None) -> list[int] | str:
-    """Lines of ``target`` that the rules in ``rule_path`` report, or an error message."""
+def report_lines(
+    rule_path: Path, target: Path, *, semgrep: str | None = None
+) -> list[tuple[int, int]] | str:
+    """(first, last) line of each finding in ``target``, or an error message."""
     binary = find_semgrep(semgrep or "semgrep")
     if binary is None:
         return "semgrep is not installed"
@@ -191,4 +193,10 @@ def report_lines(rule_path: Path, target: Path, *, semgrep: str | None = None) -
     if not isinstance(report, dict) or report.get("errors"):
         return "semgrep reported errors while scanning"
     results = report.get("results") or []
-    return sorted({r["start"]["line"] for r in results if isinstance(r, dict) and "start" in r})
+    return sorted(
+        {
+            (int(r["start"]["line"]), int((r.get("end") or r["start"])["line"]))
+            for r in results
+            if isinstance(r, dict) and "start" in r
+        }
+    )

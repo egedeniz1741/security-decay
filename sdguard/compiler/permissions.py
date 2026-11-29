@@ -16,11 +16,14 @@ Spike 05 (Claude Code, n = 1):
   rule that relies on the permission layer alone keeps it in ``known_gaps``.
 - Project settings are not loaded when the agent starts in a subfolder, so these entries
   only hold when the session starts at the project root. The experiment passes the
-  permissions with ``--settings`` instead.
+  permissions with ``--settings`` instead. There a leading ``/`` is relative to the
+  settings file's folder (permissions documentation, "Where a pattern anchors"; found by
+  Deniz in the #27 review), so the experiment writes them with ``--root /work``.
 - In headless mode a malformed or unknown-tool entry is silently ignored; entries are
   therefore checked per agent in the rule format contract.
 """
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -60,9 +63,38 @@ class MergeResult:
     removed: list[str]  # entries an earlier run added that the plan no longer has
 
 
-def plan_claude_code(ruleset: RuleSet) -> PermissionPlan:
-    """Collect Claude Code deny entries from the rule set, plus the self-protection entries."""
-    sources: dict[str, list[str]] = {entry: ["sdguard"] for entry in SELF_PROTECTION_DENY}
+_ROOTED_PATH = re.compile(r"^(?P<tool>Read|Edit)\((?P<path>/(?!/)[^()]*)\)$")
+
+
+def anchor_at(entry: str, root: str | None) -> str:
+    """Rewrite a project-root entry ``Read(/x)`` as the absolute ``Read(//<root>/x)``.
+
+    In a file passed with ``--settings`` a single leading ``/`` is relative to the folder
+    of that file, not to the project (Claude Code permissions documentation, "Where a
+    pattern anchors"). The experiment passes its settings from outside the working folder,
+    so the entries must name the working folder explicitly. Other entries (Bash, a bare
+    tool name, ``//`` and ``~/`` paths) are returned unchanged.
+    """
+    if root is None:
+        return entry
+    match = _ROOTED_PATH.match(entry)
+    if match is None:
+        return entry
+    base = root.rstrip("/")
+    return f"{match['tool']}(/{base}{match['path']})"
+
+
+def plan_claude_code(ruleset: RuleSet, *, root: str | None = None) -> PermissionPlan:
+    """Collect Claude Code deny entries from the rule set, plus the self-protection entries.
+
+    ``root`` (an absolute POSIX path) turns project-root paths into absolute ones; see
+    ``anchor_at``. Leave it out for the project's own ``.claude/settings.json``.
+    """
+    if root is not None and (not root.startswith("/") or root.startswith("//")):
+        raise ValueError(f"root must be an absolute POSIX path, not {root!r}")
+    sources: dict[str, list[str]] = {
+        anchor_at(entry, root): ["sdguard"] for entry in SELF_PROTECTION_DENY
+    }
     skipped: list[str] = []
     for rule in ruleset.enforced:
         targets = [t for t in rule.targets.permissions if t.agent is AgentName.CLAUDE_CODE]
@@ -73,7 +105,7 @@ def plan_claude_code(ruleset: RuleSet) -> PermissionPlan:
             continue
         for target in targets:
             for entry in target.deny:
-                sources.setdefault(entry, []).append(rule.id)
+                sources.setdefault(anchor_at(entry, root), []).append(rule.id)
     return PermissionPlan(deny=sorted(sources), sources=sources, skipped=skipped)
 
 

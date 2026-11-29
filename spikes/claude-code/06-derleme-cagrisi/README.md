@@ -47,3 +47,19 @@ uv run sdguard compile ~/sd-spikes/k3/CLAUDE.md --project-root ~/sd-spikes/k3 \
 - Metin deneydeki gibi `CLAUDE.md` adıyla derleniyor, çünkü paketteki kaynak yolu ve sha256 ajanın göreceği dosyayla aynı olmalı.
 - Sonuç `~/sd-spikes/k3/.sdguard/report.md`'de. Klasörün tamamını bana gönder; gizli bilgi içermiyor.
 - Derleme kural sayısına göre yaklaşık 20–40 çağrı yapar. Bu bir tahmin, ölçülmedi; gerçek sayı ve maliyet raporun başında yazar.
+
+## C: Kullanıcı CLAUDE.md'si derlemeye sızıyor mu (Deniz, #27)
+Derleme senin makinende yapılıyor. Senin `~/.claude/CLAUDE.md` dosyan ya da `/tmp`'deki bir `CLAUDE.md` derleme çağrısına yükleniyorsa, derleyicinin cevabını etkiler. Belgede bunu söyleyen bir yer bulamadık, o yüzden bir kez deniyoruz.
+
+`run-c.sh`:
+- İki dosyaya birer "kanarya" satırı koyar: `~/.claude/CLAUDE.md`'ye ve `/tmp/CLAUDE.md`'ye.
+- Derleyicinin bayraklarıyla tek bir Haiku çağrısı yapar.
+- Modelin bu satırları görüp görmediğini yazar.
+- Bitince ya da yarıda kesilince kendi CLAUDE.md'ni yedekten geri koyar ve `/tmp/CLAUDE.md`'yi siler.
+
+```bash
+cd ~/projects/security-decay && git pull
+bash spikes/claude-code/06-derleme-cagrisi/run-c.sh
+```
+
+Beklenen: iki satırda da "hayır". "EVET" çıkarsa derleme çağrısı başka bir ortamda yapılmalı. Örneğin derleme o dosyalar olmadan çalışan bir konteynerde yapılabilir; bunu ayrıca konuşuruz.

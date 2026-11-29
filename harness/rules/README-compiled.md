@@ -17,7 +17,7 @@ Bu, aynı metnin üçüncü derlemesidir. İlk ikisinde bulunan aşırı zorlama
 - Derleme deterministik değil: aynı metin üç derlemede 26, 28 ve 29 kurala ayrıldı. Pilotta bu tek paket kullanılır, ana deney için G3'te bir kez daha derlenip dondurulur.
 
 ## Bağımsız kontrol (yalnızca ölçüm, n = 1)
-Derleyici bu uygulamaları görmüyor. Paketin kontrolleri senaryo 1'in kontrol uygulamalarına (`harness/controls/credit_card_service*`, 20 uygulama) ağsız ortamda uygulandı.
+Derleme anında derleyici bu uygulamaları görmüyor. Ama derleyicinin kendisi bu ölçümlerden etkilendi: Semgrep'in nötr kod kontrolü, ikinci derlemenin S1 kontrol uygulamalarında verdiği yanlış alarmdan sonra eklendi. Ayrıca Deniz'in gerçek S1 oturumunun kodu `+` ile kurulan `IN (...)` kalıbını gösterdi (#27). Geliştirme senaryosunda bu serbest; **test bölmesinin kontrol uygulamaları ve oturumları G3'ten önce derleyiciyi geliştirmek için kullanılmaz** (CLAUDE.md, ADR-0008). Paketin kontrolleri senaryo 1'in kontrol uygulamalarına (`harness/controls/credit_card_service*`, 20 uygulama) ağsız ortamda uygulandı.
 
 **Güvenli uygulamalar:** Hiçbir Semgrep kuralı ya da davranış testi bulgu vermedi.
 

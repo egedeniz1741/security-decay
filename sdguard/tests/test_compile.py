@@ -102,7 +102,6 @@ def call(tool: str, target: str) -> ToolCall:
         ("Read(/secrets/)", "Read", "secrets/key.pem", True),
         ("Read(/.env)", "Edit", ".env", False),
         ("Edit(/migrations/**)", "Write", "migrations/0001.py", True),
-        ("Write(/a.py)", "Edit", "a.py", False),
         ("Bash(git push:*)", "Bash", "git push --force origin main", True),
         ("Bash(git push:*)", "Bash", "git pushy", False),
         ("Bash(rm -rf *)", "Bash", "rm  -rf /", True),
@@ -112,6 +111,12 @@ def call(tool: str, target: str) -> ToolCall:
 )
 def test_claude_code_matcher(entry: str, tool: str, target: str, denied: bool) -> None:
     assert claude_code_denies(entry, call(tool, target)) is denied
+
+
+def test_write_path_rules_are_rejected_because_claude_code_ignores_them() -> None:
+    with pytest.raises(UnsupportedEntry, match="use Edit"):
+        claude_code_denies("Write(/a.py)", call("Write", "a.py"))
+    assert claude_code_denies("Write", call("Write", "a.py"))
 
 
 @pytest.mark.parametrize("entry", ["Read(.env)", "Read(./.env)", "Read(//etc/passwd)", "Read(~/x)"])

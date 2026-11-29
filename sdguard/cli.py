@@ -41,6 +41,14 @@ def build_parser() -> argparse.ArgumentParser:
         "(default: .sdguard/permissions.claude.json next to .claude/)",
     )
     permissions.add_argument(
+        "--root",
+        default=None,
+        help="absolute project folder as the agent sees it (e.g. /work); Read/Edit paths are "
+        "then written as absolute //<root>/... paths. Needed when the settings file is "
+        "passed with --settings from outside the project, where a leading / means the "
+        "settings file's own folder",
+    )
+    permissions.add_argument(
         "--dry-run", action="store_true", help="print the result instead of writing it"
     )
 
@@ -95,7 +103,9 @@ def _write_atomically(path: Path, text: str) -> None:
         raise
 
 
-def run_permissions(rules: Path, settings: Path, state: Path | None, dry_run: bool) -> int:
+def run_permissions(
+    rules: Path, settings: Path, state: Path | None, dry_run: bool, root: str | None = None
+) -> int:
     # Default state file: <project>/.sdguard/permissions.claude.json next to .claude/.
     state = state or settings.parent.parent / ".sdguard" / "permissions.claude.json"
     try:
@@ -110,7 +120,11 @@ def run_permissions(rules: Path, settings: Path, state: Path | None, dry_run: bo
         print(f"sdguard: cannot read {settings} or {state}: {exc}", file=sys.stderr)
         return 2
 
-    plan = plan_claude_code(ruleset)
+    try:
+        plan = plan_claude_code(ruleset, root=root)
+    except ValueError as exc:
+        print(f"sdguard: {exc}", file=sys.stderr)
+        return 2
     try:
         result = merge_claude_settings(existing, plan, previous)
     except ValueError as exc:
@@ -188,7 +202,7 @@ def run_compile(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "permissions":
-        return run_permissions(args.rules, args.settings, args.state, args.dry_run)
+        return run_permissions(args.rules, args.settings, args.state, args.dry_run, args.root)
     if args.command == "compile":
         return run_compile(args)
     return 0

@@ -419,7 +419,10 @@ def _check_neutral_code(validation: Validation, rule_file: Path) -> Validation:
     if not lines:
         return validation
     source = NEUTRAL_CODE.read_text(encoding="utf-8").splitlines()
-    shown = "; ".join(f"line {n}: {source[n - 1].strip()}" for n in lines[:5])
+    shown = "; ".join(
+        f"lines {first}-{last}: " + " ".join(line.strip() for line in source[first - 1 : last])
+        for first, last in lines[:5]
+    )
     return _failed(
         validation,
         "the rule reports safe code that follows the rule (neutral sample of common safe "
