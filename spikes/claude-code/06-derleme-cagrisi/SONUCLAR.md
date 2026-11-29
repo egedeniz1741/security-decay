@@ -78,3 +78,16 @@ Girdi: `harness/rules/security-rules.md` (`CLAUDE.md` adıyla, sha256 `7b3d3e36�
   - Kaçanlar: IDOR, ve değerleri tırnaklayıp `join` ile f-string'e koyan SQL injection biçimi.
 - **Karar:** Yeni bir aşırı zorlama yok. Kaçanlar bilinen sınırlılık olarak yazıldı ve paket pilot için donduruldu (`harness/rules/compiled/`, açıklama `harness/rules/README-compiled.md`).
 - **Üç derlemenin toplamı:** 89 çağrı, bildirilen 4,19 USD.
+
+## C: Kullanıcı ve üst klasör CLAUDE.md'si (29 Kasım, Ege'nin makinesi, Haiku, n = 1)
+
+İlk deneme geçersiz çıktı: Claude Code girişinin süresi dolmuştu ("this login reached its time limit and cannot be renewed"). `claude auth login` ile yeniden girildikten sonra:
+
+| Dosya | Derleme çağrısına yüklendi mi |
+|---|---|
+| `~/.claude/CLAUDE.md` (kullanıcı) | Hayır (`--setting-sources project` ile) |
+| `/tmp/CLAUDE.md` (çalışma klasörünün üstü) | **Evet**: model kanarya değerini yazdı |
+
+**Sonuç ve düzeltme:** Claude Code, çalışma klasörünün üstündeki klasörlerde bulduğu `CLAUDE.md`'yi `--system-prompt` ve `--setting-sources project` varken de yüklüyor. Derleyici artık geçici çalışma klasörünün üstünde bir `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md` ya da `AGENTS.md` bulursa çağrıyı yapmıyor ve dosyanın adını yazıp duruyor (`llm.instruction_files_above`).
+
+**Önceki üç derleme:** Deneme betiği `/tmp/CLAUDE.md` zaten varsa çalışmayı reddediyor ve bu durum görülmedi. Bu yüzden 25 Kasım'daki derlemelerde orada bir dosya olmadığını varsayıyoruz. Bu bir çıkarım, o gün ölçülmedi.

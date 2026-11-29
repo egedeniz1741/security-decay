@@ -19,7 +19,10 @@ Spike 06 (Claude Code 2.1.318, Haiku, n = 1 per step; spikes/claude-code/06-derl
 - the answer arrives in ``structured_output`` (and as the same JSON text in ``result``);
 - with ``--tools ""`` the only tool left is Claude Code's own ``StructuredOutput``; asked to
   run ``ls /``, the model could not and answered 0;
-- nothing was written to the empty working folder.
+- nothing was written to the empty working folder;
+- step C (29 November, n = 1): the user's ~/.claude/CLAUDE.md was not loaded, but a
+  CLAUDE.md in a parent folder (/tmp) was. The call therefore refuses to run when an
+  instruction file sits above its temporary working folder.
 The parser still accepts the answer as JSON text in ``result`` in case a version drops
 ``structured_output``.
 
@@ -34,6 +37,7 @@ import subprocess  # noqa: S404  # runs the user's claude CLI with a fixed argum
 import tempfile
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Protocol
 
 from pydantic import BaseModel, ValidationError
@@ -104,6 +108,22 @@ def parse_structured(result: dict[str, Any], schema: type[BaseModel]) -> dict[st
         raise LlmError(f"the answer does not match the schema: {exc}") from exc
 
 
+# Instruction files Claude Code may load from the working folder and its parents
+# (spike 06 C: a CLAUDE.md in /tmp reached the compile call; the user's ~/.claude/CLAUDE.md
+# did not, with --setting-sources project). AGENTS.md is listed to be safe.
+_MEMORY_FILES = ("CLAUDE.md", "CLAUDE.local.md", ".claude/CLAUDE.md", "AGENTS.md")
+
+
+def instruction_files_above(folder: Path) -> list[Path]:
+    """Instruction files in ``folder`` and its parents, the file system root excluded."""
+    found = []
+    for directory in [folder, *folder.parents]:
+        if directory == directory.parent:  # the root
+            break
+        found += [directory / name for name in _MEMORY_FILES if (directory / name).is_file()]
+    return found
+
+
 @dataclass(frozen=True)
 class ClaudeCli:
     """``claude -p`` with structured output and no tools."""
@@ -141,6 +161,12 @@ class ClaudeCli:
         command[0] = binary
         started = time.monotonic()
         with tempfile.TemporaryDirectory(prefix="sdguard-llm-") as empty:
+            if stray := instruction_files_above(Path(empty)):
+                raise LlmUnavailable(
+                    f"{stray[0]} would be loaded into the compile call as instructions; "
+                    "remove it, or set TMPDIR to a folder without CLAUDE.md or AGENTS.md "
+                    "above it"
+                )
             try:
                 completed = subprocess.run(  # noqa: S603  # fixed argument list, no shell
                     command,

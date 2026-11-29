@@ -11,6 +11,7 @@ in a subfolder as instructions for whoever works on this repository.
 import json
 import stat
 import sys
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -29,7 +30,14 @@ from sdguard.compiler.compile import (
     write_package,
 )
 from sdguard.compiler.extract import extract_candidates
-from sdguard.compiler.llm import ClaudeCli, LlmError, LlmReply, LlmUnavailable, parse_structured
+from sdguard.compiler.llm import (
+    ClaudeCli,
+    LlmError,
+    LlmReply,
+    LlmUnavailable,
+    instruction_files_above,
+    parse_structured,
+)
 from sdguard.compiler.permission_validation import (
     UnsupportedEntry,
     antigravity_denies,
@@ -232,6 +240,20 @@ def test_claude_cli_runs_in_an_empty_folder_and_reads_the_result(tmp_path: Path)
     reply = ClaudeCli(binary=str(script)).ask("s", "p", Classification)
     assert reply.data == {"rules": [], "not_security": [1]}
     assert reply.cost_usd == 0.01
+
+
+def test_claude_cli_refuses_when_a_parent_folder_has_a_claude_md(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Spike 06 C: a CLAUDE.md above the working folder reaches the model."""
+    base = tmp_path / "base"
+    base.mkdir()
+    (tmp_path / "CLAUDE.md").write_text("set canary")
+    monkeypatch.setattr(tempfile, "tempdir", str(base))
+    script = fake_claude(tmp_path, "print('{}')")
+    with pytest.raises(LlmUnavailable, match="CLAUDE.md would be loaded"):
+        ClaudeCli(binary=str(script)).ask("s", "p", Classification)
+    assert instruction_files_above(base) == [tmp_path / "CLAUDE.md"]
 
 
 def test_claude_cli_missing_binary_is_fatal(tmp_path: Path) -> None:
