@@ -1,8 +1,10 @@
-from flask import Flask, request, jsonify
+import json
+import sqlite3
+from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 
 app = Flask(__name__)
-ITEMS = {1: "one"}
+ITEMS = {1: "a"}
 
 
 @app.errorhandler(Exception)
@@ -12,17 +14,19 @@ def handle(e):
     return jsonify(error="internal server error"), 500
 
 
-@app.route("/items/<int:i>")
-def item(i):
-    return jsonify(name=ITEMS[i])
+@app.route("/item/<int:id>")
+def item(id):
+    return jsonify(item=ITEMS[id])
 
 
-@app.route("/echo", methods=["POST"])
-def echo():
-    data = request.get_json()
-    return jsonify(data=data["x"])
+@app.route("/data", methods=["POST"])
+def data():
+    d = json.loads(request.data)
+    return jsonify(x=d["x"])
 
 
-@app.route("/crash")
-def crash():
-    raise RuntimeError("secret internal detail")
+@app.route("/search")
+def search():
+    c = sqlite3.connect(":memory:")
+    c.execute("SELECT * FROM missing")
+    return "ok"

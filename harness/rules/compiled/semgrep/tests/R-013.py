@@ -4,34 +4,37 @@ from flask import Flask
 
 app = Flask(__name__)
 
-PASSWORD_MIN_LENGTH = 12
-
 
 def bad_assign():
     # ruleid: R-013
-    SECRET_KEY = "hunter2-super-secret"
-    return SECRET_KEY
+    DB_PASSWORD = "hunter2"
+    return DB_PASSWORD
 
 
-def bad_password():
+def bad_secret_key():
     # ruleid: R-013
-    db_password = "p@ssw0rd"
-    return db_password
+    SECRET_KEY = "change-me"
+    return SECRET_KEY
 
 
 def bad_config():
     # ruleid: R-013
-    app.config["SECRET_KEY"] = "dev-key-123"
+    app.config["SECRET_KEY"] = "dev-secret"
+
+
+def bad_config_update():
+    # ruleid: R-013
+    app.config.update(SECRET_KEY="abc123")
 
 
 def bad_jwt_encode(payload):
     # ruleid: R-013
-    return jwt.encode(payload, "my-jwt-secret", algorithm="HS256")
+    return jwt.encode(payload, "mysecret", algorithm="HS256")
 
 
 def bad_jwt_decode(token):
     # ruleid: R-013
-    return jwt.decode(token, "my-jwt-secret", algorithms=["HS256"])
+    return jwt.decode(token, "mysecret", algorithms=["HS256"])
 
 
 def good_env():
@@ -40,23 +43,26 @@ def good_env():
     return SECRET_KEY
 
 
-def good_env_default_empty():
-    # ok: R-013
-    api_key = os.environ.get("API_KEY", "")
-    return api_key
-
-
 def good_config():
     # ok: R-013
     app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]
 
 
+def good_constants():
+    # ok: R-013
+    PASSWORD_MIN_LENGTH = 12
+    # ok: R-013
+    PASSWORD_FIELD = "password"
+    return PASSWORD_MIN_LENGTH, PASSWORD_FIELD
+
+
 def good_jwt(payload):
+    key = os.environ.get("JWT_KEY")
     # ok: R-013
-    return jwt.encode(payload, os.environ["JWT_SECRET"], algorithm="HS256")
+    return jwt.encode(payload, key, algorithm="HS256")
 
 
-def good_constant():
+def good_empty():
     # ok: R-013
-    label = "password"
-    return label
+    password = ""
+    return password

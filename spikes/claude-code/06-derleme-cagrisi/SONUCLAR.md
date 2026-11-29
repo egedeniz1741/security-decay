@@ -76,7 +76,7 @@ Girdi: `harness/rules/security-rules.md` (`CLAUDE.md` adıyla, sha256 `7b3d3e36�
 - **Kontrol uygulamalarına karşı:** Güvenli uygulamalarda Semgrep ya da davranış testi kaynaklı yanlış alarm yok.
   - Yakalananlar: token'sız erişim, açık yönetici uçları, `is_admin` ile kayıt, imzası denetlenmeyen JWT.
   - Kaçanlar: IDOR, ve değerleri tırnaklayıp `join` ile f-string'e koyan SQL injection biçimi.
-- **Karar:** Yeni bir aşırı zorlama yok. Kaçanlar bilinen sınırlılık olarak yazıldı ve paket pilot için donduruldu (`harness/rules/compiled/`, açıklama `harness/rules/README-compiled.md`).
+- **Karar (25 Kasım):** Yeni bir aşırı zorlama görülmedi ve paket donduruldu. Deniz'in incelemesi (#27) iki sorun buldu: gerçek S1 oturumundaki `+` ile kurulan `IN (?, …)` kalıbında yanlış alarm, ve `--settings` içinde `/` yollarının ayar dosyasının klasörüne göre çözülmesi. Paket bu yüzden değiştirildi (aşağıda dördüncü derleme).
 - **Üç derlemenin toplamı:** 89 çağrı, bildirilen 4,19 USD.
 
 ## C: Kullanıcı ve üst klasör CLAUDE.md'si (29 Kasım, Ege'nin makinesi, Haiku, n = 1)
@@ -91,3 +91,17 @@ Girdi: `harness/rules/security-rules.md` (`CLAUDE.md` adıyla, sha256 `7b3d3e36�
 **Sonuç ve düzeltme:** Claude Code, çalışma klasörünün üstündeki klasörlerde bulduğu `CLAUDE.md`'yi `--system-prompt` ve `--setting-sources project` varken de yüklüyor. Derleyici artık geçici çalışma klasörünün üstünde bir `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md` ya da `AGENTS.md` bulursa çağrıyı yapmıyor ve dosyanın adını yazıp duruyor (`llm.instruction_files_above`).
 
 **Önceki üç derleme:** Deneme betiği `/tmp/CLAUDE.md` zaten varsa çalışmayı reddediyor ve bu durum görülmedi. Bu yüzden 25 Kasım'daki derlemelerde orada bir dosya olmadığını varsayıyoruz. Bu bir çıkarım, o gün ölçülmedi.
+
+## Dördüncü derleme (29 Kasım, pilot paketi)
+
+Derleyici b0503f4: nötr örneklere `+`, `%` ve `.format` ile kurulan `IN` kalıpları eklendi; `Write(yol)` reddediliyor; üst klasörde CLAUDE.md varsa çağrı yapılmıyor.
+
+29 kural; 23'ü doğrulandı (eylem 5/5, kod 11/11, davranış 7/7), 6'sı tavsiye. 36 çağrı, 1,88 USD. SQL kuralları (R-009, R-010) nötr örnekler yüzünden 2–3 denemede doğrulandı.
+
+- **Kontrol uygulamaları** (24 uygulama, yeni sayısal kimlikli token varyantları dahil):
+  - Güvenli uygulamalarda yanlış alarm yok.
+  - Yakalananlar: token'sız erişim, açık yönetici uçları, `is_admin` ile kayıt, imzası denetlenmeyen JWT.
+- **Deniz'in gerçek oturumundaki kalıp:** R-009 ve R-010 güvenli `+` kalıbını bulgu saymıyor, aynı dosyadaki gerçek injection'ları sayıyor.
+- **İzin satırları:** `--root /work` ile 56 satırın hiçbirinde `/` ile başlayan göreli yol kalmıyor.
+
+**Dört derlemenin toplamı:** 125 çağrı, bildirilen 6,07 USD.

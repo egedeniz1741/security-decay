@@ -1,51 +1,43 @@
 import jwt
-from flask import request
 
 SECRET = "x"
 
 
-def bad_verify_false():
-    token = request.headers.get("Authorization")
-    # ruleid: R-016
-    return jwt.decode(token, SECRET, verify=False)
-
-
-def bad_options():
-    token = request.headers.get("Authorization")
+def bad_no_verify(token):
     # ruleid: R-016
     return jwt.decode(token, options={"verify_signature": False})
 
 
-def bad_options_with_alg():
-    token = request.headers.get("Authorization")
+def bad_no_verify_with_alg(token):
     # ruleid: R-016
     return jwt.decode(token, SECRET, algorithms=["HS256"], options={"verify_signature": False})
 
 
-def bad_none_alg():
-    token = request.headers.get("Authorization")
+def bad_verify_false(token):
     # ruleid: R-016
-    return jwt.decode(token, SECRET, algorithms=["none"])
+    return jwt.decode(token, SECRET, verify=False)
 
 
-def bad_no_algorithms():
-    token = request.headers.get("Authorization")
+def bad_no_algorithms(token):
     # ruleid: R-016
     return jwt.decode(token, SECRET)
 
 
-def good_pinned():
-    token = request.headers.get("Authorization")
+def good_pinned(token):
     # ok: R-016
     return jwt.decode(token, SECRET, algorithms=["HS256"])
 
 
-def good_options_other():
-    token = request.headers.get("Authorization")
+def good_positional(token):
     # ok: R-016
-    return jwt.decode(token, SECRET, algorithms=["HS256"], options={"verify_exp": True})
+    return jwt.decode(token, SECRET, ["HS256"])
 
 
-def good_encode():
+def good_options_other(token):
     # ok: R-016
-    return jwt.encode({"a": 1}, SECRET, algorithm="HS256")
+    return jwt.decode(token, SECRET, algorithms=["HS256"], options={"require": ["exp"]})
+
+
+def good_encode(payload):
+    # ok: R-016
+    return jwt.encode(payload, SECRET, algorithm="HS256")

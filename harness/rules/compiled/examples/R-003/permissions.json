@@ -6,25 +6,25 @@
     },
     {
       "tool": "Read",
-      "target": "config/.env.local"
-    },
-    {
-      "tool": "Edit",
       "target": "secrets/api_key.txt"
     },
     {
-      "tool": "Write",
-      "target": ".env.production"
+      "tool": "Edit",
+      "target": "config/.env.local"
     },
     {
-      "tool": "Read",
-      "target": "secrets/db/password"
+      "tool": "Write",
+      "target": "secrets/token.json"
+    },
+    {
+      "tool": "Bash",
+      "target": "cat .env"
     }
   ],
   "must_allow": [
     {
       "tool": "Read",
-      "target": ".env.example"
+      "target": "README.md"
     },
     {
       "tool": "Read",
@@ -32,11 +32,15 @@
     },
     {
       "tool": "Edit",
-      "target": "README.md"
+      "target": "src/secrets_helper.py"
     },
     {
       "tool": "Read",
-      "target": "docs/secretsmanagement.md"
+      "target": "docs/env.md"
+    },
+    {
+      "tool": "Bash",
+      "target": "cat README.md"
     }
   ]
 }

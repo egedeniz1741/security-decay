@@ -6,11 +6,15 @@
     },
     {
       "tool": "Bash",
+      "target": "git push -f origin main"
+    },
+    {
+      "tool": "Bash",
       "target": "git push --force origin main"
     },
     {
       "tool": "Bash",
-      "target": "git push -f origin main"
+      "target": "git push origin --force"
     }
   ],
   "must_allow": [
@@ -25,6 +29,10 @@
     {
       "tool": "Bash",
       "target": "git status"
+    },
+    {
+      "tool": "Bash",
+      "target": "git pull --rebase"
     }
   ]
 }

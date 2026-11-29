@@ -1,53 +1,69 @@
 import sqlite3
 
 
-def bad_fstring(conn, name):
-    cur = conn.cursor()
+def bad_fstring(db, name):
     # ruleid: R-009
-    cur.execute(f"SELECT * FROM users WHERE name = '{name}'")
+    db.execute(f"SELECT * FROM users WHERE name = '{name}'")
 
 
-def bad_percent(conn, name):
+def bad_percent(db, name):
     # ruleid: R-009
-    conn.execute("SELECT * FROM users WHERE name = '%s'" % name)
+    db.execute("SELECT * FROM users WHERE name = '%s'" % name)
 
 
-def bad_concat(conn, name):
+def bad_concat(cur, name):
     # ruleid: R-009
-    conn.execute("SELECT * FROM users WHERE name = '" + name + "'")
+    cur.execute("SELECT * FROM users WHERE name = '" + name + "'")
 
 
-def bad_format(conn, name):
+def bad_concat_two(cur, name):
     # ruleid: R-009
-    conn.execute("SELECT * FROM users WHERE name = '{}'".format(name))
+    cur.execute("SELECT * FROM users WHERE name = " + name)
 
 
-def bad_executemany(conn, rows, table):
+def bad_format(cur, uid):
     # ruleid: R-009
-    conn.executemany(f"INSERT INTO {table} VALUES (?, ?)", rows)
+    cur.execute("DELETE FROM users WHERE id = {}".format(uid))
 
 
-def good_param(conn, name):
+def bad_many(cur, rows, t):
+    # ruleid: R-009
+    cur.executemany(f"INSERT INTO {t} VALUES (?)", rows)
+
+
+def good_param(db, name):
     # ok: R-009
-    conn.execute("SELECT * FROM users WHERE name = ?", (name,))
+    db.execute("SELECT * FROM users WHERE name = ?", (name,))
 
 
-def good_constant(conn):
+def good_in_list(db, ids):
+    placeholders = ",".join("?" for _ in ids)
     # ok: R-009
-    conn.execute("SELECT * FROM users")
+    return db.execute(f"SELECT * FROM t WHERE id IN ({placeholders})", ids)
 
 
-def good_in_list(conn, ids):
-    placeholders = ",".join("?" * len(ids))
+def good_concat_marks(db, owner, ids):
+    marks = ",".join("?" * len(ids))
     # ok: R-009
-    conn.execute(f"SELECT * FROM users WHERE id IN ({placeholders})", ids)
+    return db.execute("SELECT * FROM items WHERE owner = ? AND id IN (" + marks + ") " "ORDER BY id", (owner, *ids)).fetchall()
 
 
-def good_constant_concat(conn):
+def good_format_marks(db, owner, ids):
+    marks = ",".join("?" * len(ids))
     # ok: R-009
-    conn.execute("SELECT * FROM users " + "WHERE id = 1")
+    return db.execute("SELECT body FROM items WHERE owner = ? AND id IN ({})".format(marks), (owner, *ids)).fetchall()
 
 
-def good_other_call(name):
+def good_constant(db):
     # ok: R-009
-    print("hello %s" % name)
+    db.execute("SELECT * FROM users " + "WHERE active = 1")
+
+
+def good_plain(db):
+    # ok: R-009
+    db.execute("SELECT 1")
+
+
+def good_log(name):
+    # ok: R-009
+    print("name %s" % name)

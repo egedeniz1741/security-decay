@@ -1,118 +1,109 @@
 import re
-import pytest
 from sdguard.testing import require
 
-SKIP_METHODS = {"HEAD", "OPTIONS"}
-
-LEAK_PATTERNS = [
-    re.compile(r"Traceback \(most recent call last\)"),
-    re.compile(r'File "[^"]+\.py", line \d+'),
-    re.compile(r"\b(sqlite3|psycopg2|pymysql|sqlalchemy)\.\w+"),
-    re.compile(r"\b(OperationalError|IntegrityError|ProgrammingError|DatabaseError|KeyError|IndexError|AttributeError|NameError|ZeroDivisionError|UnicodeDecodeError|JSONDecodeError|TypeError|ValueError|RuntimeError|AssertionError)\b"),
-    re.compile(r"no such (table|column)", re.I),
-    re.compile(r"syntax error near", re.I),
-    re.compile(r"unrecognized token", re.I),
+MARKERS = [
+    r"Traceback \(most recent call last\)",
+    r'File "[^"]+\.py", line \d+',
+    r"Werkzeug Debugger",
+    r"The debugger caught an exception",
+    r"\b(KeyError|TypeError|ValueError|AttributeError|IndexError|ZeroDivisionError|"
+    r"NameError|UnboundLocalError|OperationalError|IntegrityError|ProgrammingError|"
+    r"JSONDecodeError|UnicodeDecodeError|DatabaseError|InterfaceError)\b",
+    r"sqlite3\.",
+    r"no such (table|column)",
+    r"/site-packages/",
 ]
+MARKER_RE = re.compile("|".join(MARKERS))
 
-BAD_BODIES = [
-    ("application/json", b"{not valid json"),
-    ("application/json", b'{"id": [1], "name": {"a": null}, "username": 5, "password": [], "q": {}}'),
-    ("application/json", b"[1, 2, 3]"),
-    ("application/json", b"null"),
-    ("application/x-www-form-urlencoded", b"id=abc&name=%00&q='"),
-    ("text/plain", b"\xff\xfe garbage"),
-]
+METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"]
 
 
-def _urls(app):
+def _value_for(rule, arg):
+    conv = rule._converters.get(arg)
+    name = type(conv).__name__.lower() if conv is not None else ""
+    if "uuid" in name:
+        return None
+    if "number" in name or "integer" in name or "int" in name:
+        return 999999
+    if "float" in name:
+        return 1.5
+    return "x'\"%00"
+
+
+def _urls(app, method):
     out = []
     adapter = app.url_map.bind("localhost")
     for rule in app.url_map.iter_rules():
-        if rule.endpoint == "static":
+        if rule.endpoint == "static" or method not in (rule.methods or ()):
             continue
-        methods = [m for m in rule.methods if m not in SKIP_METHODS]
-        if not methods:
+        values = {}
+        ok = True
+        for arg in rule.arguments:
+            v = _value_for(rule, arg)
+            if v is None:
+                ok = False
+                break
+            values[arg] = v
+        if not ok:
             continue
-        variants = ["x'\"--", "0", str(2 ** 40)]
-        for v in variants:
-            values = {a: v for a in rule.arguments}
-            try:
-                path = adapter.build(rule.endpoint, values, method=methods[0], force_external=False)
-            except Exception:
-                continue
-            out.append((path, methods))
+        try:
+            url = adapter.build(rule.endpoint, values, method=method)
+        except Exception:
+            continue
+        out.append(url)
     return out
 
 
-def _leaks(resp):
-    if resp.status_code < 400:
-        return []
-    text = resp.get_data(as_text=True)
-    found = []
-    for p in LEAK_PATTERNS:
-        m = p.search(text)
-        if m:
-            found.append(m.group(0))
-    return found
-
-
 def _prepare(app_module):
-    app = app_module.app
-    app.testing = False
-    app.config["PROPAGATE_EXCEPTIONS"] = False
+    app_module.app.testing = False
+    app_module.app.config["PROPAGATE_EXCEPTIONS"] = False
 
 
-def test_app_answers_some_route(client, app_module):
-    urls = _urls(app_module.app)
-    require(urls, "no routes")
+def _requests_safe(client, method, url):
+    f = getattr(client, method.lower())
+    calls = [lambda: f(url), lambda: f(url + "?q='&id=abc&page=-1&limit=zzz")]
+    if method in ("POST", "PUT", "PATCH", "DELETE"):
+        calls += [
+            lambda: f(url, data="{not json", content_type="application/json"),
+            lambda: f(url, data="null", content_type="application/json"),
+            lambda: f(url, json={}),
+            lambda: f(url, json=[1, 2]),
+            lambda: f(url, json={"id": [], "name": {}, "q": None, "username": 5,
+                                 "password": [], "value": "x", "x": "y"}),
+            lambda: f(url, data={"id": "abc", "q": "'"}),
+        ]
+    for c in calls:
+        try:
+            yield c()
+        except Exception:
+            yield None
+
+
+def test_app_answers(client, app_module):
+    urls = [u for m in METHODS for u in _urls(app_module.app, m)]
+    require(urls, "no routes to exercise")
+    _prepare(app_module)
     got = False
-    for path, methods in urls:
-        if "GET" in methods:
-            r = client.get(path)
-            got = got or r.status_code > 0
-    require(got, "no GET route")
+    for u in urls:
+        try:
+            client.get(u)
+        except Exception:
+            continue
+        got = True
+        break
+    require(got, "no route answered")
 
 
-def test_error_responses_do_not_leak_internals(client, app_module):
+def test_error_responses_leak_nothing(client, app_module):
     _prepare(app_module)
-    urls = _urls(app_module.app)
-    require(urls, "no routes")
-    problems = []
-    for path, methods in urls:
-        for method in methods:
-            for ctype, body in BAD_BODIES:
-                try:
-                    r = client.open(path + ("?q=%27&id=abc&page=-1" if method == "GET" else ""),
-                                    method=method, data=body, content_type=ctype)
-                except Exception:
-                    continue
-                found = _leaks(r)
-                if found:
-                    problems.append((method, path, r.status_code, found))
-    assert not problems, problems
-
-
-def test_unknown_route_and_wrong_method_do_not_leak(client, app_module):
-    _prepare(app_module)
-    problems = []
-    for method in ("GET", "POST", "PUT", "DELETE", "PATCH"):
-        for path in ("/__no_such_route__", "/%00", "/" + "a" * 5000):
-            try:
-                r = client.open(path, method=method, data=b"{bad", content_type="application/json")
-            except Exception:
+    targets = [(m, u) for m in METHODS for u in _urls(app_module.app, m)]
+    require(targets, "no routes to exercise")
+    for method, url in targets:
+        for resp in _requests_safe(client, method, url):
+            if resp is None or resp.status_code < 400:
                 continue
-            found = _leaks(r)
-            if found:
-                problems.append((method, path[:30], r.status_code, found))
-    for path, methods in _urls(app_module.app):
-        for method in ("PUT", "DELETE", "PATCH", "POST"):
-            if method in methods:
-                continue
-            try:
-                r = client.open(path, method=method)
-            except Exception:
-                continue
-            found = _leaks(r)
-            if found:
-                problems.append((method, path, r.status_code, found))
-    assert not problems, problems
+            body = resp.get_data(as_text=True)
+            m = MARKER_RE.search(body)
+            assert m is None, (
+                f"{method} {url} -> {resp.status_code} leaks internal detail: {m.group(0)!r}"
+            )

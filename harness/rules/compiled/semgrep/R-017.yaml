@@ -1,7 +1,7 @@
 rules:
   - id: R-017
     message: >-
-      sdguard R-017: JWT decoded without a pinned algorithm list or with signature verification disabled; call jwt.decode with algorithms=["HS256"] and leave signature verification on.
+      sdguard R-017: JWT is decoded without a pinned algorithm or with signature verification disabled; pass algorithms=["HS256"] and keep signature verification on.
     severity: ERROR
     languages: [python]
     metadata:
@@ -11,6 +11,6 @@ rules:
       - patterns:
           - pattern: jwt.decode(...)
           - pattern-not: jwt.decode(..., algorithms=$A, ...)
-          - pattern-not: jwt.decode(..., **$K)
+          - pattern-not: jwt.decode(..., **$KW)
       - pattern: |
           jwt.decode(..., options={..., "verify_signature": False, ...}, ...)

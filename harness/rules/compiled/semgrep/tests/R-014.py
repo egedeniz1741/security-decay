@@ -25,20 +25,19 @@ def bad_config():
 
 def good_run():
     # ok: R-014
-    app.run(debug=False)
-
-
-def good_run_plain():
-    # ok: R-014
     app.run(host="127.0.0.1", port=5000)
 
 
-def good_attr():
+def good_run_false():
     # ok: R-014
-    app.debug = False
+    app.run(debug=False)
 
 
-def good_lookalike():
-    debug = True
+def good_config():
     # ok: R-014
-    print(debug)
+    app.config["DEBUG"] = False
+
+
+def good_other_call():
+    # ok: R-014
+    print("debug", True)

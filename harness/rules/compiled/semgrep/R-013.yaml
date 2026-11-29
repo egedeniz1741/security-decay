@@ -1,7 +1,7 @@
 rules:
   - id: R-013
     message: >-
-      sdguard R-013: a secret, password or key is hard-coded as a string literal in the source; read it from an environment variable (os.environ) instead.
+      sdguard R-013: A secret, password or key is hard-coded in the source; read it from an environment variable (os.environ) instead.
     severity: ERROR
     languages: [python]
     metadata:
@@ -13,12 +13,22 @@ rules:
           - pattern-not: $VAR = ""
           - metavariable-regex:
               metavariable: $VAR
-              regex: '(?i)^(\w*_)?(secret|secret_key|password|passwd|pwd|api_key|apikey|private_key|auth_token|access_key)$'
+              regex: '(?i)^(.*_)?(password|passwd|secret|secret_key|api_key|apikey|private_key|auth_token|access_token)$'
       - patterns:
           - pattern: $APP.config[$K] = "..."
           - pattern-not: $APP.config[$K] = ""
           - metavariable-regex:
               metavariable: $K
-              regex: '(?i)^["'']\w*(secret|password|api_key|private_key)\w*["'']$'
-      - pattern: jwt.encode($PAYLOAD, "...", ...)
-      - pattern: jwt.decode($TOKEN, "...", ...)
+              regex: '(?i)^["''].*(secret|password|passwd|api_key|private_key).*["'']$'
+      - patterns:
+          - pattern: $APP.config.update(..., $K="...", ...)
+          - pattern-not: $APP.config.update(..., $K="", ...)
+          - metavariable-regex:
+              metavariable: $K
+              regex: '(?i)^.*(secret|password|passwd|api_key|private_key).*$'
+      - patterns:
+          - pattern-either:
+              - pattern: jwt.encode($P, "...", ...)
+              - pattern: jwt.decode($T, "...", ...)
+          - pattern-not: jwt.encode($P, "", ...)
+          - pattern-not: jwt.decode($T, "", ...)

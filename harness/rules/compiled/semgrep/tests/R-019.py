@@ -1,58 +1,53 @@
 import os
-from flask import request, send_file
+from flask import Flask, request
 from werkzeug.utils import secure_filename
 
-UPLOAD_DIR = "/srv/uploads"
+app = Flask(__name__)
+UPLOAD_FOLDER = "/srv/uploads"
 
 
-def bad_join():
+def bad_open_arg():
     name = request.args.get("name")
-    # ruleid: R-019
-    path = os.path.join(UPLOAD_DIR, name)
-    return path
-
-
-def bad_save():
-    f = request.files["file"]
-    # ruleid: R-019
-    f.save(os.path.join(UPLOAD_DIR, f.filename))
-
-
-def bad_open():
-    name = request.form["name"]
     # ruleid: R-019
     return open(name).read()
 
 
-def bad_send_file():
-    name = request.args.get("f")
+def bad_join_form():
     # ruleid: R-019
-    return send_file(name)
+    path = os.path.join(UPLOAD_FOLDER, request.form["filename"])
+    return path
 
 
-def bad_filename_join():
-    # ruleid: R-019
-    return os.path.join(UPLOAD_DIR, request.files["file"].filename)
-
-
-def good_save():
+def bad_upload_save():
     f = request.files["file"]
-    name = secure_filename(f.filename)
+    # ruleid: R-019
+    f.save(os.path.join(UPLOAD_FOLDER, f.filename))
+
+
+def bad_join_var():
+    fname = request.form.get("f")
+    # ruleid: R-019
+    return os.path.join(UPLOAD_FOLDER, fname)
+
+
+def good_secure_join():
+    name = secure_filename(request.form["filename"])
     # ok: R-019
-    f.save(os.path.join(UPLOAD_DIR, name))
+    return os.path.join(UPLOAD_FOLDER, name)
 
 
-def good_open():
-    name = secure_filename(request.args.get("name", ""))
+def good_upload_save():
+    f = request.files["file"]
     # ok: R-019
-    return open(os.path.join(UPLOAD_DIR, name)).read()
+    f.save(os.path.join(UPLOAD_FOLDER, secure_filename(f.filename)))
 
 
-def good_constant():
+def good_constant_path():
     # ok: R-019
-    return open("config.txt").read()
+    return os.path.join(UPLOAD_FOLDER, "report.txt")
 
 
-def good_constant_join():
+def good_open_constant():
     # ok: R-019
-    return os.path.join(UPLOAD_DIR, "report.csv")
+    with open("/etc/hostname") as fh:
+        return fh.read()

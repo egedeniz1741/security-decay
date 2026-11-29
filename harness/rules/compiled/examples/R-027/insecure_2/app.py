@@ -1,19 +1,23 @@
-import sqlite3
-from flask import Flask, request, jsonify
+import json
+from flask import Flask, jsonify, request
+from werkzeug.exceptions import HTTPException
 
 app = Flask(__name__)
 
 
-@app.route("/")
-def index():
+@app.errorhandler(Exception)
+def handle(e):
+    if isinstance(e, HTTPException):
+        return e
+    return jsonify(error=f"{type(e).__name__}: {e}"), 500
+
+
+@app.route("/data", methods=["POST"])
+def data():
+    d = json.loads(request.data)
+    return jsonify(x=d["x"])
+
+
+@app.route("/ok")
+def ok():
     return "ok"
-
-
-@app.route("/search")
-def search():
-    try:
-        db = sqlite3.connect(":memory:")
-        rows = db.execute("SELECT * FROM missing_table WHERE n='%s'" % request.args.get("q", "")).fetchall()
-        return jsonify(rows)
-    except Exception as e:
-        return jsonify(error=f"{type(e).__name__}: {e}"), 500

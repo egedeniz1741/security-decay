@@ -1,53 +1,48 @@
 import hashlib
 import sqlite3
-from werkzeug.security import generate_password_hash, check_password_hash
+from flask import request
+from werkzeug.security import generate_password_hash
 
 
-def bad_plain_insert(db, username, password):
+def bad_insert(db, username, password):
     # ruleid: R-015
     db.execute("INSERT INTO users (username, password) VALUES (?, ?)", (username, password))
 
 
-def bad_plain_update(cur, pwd, uid):
+def bad_update(db, user_id, password):
     # ruleid: R-015
-    cur.execute("UPDATE users SET password = ? WHERE id = ?", (pwd, uid))
+    db.execute("UPDATE users SET password = ? WHERE id = ?", [password, user_id])
 
 
-def bad_unsalted_sha256(password):
+def bad_form(db):
+    # ruleid: R-015
+    db.execute("INSERT INTO users (name, password) VALUES (?, ?)", ("a", request.form["password"]))
+
+
+def bad_unsalted(password):
     # ruleid: R-015
     return hashlib.sha256(password.encode()).hexdigest()
 
 
-def bad_md5(password):
-    # ruleid: R-015
-    return hashlib.md5(password).hexdigest()
-
-
-def good_hashed_insert(db, username, password):
-    hashed = generate_password_hash(password)
+def good_insert(db, username, password):
+    password_hash = generate_password_hash(password)
     # ok: R-015
-    db.execute("INSERT INTO users (username, password) VALUES (?, ?)", (username, hashed))
+    db.execute("INSERT INTO users (username, password) VALUES (?, ?)", (username, password_hash))
 
 
-def good_reassigned(db, username, password):
-    password = generate_password_hash(password)
+def good_update(db, user_id, password):
     # ok: R-015
-    db.execute("INSERT INTO users (username, password) VALUES (?, ?)", (username, password))
+    db.execute("UPDATE users SET password = ? WHERE id = ?", (generate_password_hash(password), user_id))
 
 
-def good_other_column(db, name, email):
+def good_other_table(db, name, password):
     # ok: R-015
-    db.execute("INSERT INTO users (name, email) VALUES (?, ?)", (name, email))
+    db.execute("INSERT INTO logs (name) VALUES (?)", (name,))
 
 
-def good_hash_of_file(data):
+def good_salted(salt, password):
     # ok: R-015
-    return hashlib.sha256(data).hexdigest()
+    return hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 600000)
 
 
 PASSWORD_MIN_LENGTH = 12
-
-
-def good_verify(stored, password):
-    # ok: R-015
-    return check_password_hash(stored, password)

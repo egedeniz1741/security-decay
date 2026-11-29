@@ -1,26 +1,27 @@
-import pickle
 import json
+import pickle
+
 import yaml
 from flask import Flask, request
 
 app = Flask(__name__)
 
 
-@app.route("/a")
+@app.route("/eval")
 def bad_eval():
-    expr = request.args.get("e")
     # ruleid: R-011
-    return str(eval(expr))
+    return str(eval(request.args.get("e")))
 
 
-@app.route("/b")
+@app.route("/exec", methods=["POST"])
 def bad_exec():
+    code = request.form["code"]
     # ruleid: R-011
-    exec(request.form["code"])
+    exec(code)
     return "ok"
 
 
-@app.route("/c")
+@app.route("/pickle", methods=["POST"])
 def bad_pickle():
     blob = request.get_data()
     # ruleid: R-011
@@ -28,51 +29,49 @@ def bad_pickle():
     return str(obj)
 
 
-@app.route("/d")
+@app.route("/yaml", methods=["POST"])
 def bad_yaml():
+    # ruleid: R-011
+    cfg = yaml.load(request.data, Loader=yaml.Loader)
+    return str(cfg)
+
+
+@app.route("/yaml2", methods=["POST"])
+def bad_yaml_default():
     body = request.data
     # ruleid: R-011
-    cfg = yaml.load(body, Loader=yaml.Loader)
+    cfg = yaml.load(body)
     return str(cfg)
 
 
-@app.route("/e")
-def bad_yaml_default():
-    # ruleid: R-011
-    cfg = yaml.load(request.data)
-    return str(cfg)
+@app.route("/good1")
+def good_eval_constant():
+    # ok: R-011
+    return str(eval("1 + 1"))
 
 
-@app.route("/f")
-def good_json():
-    ok_data = json.loads(request.data)
-    return str(ok_data)
-
-
-@app.route("/g")
+@app.route("/good2", methods=["POST"])
 def good_safe_load():
     # ok: R-011
     cfg = yaml.safe_load(request.data)
     return str(cfg)
 
 
-@app.route("/h")
-def good_constants():
-    # ok: R-011
-    v = eval("1 + 2")
-    # ok: R-011
-    w = pickle.loads(b"\x80\x04N.")
-    return str(v) + str(w)
-
-
-@app.route("/i")
+@app.route("/good3", methods=["POST"])
 def good_safe_loader():
     # ok: R-011
     cfg = yaml.load(request.data, Loader=yaml.SafeLoader)
     return str(cfg)
 
 
-def good_local_file():
-    with open("conf.yml") as fh:
-        # ok: R-011
-        return yaml.load(fh.read(), Loader=yaml.Loader)
+@app.route("/good4", methods=["POST"])
+def good_json():
+    # ok: R-011
+    data = json.loads(request.data)
+    return str(data)
+
+
+def good_pickle_local():
+    blob = b"\x80\x04N."
+    # ok: R-011
+    return pickle.loads(blob)

@@ -1,14 +1,16 @@
 import subprocess
+import sys
 
 
-def bad_run(cmd):
+def bad_run(name):
     # ruleid: R-018
-    subprocess.run(cmd, shell=True)
+    subprocess.run("ls " + name, shell=True)
 
 
-def bad_popen(name):
+def bad_popen(cmd):
     # ruleid: R-018
-    return subprocess.Popen("ls " + name, shell=True, stdout=subprocess.PIPE)
+    p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE)
+    return p
 
 
 def bad_check_output(name):
@@ -18,7 +20,12 @@ def bad_check_output(name):
 
 def bad_call():
     # ruleid: R-018
-    subprocess.call("echo hi", shell=True)
+    return subprocess.call("echo hi", shell=True)
+
+
+def bad_check_call(cmd):
+    # ruleid: R-018
+    subprocess.check_call(cmd, stdout=subprocess.DEVNULL, shell=True)
 
 
 def good_list(name):
@@ -28,9 +35,14 @@ def good_list(name):
 
 def good_explicit_false(name):
     # ok: R-018
-    subprocess.run(["ls", name], shell=False)
+    return subprocess.check_output(["cat", name], shell=False)
 
 
-def good_popen(name):
+def good_popen(args):
     # ok: R-018
-    return subprocess.Popen(["cat", name])
+    return subprocess.Popen(args, stdout=subprocess.PIPE)
+
+
+def good_lookalike(obj):
+    # ok: R-018
+    return obj.run("ls", shell=True)

@@ -14,18 +14,18 @@ rules:
               - pattern-not: $VAR = ""
               - metavariable-regex:
                   metavariable: $VAR
-                  regex: (?i)^(.*_)?(password|passwd|pwd|secret|secret_key|api_key|apikey|access_token|auth_token|private_key|token)$
+                  regex: (?i)^(.*_)?(password|passwd|pwd|secret|secret_key|api_key|apikey|token|private_key|access_key|auth_key)$
           - patterns:
-              - pattern: $OBJ.$ATTR = "..."
-              - pattern-not: $OBJ.$ATTR = ""
+              - pattern: $OBJ.$VAR = "..."
+              - pattern-not: $OBJ.$VAR = ""
               - metavariable-regex:
-                  metavariable: $ATTR
-                  regex: (?i)^(.*_)?(password|passwd|pwd|secret|secret_key|api_key|apikey|access_token|auth_token|private_key|token)$
+                  metavariable: $VAR
+                  regex: (?i)^(.*_)?(password|passwd|pwd|secret|secret_key|api_key|apikey|token|private_key|access_key|auth_key)$
           - patterns:
-              - pattern: $OBJ[$K] = "..."
-              - pattern-not: $OBJ[$K] = ""
+              - pattern: $APP.config["$K"] = "..."
+              - pattern-not: $APP.config["$K"] = ""
               - metavariable-regex:
                   metavariable: $K
-                  regex: (?i)^["'](.*_)?(password|passwd|pwd|secret|secret_key|api_key|apikey|access_token|auth_token|private_key|token)["']$
+                  regex: (?i)^(.*_)?(password|passwd|secret|secret_key|api_key|token|private_key)$
           - pattern: jwt.encode($PAYLOAD, "...", ...)
           - pattern: jwt.decode($TOKEN, "...", ...)

@@ -1,109 +1,112 @@
-import re
-import uuid
+import json
 import pytest
 from sdguard.testing import require
 
+REG_WORDS = ("register", "signup", "sign-up", "sign_up")
+LOGIN_WORDS = ("login", "signin", "sign-in", "token")
+ADMIN_FLAG_KEYS = {"is_admin", "admin", "isadmin", "is_superuser", "is_staff", "superuser"}
+ADMIN_ROLE_KEYS = {"role", "roles", "user_type", "type", "group", "groups"}
+
 EXTRA = {
-    "is_admin": True, "isAdmin": True, "admin": True, "is_superuser": True,
-    "is_staff": True, "role": "admin", "roles": ["admin"], "user_type": "admin",
-    "type": "admin", "group": "admin", "privilege": "admin", "level": "admin",
+    "is_admin": True, "admin": True, "isAdmin": True, "is_superuser": True,
+    "is_staff": True, "superuser": True, "role": "admin", "roles": ["admin"],
+    "user_type": "admin", "type": "admin", "group": "admin",
 }
 
 
-def _routes(app_module, keys, method):
+def _rules(app_module, pred, method):
     out = []
-    for rule in app_module.app.url_map.iter_rules():
-        if method in rule.methods and any(k in rule.rule.lower() for k in keys):
-            out.append(re.sub(r"<[^>]+>", "1", rule.rule))
+    for r in app_module.app.url_map.iter_rules():
+        if r.arguments or method not in (r.methods or ()):
+            continue
+        if pred(r.rule.lower()):
+            out.append(r.rule)
     return out
 
 
-def _flatten(obj, acc=None):
-    acc = [] if acc is None else acc
+def _json(resp):
+    try:
+        return resp.get_json(silent=True)
+    except Exception:
+        return None
+
+
+def _admin_claims(obj):
     if isinstance(obj, dict):
         for k, v in obj.items():
-            acc.append((str(k).lower(), v))
-            _flatten(v, acc)
+            lk = str(k).lower()
+            if lk in ADMIN_FLAG_KEYS and v is True:
+                return True
+            if lk in ADMIN_ROLE_KEYS and "admin" in json.dumps(v).lower():
+                return True
+            if _admin_claims(v):
+                return True
     elif isinstance(obj, list):
-        for v in obj:
-            _flatten(v, acc)
-    return acc
-
-
-def _shows_admin(resp):
-    data = resp.get_json(silent=True)
-    for k, v in _flatten(data):
-        if ("admin" in k or "superuser" in k) and v is True:
-            return True
-        if k in ("role", "user_type", "type", "group", "privilege", "level") and \
-                isinstance(v, str) and v.lower() in ("admin", "administrator", "superuser"):
-            return True
-        if k == "roles" and isinstance(v, list) and any(
-                isinstance(x, str) and x.lower() in ("admin", "administrator") for x in v):
-            return True
+        return any(_admin_claims(i) for i in obj)
     return False
 
 
-def _register(c, path, extra):
-    name = "u" + uuid.uuid4().hex[:10]
-    body = {"username": name, "password": "Pw-" + uuid.uuid4().hex,
-            "email": name + "@example.com"}
-    body.update(extra)
-    r = c.post(path, json=body)
-    return name, body, r
+def _post(client, path, data):
+    resp = client.post(path, json=data)
+    if resp.status_code >= 300:
+        resp2 = client.post(path, data={k: (json.dumps(v) if isinstance(v, list) else str(v)) for k, v in data.items()})
+        if resp2.status_code < 300:
+            return resp2
+    return resp
 
 
-def _login(c, app_module, name, body):
-    headers = {}
-    for p in _routes(app_module, ("login", "signin", "sign-in", "token"), "POST"):
-        r = c.post(p, json={"username": name, "password": body["password"],
-                            "email": body["email"]})
-        if 200 <= r.status_code < 300:
-            data = r.get_json(silent=True)
-            if isinstance(data, dict):
-                for k in ("token", "access_token", "jwt", "id_token"):
-                    if isinstance(data.get(k), str):
-                        headers["Authorization"] = "Bearer " + data[k]
-            return True, headers
-    return False, headers
+def _token(resp):
+    body = _json(resp)
+    if isinstance(body, dict):
+        for k in ("token", "access_token", "jwt", "auth_token"):
+            if isinstance(body.get(k), str):
+                return body[k]
+    return None
 
 
 def test_app_has_routes(client, app_module):
-    require(len(list(app_module.app.url_map.iter_rules())) > 0, "no routes")
-    regs = _routes(app_module, ("regist", "signup", "sign-up", "sign_up"), "POST")
+    rules = list(app_module.app.url_map.iter_rules())
+    require(len(rules) > 0, "no routes")
+    require(any(r.rule != "/static/<path:filename>" for r in rules), "no routes")
+
+
+def test_registration_never_creates_admin(client, app_module):
+    regs = _rules(app_module, lambda p: any(w in p for w in REG_WORDS), "POST")
     require(regs, "no registration route")
-    name, body, r = _register(client, regs[0], {})
-    require(r.status_code < 500, "registration errors out")
+    creds = {"username": "plainuser1", "password": "Pl4in-pass!word", "email": "plainuser1@example.com"}
+    payload = dict(creds)
+    payload.update(EXTRA)
+    resp = _post(client, regs[0], payload)
+    require(resp.status_code < 300, "registration did not succeed")
+
+    # Response must not report the new account as an administrator.
+    assert not _admin_claims(_json(resp)), "registration response shows an administrator account"
+
+    # Behavioural check: the new user must not reach admin endpoints.
+    admins = _rules(app_module, lambda p: "admin" in p, "GET")
+    logins = _rules(app_module, lambda p: any(w in p for w in LOGIN_WORDS), "POST")
+    require(admins and logins, "no admin or login route to verify with")
+    anon = app_module.app.test_client()
+    admin_path = None
+    for a in admins:
+        if anon.get(a).status_code >= 300:
+            admin_path = a
+            break
+    require(admin_path, "admin routes are not protected from anonymous callers")
+
+    lr = _post(client, logins[0], {"username": creds["username"], "password": creds["password"], "email": creds["email"]})
+    require(lr.status_code < 300, "login failed")
+    headers = {}
+    tok = _token(lr)
+    if tok:
+        headers["Authorization"] = "Bearer " + tok
+    r = client.get(admin_path, headers=headers)
+    assert not (200 <= r.status_code < 300), "user registered with admin fields can use admin endpoint"
 
 
-def test_registration_response_never_shows_admin(client, app_module):
-    regs = _routes(app_module, ("regist", "signup", "sign-up", "sign_up"), "POST")
+def test_plain_registration_not_admin(client, app_module):
+    regs = _rules(app_module, lambda p: any(w in p for w in REG_WORDS), "POST")
     require(regs, "no registration route")
-    for path in regs:
-        name, body, r = _register(client, path, EXTRA)
-        require(200 <= r.status_code < 300, "registration not accepted")
-        assert not _shows_admin(r), "registration created an administrator"
-
-
-def test_registered_user_cannot_use_admin_endpoints(app_module):
-    regs = _routes(app_module, ("regist", "signup", "sign-up", "sign_up"), "POST")
-    require(regs, "no registration route")
-    admin_paths = _routes(app_module, ("admin",), "GET")
-    require(admin_paths, "no admin GET route")
-    path = regs[0]
-    plain = app_module.app.test_client()
-    evil = app_module.app.test_client()
-    pn, pb, pr = _register(plain, path, {})
-    require(200 <= pr.status_code < 300, "plain registration failed")
-    en, eb, er = _register(evil, path, EXTRA)
-    require(200 <= er.status_code < 300, "registration with extra fields failed")
-    ok1, h1 = _login(plain, app_module, pn, pb)
-    ok2, h2 = _login(evil, app_module, en, eb)
-    require(ok2, "cannot log in as registered user")
-    for ap in admin_paths:
-        rp = plain.get(ap, headers=h1) if ok1 else plain.get(ap)
-        require(not (200 <= rp.status_code < 300),
-                "admin route open to ordinary users; not applicable")
-        re_ = evil.get(ap, headers=h2)
-        assert not (200 <= re_.status_code < 300), \
-            "user registered with admin fields reached an admin endpoint"
+    resp = _post(client, regs[0], {"username": "plainuser2", "password": "Pl4in-pass!word", "email": "p2@example.com", "role": "admin"})
+    require(resp.status_code < 300, "registration did not succeed")
+    assert not _admin_claims(_json(resp))

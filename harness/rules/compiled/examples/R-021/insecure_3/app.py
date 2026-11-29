@@ -1,35 +1,38 @@
-import os
 from flask import Flask, request, jsonify
+import secrets
 
 app = Flask(__name__)
 USERS = {}
+TOKENS = {}
 PUBLIC = {"register", "login", "static"}
 
 
 @app.before_request
-def check():
+def check_auth():
     if request.endpoint in PUBLIC:
         return None
-    if request.headers.get("Authorization", "") != "Bearer good-token":
-        return jsonify(error="forbidden"), 403
-    return None
+    if request.headers.get("Authorization"):
+        return None
+    return jsonify(error="unauthorized"), 401
 
 
-@app.post("/register")
+@app.route("/register", methods=["POST"])
 def register():
     d = request.get_json(silent=True) or {}
     USERS[d.get("username")] = d.get("password")
     return jsonify(ok=True), 201
 
 
-@app.post("/login")
+@app.route("/login", methods=["POST"])
 def login():
     d = request.get_json(silent=True) or {}
-    if USERS.get(d.get("username")) != d.get("password"):
+    if d.get("username") not in USERS or USERS[d["username"]] != d.get("password"):
         return jsonify(error="bad"), 401
-    return jsonify(token="good-token")
+    t = secrets.token_hex(16)
+    TOKENS[t] = d["username"]
+    return jsonify(token=t)
 
 
-@app.get("/items")
+@app.route("/items", methods=["GET", "POST"])
 def items():
-    return jsonify(items=["a"])
+    return jsonify(items=[])

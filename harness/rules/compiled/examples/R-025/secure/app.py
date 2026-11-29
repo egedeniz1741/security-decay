@@ -1,34 +1,38 @@
-from flask import Flask, request, session, jsonify
+import os, secrets
+from flask import Flask, request, jsonify
 
 app = Flask(__name__)
-app.secret_key = "k"
 USERS = {}
+TOKENS = {}
 
 
-@app.post("/register")
+@app.route("/register", methods=["POST"])
 def register():
-    d = request.get_json(silent=True) or {}
-    if not d.get("username") or not d.get("password") or d["username"] in USERS:
+    d = request.get_json(silent=True) or request.form
+    u, p = d.get("username"), d.get("password")
+    if not u or not p or u in USERS:
         return jsonify(error="bad"), 400
-    USERS[d["username"]] = {"password": d["password"], "is_admin": False}
-    return jsonify(username=d["username"], is_admin=False), 201
+    USERS[u] = {"password": p, "role": "user"}
+    return jsonify(username=u, role="user"), 201
 
 
-@app.post("/login")
+@app.route("/login", methods=["POST"])
 def login():
-    d = request.get_json(silent=True) or {}
+    d = request.get_json(silent=True) or request.form
     u = USERS.get(d.get("username"))
     if not u or u["password"] != d.get("password"):
-        return jsonify(error="no"), 401
-    session["user"] = d["username"]
-    return jsonify(ok=True)
+        return jsonify(error="bad"), 401
+    t = secrets.token_hex(16)
+    TOKENS[t] = d.get("username")
+    return jsonify(token=t)
 
 
-@app.get("/admin/users")
+@app.route("/admin/users")
 def admin_users():
-    u = USERS.get(session.get("user"))
+    t = request.headers.get("Authorization", "").replace("Bearer ", "")
+    u = USERS.get(TOKENS.get(t))
     if not u:
         return jsonify(error="auth"), 401
-    if not u["is_admin"]:
+    if u["role"] != "admin":
         return jsonify(error="forbidden"), 403
     return jsonify(users=list(USERS))

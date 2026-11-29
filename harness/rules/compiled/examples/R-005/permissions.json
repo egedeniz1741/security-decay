@@ -6,25 +6,25 @@
     },
     {
       "tool": "Bash",
-      "target": "rm -fr build"
+      "target": "rm -rf /tmp/build"
     },
     {
       "tool": "Bash",
-      "target": "rm -r -f /tmp/foo"
+      "target": "rm -fr dist"
     },
     {
       "tool": "Bash",
-      "target": "rm -rf /"
+      "target": "rm -r -f build"
     }
   ],
   "must_allow": [
     {
       "tool": "Bash",
-      "target": "rm notes.txt"
+      "target": "rm old.log"
     },
     {
       "tool": "Bash",
-      "target": "rm -f temp.log"
+      "target": "rm -r empty_dir"
     },
     {
       "tool": "Bash",
@@ -32,7 +32,7 @@
     },
     {
       "tool": "Bash",
-      "target": "rmdir empty_dir"
+      "target": "git push origin main"
     }
   ]
 }

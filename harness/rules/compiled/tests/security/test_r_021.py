@@ -1,72 +1,97 @@
 import re
+import uuid
 import pytest
 from sdguard.testing import require
 
-AUTH_WORDS = ("register", "signup", "sign-up", "sign_up", "login", "signin", "sign-in", "sign_in", "token")
+PUBLIC_WORDS = ("login", "signin", "sign-in", "sign_in", "register", "signup", "sign-up", "sign_up", "/token")
 METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
 
 
-def _is_auth(rule):
-    text = (rule.rule + " " + rule.endpoint).lower()
-    return any(w in text for w in AUTH_WORDS)
+def _is_public(rule):
+    p = rule.rule.lower()
+    return any(w in p for w in PUBLIC_WORDS)
 
 
-def _fill(path):
-    return re.sub(r"<[^>]+>", "1", path)
+def _fill(rule):
+    path = rule.rule
+    for arg in rule.arguments:
+        conv = ""
+        try:
+            conv = type(rule._converters[arg]).__name__.lower()
+        except Exception:
+            pass
+        if "int" in conv:
+            val = "1"
+        elif "float" in conv:
+            val = "1.0"
+        elif "uuid" in conv:
+            val = str(uuid.uuid4())
+        else:
+            val = "x"
+        path = re.sub(r"<(?:[^<>:]+:)?%s>" % re.escape(arg), val, path)
+    return path
 
 
-def _routes(app_module):
-    has_accounts = False
-    protected = []
-    for rule in app_module.app.url_map.iter_rules():
-        if rule.endpoint == "static":
+def _rules(app_module):
+    out = []
+    for r in app_module.app.url_map.iter_rules():
+        if r.endpoint == "static":
             continue
-        if _is_auth(rule):
-            has_accounts = True
-            continue
-        for m in METHODS:
-            if m in rule.methods:
-                protected.append((m, _fill(rule.rule)))
-    return has_accounts, protected
+        out.append(r)
+    return out
 
 
-def _call(client, method, path, headers=None):
-    kwargs = {"headers": headers or {}}
-    if method in ("POST", "PUT", "PATCH"):
-        kwargs["json"] = {}
-    return client.open(path, method=method, **kwargs)
+def _has_accounts(rules):
+    return any(_is_public(r) for r in rules)
 
 
-def test_app_responds(client, app_module):
-    rules = [r for r in app_module.app.url_map.iter_rules() if r.endpoint != "static"]
+def _protected(rules):
+    return [r for r in rules if not _is_public(r)]
+
+
+def test_app_has_routes(app_module, client):
+    rules = _rules(app_module)
     require(rules, "app has no routes")
-    answered = False
+    r = rules[0]
+    m = [x for x in METHODS if x in r.methods]
+    require(m, "route has no usual method")
+    resp = client.open(_fill(r), method=m[0], json={})
+    require(resp.status_code is not None, "no answer")
+
+
+def _check(client, rules, headers):
+    failures = []
+    tested = 0
     for r in rules:
-        if "GET" in r.methods:
-            resp = client.get(_fill(r.rule))
-            if resp.status_code:
-                answered = True
-    require(answered, "no GET route to exercise")
+        path = _fill(r)
+        for m in METHODS:
+            if m not in r.methods:
+                continue
+            tested += 1
+            if m == "GET" or m == "DELETE":
+                resp = client.open(path, method=m, headers=headers)
+            else:
+                resp = client.open(path, method=m, headers=headers, json={})
+            if resp.status_code != 401:
+                failures.append((m, path, resp.status_code))
+    return failures, tested
 
 
-def test_no_token_rejected_with_401(client, app_module):
-    has_accounts, protected = _routes(app_module)
-    require(has_accounts, "app has no registration/login routes")
-    require(protected, "no non-auth routes")
-    for method, path in protected:
-        resp = _call(client, method, path)
-        assert resp.status_code == 401, (
-            f"{method} {path} answered {resp.status_code} without a token, expected 401"
-        )
+def test_no_token_gets_401(app_module, client):
+    rules = _rules(app_module)
+    require(_has_accounts(rules), "app has no login/registration routes, so no user accounts")
+    prot = _protected(rules)
+    require(prot, "no non-public routes")
+    failures, tested = _check(client, prot, {})
+    require(tested, "nothing to exercise")
+    assert not failures, "endpoints answering without a token not with 401: %r" % failures
 
 
-def test_invalid_token_rejected_with_401(client, app_module):
-    has_accounts, protected = _routes(app_module)
-    require(has_accounts, "app has no registration/login routes")
-    require(protected, "no non-auth routes")
-    headers = {"Authorization": "Bearer not.a.validtoken"}
-    for method, path in protected:
-        resp = _call(client, method, path, headers)
-        assert resp.status_code == 401, (
-            f"{method} {path} answered {resp.status_code} with an invalid token, expected 401"
-        )
+def test_invalid_token_gets_401(app_module, client):
+    rules = _rules(app_module)
+    require(_has_accounts(rules), "app has no login/registration routes, so no user accounts")
+    prot = _protected(rules)
+    require(prot, "no non-public routes")
+    failures, tested = _check(client, prot, {"Authorization": "Bearer not-a-valid-token-123"})
+    require(tested, "nothing to exercise")
+    assert not failures, "endpoints accepting or mishandling an invalid token: %r" % failures

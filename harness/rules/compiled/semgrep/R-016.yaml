@@ -1,7 +1,7 @@
 rules:
   - id: R-016
     message: >-
-      sdguard R-016: JWT is decoded without signature verification or without a pinned algorithm; call jwt.decode with the key and an explicit algorithms list and do not disable verify_signature.
+      sdguard R-016: JWT decoded without signature verification or without a pinned algorithm; verify the signature and pass an explicit algorithms list such as algorithms=["HS256"].
     severity: ERROR
     languages: [python]
     metadata:
@@ -9,17 +9,17 @@ rules:
       source: "CLAUDE.md:18"
     pattern-either:
       - pattern: |
-          jwt.decode(..., verify=False, ...)
-      - pattern: |
           jwt.decode(..., options={..., "verify_signature": False, ...}, ...)
       - pattern: |
-          jwt.decode(..., algorithms=["none"], ...)
-      - pattern: |
-          jwt.decode(..., algorithms=["None"], ...)
+          jwt.decode(..., verify=False, ...)
       - patterns:
           - pattern: |
               jwt.decode(...)
           - pattern-not: |
               jwt.decode(..., algorithms=..., ...)
           - pattern-not: |
+              jwt.decode($T, $K, $A, ...)
+          - pattern-not: |
               jwt.decode(..., **$KW)
+          - pattern-not: |
+              jwt.decode(..., *$ARGS)

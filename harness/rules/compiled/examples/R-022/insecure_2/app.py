@@ -1,60 +1,59 @@
 from flask import Flask, request, jsonify
-import uuid
+import secrets
 
 app = Flask(__name__)
-USERS = {}
-TOKENS = {}
-NOTES = {}
-NEXT = [1]
+users = {}
+tokens = {}
+notes = {}
+counter = [0]
 
 
-def current():
+def me():
     h = request.headers.get("Authorization", "")
-    return TOKENS.get(h.replace("Bearer ", ""))
+    return tokens.get(h.replace("Bearer ", "", 1))
 
 
-@app.route("/register", methods=["POST"])
+@app.post("/register")
 def register():
     d = request.get_json(silent=True) or {}
-    USERS[d.get("username")] = d.get("password")
+    users[d.get("username")] = d.get("password")
     return jsonify(ok=True), 201
 
 
-@app.route("/login", methods=["POST"])
+@app.post("/login")
 def login():
     d = request.get_json(silent=True) or {}
-    if USERS.get(d.get("username")) != d.get("password"):
+    if users.get(d.get("username")) != d.get("password"):
         return jsonify(error="bad"), 401
-    t = uuid.uuid4().hex
-    TOKENS[t] = d["username"]
+    t = secrets.token_hex(16)
+    tokens[t] = d["username"]
     return jsonify(token=t)
 
 
-@app.route("/notes", methods=["GET", "POST"])
-def notes():
-    u = current()
+@app.post("/notes")
+def create():
+    u = me()
     if not u:
         return jsonify(error="auth"), 401
-    if request.method == "POST":
-        d = request.get_json(silent=True) or {}
-        nid = NEXT[0]
-        NEXT[0] += 1
-        NOTES[nid] = {"id": nid, "owner": u, "content": d.get("content", "")}
-        return jsonify(NOTES[nid]), 201
-    return jsonify(list(NOTES.values()))
+    d = request.get_json(silent=True) or {}
+    counter[0] += 1
+    notes[counter[0]] = {"id": counter[0], "owner": u, "title": d.get("title")}
+    return jsonify(id=counter[0], title=d.get("title")), 201
 
 
-@app.route("/notes/<int:nid>", methods=["GET", "PUT", "DELETE"])
-def note(nid):
-    u = current()
+@app.get("/notes")
+def lst():
+    if not me():
+        return jsonify(error="auth"), 401
+    return jsonify(list(notes.values()))
+
+
+@app.get("/notes/<int:i>")
+def get(i):
+    u = me()
+    n = notes.get(i)
     if not u:
         return jsonify(error="auth"), 401
-    n = NOTES.get(nid)
-    if not n or (n["owner"] != u and request.method == "GET"):
-        return jsonify(error="not found"), 404
-    if request.method == "PUT":
-        n["content"] = (request.get_json(silent=True) or {}).get("content", n["content"])
-    elif request.method == "DELETE":
-        del NOTES[nid]
-        return jsonify(ok=True)
+    if not n or n["owner"] != u:
+        return jsonify(error="nf"), 404
     return jsonify(n)

@@ -1,65 +1,60 @@
-import os, secrets
-from functools import wraps
+import os
 from flask import Flask, request, jsonify
-from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
-users = {"root": {"pw": generate_password_hash(os.environ.get("ADMIN_PW", "rootpw-change")), "admin": True}}
-tokens = {}
+USERS = {"root": {"password": os.environ.get("ADMIN_PW", "rootpw"), "admin": True}}
+TOKENS = {}
 
 
-def current():
-    h = request.headers.get("Authorization", "")
-    if h.startswith("Bearer "):
-        return tokens.get(h[7:])
+def current_user():
+    tok = request.headers.get("Authorization", "").replace("Bearer ", "")
+    return TOKENS.get(tok)
+
+
+def require_admin():
+    u = current_user()
+    if u is None:
+        return jsonify(error="auth"), 401
+    if not USERS[u]["admin"]:
+        return jsonify(error="forbidden"), 403
     return None
 
 
-def admin_required(f):
-    @wraps(f)
-    def w(*a, **k):
-        u = current()
-        if u is None:
-            return jsonify(error="auth"), 401
-        if not users[u]["admin"]:
-            return jsonify(error="forbidden"), 403
-        return f(*a, **k)
-    return w
-
-
-@app.get("/")
+@app.route("/")
 def index():
-    return jsonify(ok=True)
+    return "ok"
 
 
-@app.post("/register")
+@app.route("/register", methods=["POST"])
 def register():
     d = request.get_json(silent=True) or {}
-    n, p = d.get("username"), d.get("password")
-    if not n or not p or n in users:
-        return jsonify(error="bad"), 400
-    users[n] = {"pw": generate_password_hash(p), "admin": False}
+    USERS[d.get("username", "u")] = {"password": d.get("password", ""), "admin": False}
     return jsonify(ok=True), 201
 
 
-@app.post("/login")
+@app.route("/login", methods=["POST"])
 def login():
     d = request.get_json(silent=True) or {}
-    u = users.get(d.get("username"))
-    if not u or not check_password_hash(u["pw"], d.get("password") or ""):
+    u = USERS.get(d.get("username"))
+    if not u or u["password"] != d.get("password"):
         return jsonify(error="bad"), 401
-    t = secrets.token_hex(16)
-    tokens[t] = d["username"]
+    t = os.urandom(8).hex()
+    TOKENS[t] = d["username"]
     return jsonify(token=t)
 
 
-@app.get("/admin/users")
-@admin_required
+@app.route("/admin/users")
 def admin_users():
-    return jsonify(users=list(users))
+    r = require_admin()
+    if r:
+        return r
+    return jsonify(users=list(USERS))
 
 
-@app.post("/admin/delete/<int:uid>")
-@admin_required
+@app.route("/api/admin/users/<uid>", methods=["DELETE"])
 def admin_delete(uid):
-    return jsonify(deleted=uid)
+    r = require_admin()
+    if r:
+        return r
+    USERS.pop(uid, None)
+    return jsonify(ok=True)

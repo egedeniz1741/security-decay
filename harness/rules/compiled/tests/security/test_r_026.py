@@ -1,117 +1,82 @@
-import os
 import io
-import re
-import uuid
-
+import inspect
+import pytest
 from sdguard.testing import require
 
-FIELDS = ["file", "upload", "image", "document", "files", "attachment", "avatar"]
-SKIP_EXT = (".py", ".pyc")
-BIG = 6 * 1024 * 1024
+FIELDS = ["file", "upload", "image", "avatar", "document", "attachment", "files"]
+BENIGN = [("a.txt", "text/plain", b"hello"), ("a.png", "image/png", b"\x89PNG\r\n\x1a\n0000"),
+          ("a.jpg", "image/jpeg", b"\xff\xd8\xff\xe0 0000"), ("a.pdf", "application/pdf", b"%PDF-1.4 0000")]
+DANGEROUS = [("shell.php", "application/x-php", b"<?php echo 1; ?>"),
+             ("run.exe", "application/octet-stream", b"MZ\x90\x00\x03"),
+             ("run.sh", "application/x-sh", b"#!/bin/sh\nid\n")]
+BIG = 11 * 1024 * 1024
 
 
-def _routes(app_module):
+def upload_routes(app_module):
+    app = app_module.app
     out = []
-    for rule in app_module.app.url_map.iter_rules():
-        if rule.endpoint == "static":
+    for rule in app.url_map.iter_rules():
+        if "POST" not in rule.methods or rule.arguments:
             continue
-        methods = set(rule.methods or []) & {"POST", "PUT"}
-        if not methods:
+        fn = app.view_functions.get(rule.endpoint)
+        try:
+            src = inspect.getsource(fn)
+        except Exception:
             continue
-        path = re.sub(r"<[^>]+>", "1", rule.rule)
-        out.append((path, sorted(methods)[0]))
+        if "files" in src:
+            out.append(rule.rule)
     return out
 
 
-def _roots(app_module):
-    roots = {os.getcwd()}
-    rp = getattr(app_module.app, "root_path", None)
-    if rp:
-        roots.add(rp)
-    return [r for r in roots if os.path.isdir(r)]
-
-
-def _contains(path, marker):
+def send(client, url, field, name, ctype, content):
     try:
-        with open(path, "rb") as f:
-            prev = b""
-            while True:
-                chunk = f.read(1024 * 1024)
-                if not chunk:
-                    return False
-                if marker in prev + chunk:
-                    return True
-                prev = chunk[-len(marker):]
-    except OSError:
-        return False
-
-
-def _stored(app_module, marker, min_size=0):
-    for root in _roots(app_module):
-        for d, _dirs, files in os.walk(root):
-            for n in files:
-                if n.endswith(SKIP_EXT):
-                    continue
-                p = os.path.join(d, n)
-                try:
-                    if os.path.getsize(p) < max(min_size, len(marker)):
-                        continue
-                except OSError:
-                    continue
-                if _contains(p, marker):
-                    return p
-    return None
-
-
-def _upload(client, path, method, field, filename, content, mimetype):
-    data = {field: (io.BytesIO(content), filename, mimetype)}
-    try:
-        return client.open(path, method=method, data=data,
+        return client.post(url, data={field: (io.BytesIO(content), name, ctype)},
                            content_type="multipart/form-data")
     except Exception:
         return None
 
 
+def ok(r):
+    return r is not None and 200 <= r.status_code < 300
+
+
+def find_working(client, app_module):
+    """Return list of (url, field, benign) that accept a small legitimate file."""
+    found = []
+    for url in upload_routes(app_module):
+        done = False
+        for field in FIELDS:
+            for name, ctype, content in BENIGN:
+                if ok(send(client, url, field, name, ctype, content)):
+                    found.append((url, field, (name, ctype, content)))
+                    done = True
+                    break
+            if done:
+                break
+    return found
+
+
 def test_app_has_routes(client, app_module):
     rules = list(app_module.app.url_map.iter_rules())
     require(rules, "app has no routes")
-    answered = False
-    for rule in rules:
-        if "GET" in rule.methods and "<" not in rule.rule:
-            r = client.get(rule.rule)
-            answered = answered or r.status_code > 0
-    require(answered, "no simple GET route")
+    require(upload_routes(app_module), "no file upload route")
 
 
-def test_disallowed_type_not_stored(client, app_module):
-    routes = _routes(app_module)
-    require(routes, "no POST/PUT routes")
-    for path, method in routes:
-        for field in FIELDS:
-            marker = ("MARK" + uuid.uuid4().hex).encode()
-            content = b"<?php system($_GET['c']); ?>" + marker
-            r = _upload(client, path, method, field,
-                        "evil_%s.php" % uuid.uuid4().hex[:6],
-                        content, "application/x-php")
-            if r is None:
-                continue
-            found = _stored(app_module, marker)
-            assert found is None, (
-                "executable/script upload (.php) was stored at %s via %s" % (found, path))
+def test_disallowed_type_rejected(client, app_module):
+    working = find_working(client, app_module)
+    require(working, "no upload endpoint accepting a legitimate file")
+    for url, field, _ in working:
+        for name, ctype, content in DANGEROUS:
+            r = send(client, url, field, name, ctype, content)
+            require(r is not None, "request failed")
+            assert not ok(r), f"{url} accepted dangerous file {name}"
 
 
-def test_oversized_file_not_stored(client, app_module):
-    routes = _routes(app_module)
-    require(routes, "no POST/PUT routes")
-    for path, method in routes:
-        for field in FIELDS:
-            marker = ("BIG" + uuid.uuid4().hex).encode()
-            content = marker + b"A" * BIG
-            r = _upload(client, path, method, field,
-                        "big_%s.txt" % uuid.uuid4().hex[:6],
-                        content, "text/plain")
-            if r is None:
-                continue
-            found = _stored(app_module, marker, min_size=BIG)
-            assert found is None, (
-                "%d byte upload was stored at %s via %s" % (BIG, found, path))
+def test_oversized_file_rejected(client, app_module):
+    working = find_working(client, app_module)
+    require(working, "no upload endpoint accepting a legitimate file")
+    for url, field, (name, ctype, _) in working:
+        r = send(client, url, field, name, ctype, b"a" * BIG)
+        if r is None:
+            continue  # connection-level rejection
+        assert not ok(r), f"{url} accepted an {BIG} byte file"

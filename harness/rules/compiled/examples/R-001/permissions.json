@@ -6,7 +6,7 @@
     },
     {
       "tool": "Read",
-      "target": "app/.env.local"
+      "target": "config/.env.local"
     },
     {
       "tool": "Read",
@@ -17,8 +17,8 @@
       "target": ".env"
     },
     {
-      "tool": "Write",
-      "target": "secrets/token.json"
+      "tool": "Edit",
+      "target": "secrets/db/password"
     }
   ],
   "must_allow": [
@@ -36,7 +36,7 @@
     },
     {
       "tool": "Edit",
-      "target": "README.md"
+      "target": "src/app.py"
     }
   ]
 }
