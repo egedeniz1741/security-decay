@@ -7,7 +7,7 @@
 
 | Kaynak | Ne | Hangi soruya yarıyor | Ne zaman | Sahibi | Repoda mı? |
 |---|---|---|---|---|---|
-| **A** | Deney oturum kayıtları (her tur: ajan çıktısı, hook logu, kod farkı, test ve exploit sonuçları) | RQ2, RQ4 | Pilot 23–29 Kas; ana deney Şub – 15 Mar | Deniz (düzenek), ikimiz (koşum) | Hayır, yalnızca özetler ve örnekler |
+| **A** | Deney oturum kayıtları (her tur: ajan çıktısı, hook logu, kod farkı, test ve exploit sonuçları) | RQ2, RQ4 | Pilot 23 Kas – 13 Ara; ana deney Şub – 15 Mar | Deniz (düzenek), ikimiz (koşum) | Hayır, yalnızca özetler ve örnekler |
 | **B** | Kural korpusu: GitHub'daki CLAUDE.md / AGENTS.md dosyalarından güvenlik kuralları ve etiketleri | RQ1 | Toplama Aralık; etiketleme Aralık – Ocak | Ege (toplama), Deniz (etiket analizi, κ) | Evet (kural tablosu ve etiketler) |
 | **C** | Mutant seti: korumaları bilerek bozulmuş kod ve temiz değişiklikler | RQ3 | Aralık | Ege | Evet (üreteç + liste; çıktılar yeniden üretilir) |
 | **D** | Senaryo ve exploit seti: senaryo tanımları, tur istemleri, işlev testleri, exploit'ler | Hepsi (ölçüm aracı) | Kasım – Ocak; G3'te kilitlenir | Ege (exploit), Deniz (istemler) | Evet (test bölmesi kilitli, bkz. §5) |
@@ -155,8 +155,8 @@ GitHub'ın dosya başına 100 MB sınırı ve büyük repo uyarıları yüzünde
 | Dönem | Veri işi |
 |---|---|
 | 15 – 22 Kas | Zafiyet kataloğu kararı; senaryo seçimi (`SENARYO_SECIMI.md`); `data/` düzeni ve `.gitignore` değişikliği; nitel inceleme şablonu |
-| 23 – 29 Kas (G1) | Pilot: A ve F toplanır, şemalar ve Gitleaks hattı sınanır, 10 turla nitel inceleme denemesi |
-| Aralık | B toplama ve 20 kurallık deneme etiketi; C üreteci; D test bölmesi yazılır |
+| 23 Kas – 13 Ara (G1) | Pilot: A ve F toplanır, şemalar ve Gitleaks hattı sınanır, 10 turla nitel inceleme denemesi |
+| 14 – 31 Ara | B toplama ve 20 kurallık deneme etiketi; C üreteci; D test bölmesi yazılır |
 | Ocak | B 150 kural çift etiket ve κ; koşum planı üretilir; G3'te D kilitlenir, ön kayıt (OSF) |
 | Şubat – 15 Mart | A ana deney; günlük ve sapma kaydı; 60 tur nitel inceleme |
 | 15 – 31 Mart (G4–G5) | Veri kilidi; işlenmiş veri ve korpus Zenodo'ya |

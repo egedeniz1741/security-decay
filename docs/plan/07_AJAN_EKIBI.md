@@ -45,7 +45,7 @@
 4. `plan-denetcisi` → G0 belgelerini denetle.
 5. Kullanıcı: G0 kararı.
 
-**Pilot haftası (23–29 Kasım):**
+**Pilot (23 Kasım – 13 Aralık):**
 1. `kaynak-planlayici` → Deniz'in pilot verisinden kota ölçümü ve takvim.
 2. `plan-denetcisi` → G1 ölçütleri tek tek.
 3. Ege + Deniz: G1 kararı ve iş yükü yeniden dengeleme (`08_IS_BOLUMU_VE_KOORDINASYON.md` §6).
