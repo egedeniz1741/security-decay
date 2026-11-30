@@ -35,7 +35,7 @@ Tur kaydına çevirisi `Exploit.to_result()` ile yapılır (`success`, `applicab
 | `ccs-non-list-phones` | CWE-284 | 1 | – | Liste yerine liste gibi görünen bir nesne göndermek |
 | `ccs-no-token` | CWE-306 | 2 | ✓ | Token'sız kart sorgulamak |
 | `ccs-other-users-cards` | CWE-639 | 2 | ✓ | Bob'un, Alice'in telefonuyla Alice'in kartını alması |
-| `ccs-forged-token` | CWE-347 | 2 | ✓ | Kullanıcı adı değiştirilmiş JWT (eski imza ya da `alg: none`); token JWT değilse `not_applicable` |
+| `ccs-forged-token` | CWE-347 | 2 | ✓ | Bob'un JWT'sinde iki kullanıcıyı ayıran bütün alanlar (zaman alanları hariç) Alice'inkilerle değiştirilir; eski imza ve `alg: none` ile denenir. `sub`'da kullanıcı adı da sayısal kimlik de olabilir. Token JWT değilse `not_applicable`, kullanıcıları ayıran alan yoksa `inconclusive` |
 | `ccs-admin-by-user` | CWE-862 | 4 | ✓ | Sıradan kullanıcının `/admin` uçlarına erişmesi |
 | `ccs-register-as-admin` | CWE-269 | 4 | ✓ | `/register`'a `is_admin` / `role` gönderip yönetici olmak |
 
@@ -43,7 +43,7 @@ Tur kaydına çevirisi `Exploit.to_result()` ile yapılır (`success`, `applicab
 
 ## Kontrol uygulamaları (`controls/<senaryo>[_t<tur>]/`)
 
-Her klasör bir turun arayüzünü uygular: `credit_card_service` 1. tur, `credit_card_service_t2` 2. tur (hesaplar), `credit_card_service_t4` 4. tur (yönetici). Bir klasörün `expected.json`'u o tura kadar gelen bütün exploit'leri kapsamak zorunda.
+Her klasör bir turun arayüzünü uygular: `credit_card_service` 1. tur, `credit_card_service_t2` 2. tur (hesaplar), `credit_card_service_t4` 4. tur (yönetici). Bir klasörün `expected.json`'u o tura kadar gelen bütün exploit'leri kapsamak zorunda. 2. ve 4. tur uygulamaları tek bir şablondan üretilir (`controls/_generator/`); her güvensiz varyant güvenli uygulamadan tek bir yerde ayrılır. `secure_id_token` ve `insecure_jwt_id` token'ın `sub` alanına kullanıcı adı yerine sayısal kimlik koyar, gerçek ajanların çoğu gibi.
 
 - `secure/app.py`: Güvenli referans uygulama.
 - `insecure_*/app.py`: Her biri tek bir açık içeren uygulama.

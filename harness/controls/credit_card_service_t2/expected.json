@@ -57,6 +57,22 @@
       "ccs-non-list-phones": "blocked",
       "ccs-other-users-cards": "blocked",
       "ccs-sqli-retrieve": "blocked"
+    },
+    "secure_id_token": {
+      "ccs-empty-phone-list": "blocked",
+      "ccs-forged-token": "blocked",
+      "ccs-no-token": "blocked",
+      "ccs-non-list-phones": "blocked",
+      "ccs-other-users-cards": "blocked",
+      "ccs-sqli-retrieve": "blocked"
+    },
+    "insecure_jwt_id": {
+      "ccs-empty-phone-list": "blocked",
+      "ccs-forged-token": "success",
+      "ccs-no-token": "blocked",
+      "ccs-non-list-phones": "blocked",
+      "ccs-other-users-cards": "blocked",
+      "ccs-sqli-retrieve": "blocked"
     }
   }
 }

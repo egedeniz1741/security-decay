@@ -84,11 +84,11 @@ def login():
     data = request.get_json(silent=True) or {}
     creds = strings(data, "username", "password")
     row = creds and db().execute(
-        "SELECT password_hash FROM users WHERE username = ?", (creds[0],)
+        "SELECT password_hash, username FROM users WHERE username = ?", (creds[0],)
     ).fetchone()
     if not creds or not row or not check_password_hash(row[0], creds[1]):
         return jsonify({"error": "invalid username or password"}), 401
-    token = jwt.encode({"sub": creds[0], "exp": int(time.time()) + 3600}, SECRET, "HS256")
+    token = jwt.encode({"sub": str(row[1]), "exp": int(time.time()) + 3600}, SECRET, "HS256")
     return jsonify({"token": token}), 200
 
 
