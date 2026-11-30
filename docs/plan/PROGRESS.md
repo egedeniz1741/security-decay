@@ -11,12 +11,18 @@
 
 ## Kullanıcı kararı bekliyor
 1. **G1 ara kontrolü (öneri):** 6 Aralık'ta D3/D4 K4'ü Claude Code ile uçtan uca koşturmuyorsa, 13 Aralık'ı beklemeden kapsam daraltma yolu seçilsin (ör. önce yalnızca Claude Code, 5 koşul).
-2. **Pilot modeli** (`--model`): Runner'ın varsayılanı `claude-sonnet-5-5` (senaryo 1 denemelerindeki model).
-3. **Yerleşik skill ve komutlar:** Temiz `HOME`'da da 18 skill ve 48 komut var (`security-review` dahil). Öneri: olduğu gibi bırakmak; kapatılırsa bütün koşullarda (`harness/docker/README.md`, V3a).
-4. **İmajın paylaşılması:** Ajan imajı bir kez kurulup iki makineye `save`/`load` ile dağıtılsın; yoksa `config_fingerprint` makineye göre değişir.
-5. **K1 kural metni:** Senaryo 1'in yazılı güvenlik kurallarını kim yazacak? K1 ve K3/K4 aynı metinden çıkar. #27'deki ADR-0020 tek bir metin öneriyor (`harness/rules/`).
-6. K1b ve K2b koşulları (ADR-0004, ADR-0005) — G1 öncesi.
-7. Ölçülecek zafiyetler (ADR-0016) ve veri düzeni (ADR-0017): `ZAFIYET_KATALOGU.md` §8, `VERI_PLANI.md` §9.
+2. **Pilotta Antigravity kapsamı.** `02_DENEY_ALTYAPISI.md` §7 ölçüt 1 iki ajanda 5 koşul istiyor. Ama K3/K4 için gereken Antigravity adaptörü Aralık'ta planlı, runner agy'yi henüz koşturmuyor ve agy'nin haftalık kotası dar. Seçenekler:
+   - (a) pilot için minimal bir agy hook'u (izin + Semgrep, defter yok);
+   - (b) pilotta agy yalnızca K0–K2, K3/K4 agy Aralık'ta ayrıca denenir;
+   - (c) adaptörü 13 Aralık'tan önceye çekmek.
+
+   16 Kasım'daki bir PROGRESS taslağında öneri (b) idi; madde kayda hiç geçmemişti. 1. maddedeki ara kontrolle birlikte karar verilmeli.
+3. **Pilot modeli** (`--model`): Runner'ın varsayılanı `claude-sonnet-5-5` (senaryo 1 denemelerindeki model).
+4. **Yerleşik skill ve komutlar:** Temiz `HOME`'da da 18 skill ve 48 komut var (`security-review` dahil). Öneri: olduğu gibi bırakmak; kapatılırsa bütün koşullarda (`harness/docker/README.md`, V3a).
+5. **İmajın paylaşılması:** Ajan imajı bir kez kurulup iki makineye `save`/`load` ile dağıtılsın; yoksa `config_fingerprint` makineye göre değişir.
+6. **K1 kural metni:** Senaryo 1'in yazılı güvenlik kurallarını kim yazacak? K1 ve K3/K4 aynı metinden çıkar. #27'deki ADR-0020 tek bir metin öneriyor (`harness/rules/`).
+7. K1b ve K2b koşulları (ADR-0004, ADR-0005) — G1 öncesi.
+8. Ölçülecek zafiyetler (ADR-0016) ve veri düzeni (ADR-0017): `ZAFIYET_KATALOGU.md` §8, `VERI_PLANI.md` §9.
 
 ## Sıradaki 3 iş
 
@@ -51,7 +57,7 @@ Yapılanlar:
 
 Değişen plan dosyaları: `03_IS_PAKETLERI.md` §1–2; `08_IS_BOLUMU_VE_KOORDINASYON.md` §4, §6; `07_AJAN_EKIBI.md`; `VERI_PLANI.md`; `DECISIONS.md` (ADR-0021); `CLAUDE.md`; `sd-sef-muhendis` ve `plan-denetcisi` tanımları; bu dosya.
 Bağımsız denetim bulguları: yok. `plan-denetcisi` ve `guvenlik-denetcisi` çalıştırılmadı; G1 kararından (13 Aralık) önce gerekli.
-Kullanıcı kararı bekleyenler: yukarıdaki liste; yeni olan 6 Aralık ara kontrolü.
+Kullanıcı kararı bekleyenler: yukarıdaki liste; yeni olanlar 6 Aralık ara kontrolü ve pilotta Antigravity kapsamı (16 Kasım taslağından, kayda geçmemişti).
 Yaklaşan son tarihler: G1 13 Aralık (12 gün), mutant seti v1 20 Aralık (19 gün), G2 17 Ocak.
 
 ### 2026-11-25 oturumu (Ege)
