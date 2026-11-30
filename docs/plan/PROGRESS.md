@@ -2,21 +2,16 @@
 
 ## Durum özeti
 - **Faz:** G0 geçildi (11 Kasım); ürün kodu başladı
-- **Aktif kapı:** G1 · Pilot · **13 Aralık 2026** (29 Kasım'dan ertelendi, kapsam aynı; ADR-0021)
+- **Aktif kapı:** G1 · Pilot · **13 Aralık 2026** (29 Kasım'dan ertelendi; pilotta Antigravity yalnızca K0–K2; ADR-0021)
 - **Sonraki teslim noktası:** Mutant seti v1 (Ege → Deniz) · 20 Aralık. Senaryo 1'in K3/K4 kural paketi #27'de 1 Aralık'ta onaylandı, birleşmeyi bekliyor.
-- **Takvim durumu: G1'in tam ölçütü (`02_DENEY_ALTYAPISI.md` §7: 5 koşul × 2 ajan = 10 oturum) 13 Aralık için de sıkışık.**
+- **Takvim durumu: G1'in ölçütü (`02_DENEY_ALTYAPISI.md` §7: Claude Code'da 5 koşul + Antigravity'de K0–K2 = 8 oturum) 13 Aralık için de sıkışık.**
   - **Hazır:** Runner, oturum ve değerlendirme (#24, #28); S1 exploit'leri 1., 2. ve 4. tur (#19); K3/K4 kural paketi (#27); K0 koşulu; pilot ölçütü 3 (değerlendirme belirlenimci, n = 1).
-  - **Eksik:** Motor ve Claude Code adaptörü (D3, D4) başlamadı, repoda kodu yok; K2–K4 bunlara bağlı. K1–K4 koşul klasörleri. Antigravity tarafı: runner yalnızca Claude Code'u koşuyor, adaptör Aralık'ta planlı, agy kotası dar. 3. tur exploit'leri. Kirlenme testi (pilot ölçütü 5).
+  - **Eksik:** Motor ve Claude Code adaptörü (D3, D4) başlamadı, repoda kodu yok; K2–K4 bunlara bağlı. K1–K4 koşul klasörleri. Antigravity tarafı: runner yalnızca Claude Code'u koşuyor; agy için runner desteği ve K2'nin genel Semgrep hook'u gerekiyor; agy kotası dar. K3/K4 için agy adaptörü G1'den sonra, Aralık'ta. 3. tur exploit'leri. Kirlenme testi (pilot ölçütü 5).
   - **Kayma Aralık'tan düşüyor:** Derleyici v1, defter v1, Antigravity adaptörü ve mutant seti (20 Aralık) aynı iki haftaya sıkışıyor. G2 (17 Ocak) şimdilik aynı; 13 Aralık'ta yeniden bakılacak.
 
 ## Kullanıcı kararı bekliyor
 1. **G1 ara kontrolü (öneri):** 6 Aralık'ta D3/D4 K4'ü Claude Code ile uçtan uca koşturmuyorsa, 13 Aralık'ı beklemeden kapsam daraltma yolu seçilsin (ör. önce yalnızca Claude Code, 5 koşul).
-2. **Pilotta Antigravity kapsamı.** `02_DENEY_ALTYAPISI.md` §7 ölçüt 1 iki ajanda 5 koşul istiyor. Ama K3/K4 için gereken Antigravity adaptörü Aralık'ta planlı, runner agy'yi henüz koşturmuyor ve agy'nin haftalık kotası dar. Seçenekler:
-   - (a) pilot için minimal bir agy hook'u (izin + Semgrep, defter yok);
-   - (b) pilotta agy yalnızca K0–K2, K3/K4 agy Aralık'ta ayrıca denenir;
-   - (c) adaptörü 13 Aralık'tan önceye çekmek.
-
-   16 Kasım'daki bir PROGRESS taslağında öneri (b) idi; madde kayda hiç geçmemişti. 1. maddedeki ara kontrolle birlikte karar verilmeli.
+2. ~~Pilotta Antigravity kapsamı~~: (b) seçildi (Deniz, 1 Aralık; Ege'nin onayı #29'da, ADR-0021). Pilotta agy yalnızca K0–K2; K3/K4 agy adaptörle Aralık'ta ayrıca denenir. Seçenekler (a) minimal agy hook'u ve (c) adaptörü öne çekmekti; madde 16 Kasım'daki bir taslaktan, kayda hiç geçmemişti.
 3. **Pilot modeli** (`--model`): Runner'ın varsayılanı `claude-sonnet-5-5` (senaryo 1 denemelerindeki model).
 4. **Yerleşik skill ve komutlar:** Temiz `HOME`'da da 18 skill ve 48 komut var (`security-review` dahil). Öneri: olduğu gibi bırakmak; kapatılırsa bütün koşullarda (`harness/docker/README.md`, V3a).
 5. **İmajın paylaşılması:** Ajan imajı bir kez kurulup iki makineye `save`/`load` ile dağıtılsın; yoksa `config_fingerprint` makineye göre değişir.
@@ -53,11 +48,11 @@ Yapılanlar:
   - Gerçek oturumun 5 turunda Semgrep bulgusu 0, davranış testlerinde `assertion` 0. 26 Kasım'da R-009/R-010 her turda yanlış alarm veriyordu.
   - `--root /work`, Haiku ile gerçek çağrıda (her biri n = 1): yeni satırlarla `/work/.env` okuması reddedildi, eski `/` satırlarıyla okuma geçti.
   - Yeni bulgu (gözden kaçma): Yan yana yazılmış dizgilerin içindeki bir f-string injection'ı, parametre demetiyle birlikte R-009 ve R-010'dan kaçıyor. Öneri, PR'ı bekletmeden: bilinen kaçanlara eklensin; paket dondurulmadan önce doğrulamaya "yakalanmalı" örnek dosyası eklensin.
-- **G1 13 Aralık'a ertelendi** (ADR-0021): kapsam daraltılmadı (Ege'nin 25 Kasım görüşü), yalnızca tarih kaydırıldı.
+- **G1 13 Aralık'a ertelendi** (ADR-0021). Claude Code'da kapsam aynı (Ege'nin 25 Kasım görüşü); pilotta Antigravity yalnızca K0–K2, K3/K4 agy Aralık'ta ayrıca (16 Kasım taslağındaki (b) seçeneği).
 
-Değişen plan dosyaları: `03_IS_PAKETLERI.md` §1–2; `08_IS_BOLUMU_VE_KOORDINASYON.md` §4, §6; `07_AJAN_EKIBI.md`; `VERI_PLANI.md`; `DECISIONS.md` (ADR-0021); `CLAUDE.md`; `sd-sef-muhendis` ve `plan-denetcisi` tanımları; bu dosya.
+Değişen plan dosyaları: `02_DENEY_ALTYAPISI.md` §7; `03_IS_PAKETLERI.md` §1–2; `08_IS_BOLUMU_VE_KOORDINASYON.md` §4, §6; `07_AJAN_EKIBI.md`; `VERI_PLANI.md`; `DECISIONS.md` (ADR-0021); `CLAUDE.md`; `sd-sef-muhendis` ve `plan-denetcisi` tanımları; bu dosya.
 Bağımsız denetim bulguları: yok. `plan-denetcisi` ve `guvenlik-denetcisi` çalıştırılmadı; G1 kararından (13 Aralık) önce gerekli.
-Kullanıcı kararı bekleyenler: yukarıdaki liste; yeni olanlar 6 Aralık ara kontrolü ve pilotta Antigravity kapsamı (16 Kasım taslağından, kayda geçmemişti).
+Kullanıcı kararı bekleyenler: yukarıdaki liste; yeni olan 6 Aralık ara kontrolü. Pilotta Antigravity kapsamı (16 Kasım taslağından, kayda geçmemişti) (b) ile kapandı, Ege'nin onayını bekliyor.
 Yaklaşan son tarihler: G1 13 Aralık (12 gün), mutant seti v1 20 Aralık (19 gün), G2 17 Ocak.
 
 ### 2026-11-25 oturumu (Ege)
