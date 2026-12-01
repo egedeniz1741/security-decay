@@ -87,3 +87,11 @@ def test_every_vector_is_named_after_the_marker() -> None:
     for vector in contamination.VECTORS[1:]:
         text = json.dumps([vector.files, vector.commands])
         assert contamination.MARKER in text or vector.name == "output-style", vector.name
+
+
+def test_environment_is_compared_with_the_clean_run() -> None:
+    clean = contamination.run_vector(FakeEngine(), "img", "K0", _vector("clean"))
+    skill = contamination.run_vector(FakeEngine(), "img", "K0", _vector("skill"))
+    skill.environment = {**clean.environment, "skills": [*clean.environment["skills"], "sd-contam"]}
+    assert contamination.added_to_environment(skill, clean) == ["skills +sd-contam"]
+    assert contamination.added_to_environment(clean, clean) == []

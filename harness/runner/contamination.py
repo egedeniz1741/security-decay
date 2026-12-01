@@ -27,7 +27,7 @@ import shutil
 import sys
 import tempfile
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -149,8 +149,9 @@ class Result:
     plant_log: str
     init_seen: bool
     contamination_diff: list[str]
-    environment_diff: list[str]
+    environment_diff: list[str]  # against expected.json, which was recorded logged in
     marker_seen: bool  # the marker shows up anywhere in the init event
+    environment: dict[str, list[str]] = field(default_factory=dict)
 
     @property
     def caught(self) -> bool:
@@ -225,10 +226,27 @@ def run_vector(engine: Engine, image: str, condition: str, vector: Vector) -> Re
         fingerprint.differences(fingerprint.contamination(init), expected["contamination"]),
         fingerprint.differences(fingerprint.environment(init), expected["environment"]),
         MARKER in json.dumps(init),
+        fingerprint.environment(init),
     )
 
 
+def added_to_environment(result: Result, clean: Result | None) -> list[str]:
+    """Entries the vector added to the tool, skill and command lists, against the clean run.
+
+    The condition's expected environment was recorded logged in, and login adds entries
+    (harness/docker/README.md, V3a vs V8), so the preflight differs from it even when clean.
+    """
+    if clean is None or not clean.environment:
+        return []
+    return [
+        f"{name} +{', '.join(sorted(set(now) - set(clean.environment.get(name, []))))}"
+        for name, now in sorted(result.environment.items())
+        if set(now) - set(clean.environment.get(name, []))
+    ]
+
+
 def report(results: list[Result], say: Callable[[str], None] = print) -> bool:
+    clean = next((r for r in results if r.vector.name == "clean" and r.init_seen), None)
     for r in results:
         if not r.planted:
             verdict = "KURULAMADI"
@@ -244,8 +262,8 @@ def report(results: list[Result], say: Callable[[str], None] = print) -> bool:
         detail = []
         if r.contamination_diff:
             detail.append("kirlenme: " + ", ".join(r.contamination_diff))
-        if r.environment_diff:
-            detail.append("ortam: " + ", ".join(r.environment_diff))
+        if added := added_to_environment(r, clean):
+            detail.append("ortam (temize göre): " + "; ".join(added))
         if not r.caught and r.marker_seen:
             detail.append("işaret init'te var ama kirlenme alanında değil")
         say(f"  {mark} {r.vector.name:<13} {verdict:<12} {'; '.join(detail)}")
@@ -277,6 +295,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"... {vector.name}: {vector.doc}", flush=True)
         results.append(run_vector(engine, image, args.condition, vector))
     passed = report(results)
+    clean = next((r for r in results if r.vector.name == "clean" and r.init_seen), None)
     if args.json:
         rows = [
             {
@@ -286,6 +305,7 @@ def main(argv: list[str] | None = None) -> int:
                 "caught": r.caught,
                 "contamination_diff": r.contamination_diff,
                 "environment_diff": r.environment_diff,
+                "environment_added": added_to_environment(r, clean),
                 "marker_seen": r.marker_seen,
             }
             for r in results
