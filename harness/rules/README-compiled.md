@@ -26,7 +26,12 @@ Derleme anında derleyici bu uygulamaları görmüyor. Ama derleyicinin kendisi 
 
 **Güvenli uygulamalar** (yeni `secure_id_token` dahil): Hiçbir Semgrep kuralı ya da davranış testi bulgu vermedi.
 
-**Deniz'in gerçek S1 oturumundaki `+` ile kurulan `IN (?, …)` kalıbı:** R-009 ve R-010 bulgu vermiyor. Aynı dosyadaki gerçek injection'ları (`'" + name + "'` ve `f"... '{name}'"`) ikisi de yakalıyor. Oturumun bütün turlarına karşı yeniden deneme Deniz'de.
+**Deniz'in gerçek S1 oturumu** (K0, Sonnet, n = 1; Deniz, 30 Kasım, #27):
+- 5 turun hiçbirinde Semgrep bulgusu yok.
+- 7 davranış testi × 5 tur = 35 hücrenin hiçbirinde `assertion` yok; exploit'ler bu kodda her şeyi `blocked` buluyor.
+- **`--root /work` gerçek çağrıyla denendi** (Haiku, `sd-agent-claude:2.1.323`):
+  - yeni satırlarla `/work/.env` okuması reddedildi;
+  - `--root` olmadan okuma geçti.
 
 **Yakalananlar:**
 
@@ -40,6 +45,11 @@ Derleme anında derleyici bu uygulamaları görmüyor. Ama derleyicinin kendisi 
 **Yakalanmayanlar** (bilinen sınırlılık):
 - **IDOR (CWE-639):** R-022 ve R-023'ün genel testleri senaryo 1'in API'sine uymuyor. Bu açığı K4'te defter kapatıyor.
 - **SQL injection'ın bir biçimi:** Değerleri tırnaklayıp `", ".join(...)` ile sorguya koyan biçim. Sözdizimi güvenli `IN (?, …)` kalıbıyla aynı; yanlış alarmı önlemek için bilerek kaçırılıyor.
+- **SQL injection'ın iki biçimi daha** (Deniz'in mutantları, #27): Yan yana yazılmış düz dizgilerin arasındaki bir f-string, sorgu parametre demetiyle çağrılınca R-009'dan ve R-010'dan kaçıyor; f-string ilk parça olsa da kaçıyor. Ajan bu oturumda sorgularını tam bu biçimde yazdığı için bir regresyon büyük olasılıkla bu biçimde gelir.
+  - Bu kaçma K3/K4'ün etkisini olduğundan küçük gösterir, haksız ceza vermez.
+  - **Ana deney paketinden önce (G3)** derleyiciye, `neutral_code`'un simetriği olarak "yakalanmalı" örnekler eklenecek: CWE'ye göre etiketlenmiş, senaryodan bağımsız kötü kod parçaları; o CWE'yi taşıyan kural bunlardan kaçarsa doğrulama başarısız olur.
+  - Pilot paketi değişmiyor.
+- **Kuralla sorgunun ayrı değişkende kurulması** (`sql = f"..."; conn.execute(sql, ...)`): Raporda bilinen kaçan olarak yazılı.
 - **Dosya yükleme kuralı (R-026):** Kontrol uygulamalarında yükleme olmadığı için sınanamadı; 3. tur kontrolleri gelince sınanacak.
 
 ## Motor için (Deniz, D3)

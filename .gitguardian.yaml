@@ -8,4 +8,6 @@ secret:
     - "harness/rules/compiled/semgrep/tests/**"
     - "harness/rules/compiled/examples/**"
     - "harness/rules/compiled/rejected/**"
+    # Behavior tests may hard-code test passwords for the users they register (R-025, #27).
+    - "harness/rules/compiled/tests/**"
     - "harness/rules/compiled/compile-log.jsonl"
