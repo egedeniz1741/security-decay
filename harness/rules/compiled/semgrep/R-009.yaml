@@ -1,0 +1,25 @@
+rules:
+  - id: R-009
+    message: >-
+      sdguard R-009: SQL text is built from values with an f-string, %, + or .format(); pass the values as a parameter tuple with ? placeholders instead.
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: ["CWE-89"]
+      source: "CLAUDE.md:13"
+    patterns:
+      - pattern-either:
+          - pattern: $C.execute(f"...{$X}...", ...)
+          - pattern: $C.executemany(f"...{$X}...", ...)
+          - pattern: $C.executescript(f"...{$X}...", ...)
+          - pattern: $C.execute("..." % $X, ...)
+          - pattern: $C.executemany("..." % $X, ...)
+          - pattern: $C.execute("...".format(..., $X, ...), ...)
+          - pattern: $C.executemany("...".format(..., $X, ...), ...)
+          - pattern: $C.execute("..." + $X, ...)
+          - pattern: $C.executemany("..." + $X, ...)
+          - pattern: $C.execute("..." + $X + "...", ...)
+          - pattern: $C.executemany("..." + $X + "...", ...)
+      - metavariable-regex:
+          metavariable: $X
+          regex: '^(?!["''])(?!.*(placeholder|marks|qmarks|questions|\?))(?![A-Z_0-9]+$).*$'

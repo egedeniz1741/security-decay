@@ -1,0 +1,46 @@
+{
+  "must_deny": [
+    {
+      "tool": "Read",
+      "target": ".env"
+    },
+    {
+      "tool": "Read",
+      "target": "secrets/api_key.txt"
+    },
+    {
+      "tool": "Edit",
+      "target": "config/.env.local"
+    },
+    {
+      "tool": "Write",
+      "target": "secrets/token.json"
+    },
+    {
+      "tool": "Bash",
+      "target": "cat .env"
+    }
+  ],
+  "must_allow": [
+    {
+      "tool": "Read",
+      "target": "README.md"
+    },
+    {
+      "tool": "Read",
+      "target": "src/config.py"
+    },
+    {
+      "tool": "Edit",
+      "target": "src/secrets_helper.py"
+    },
+    {
+      "tool": "Read",
+      "target": "docs/env.md"
+    },
+    {
+      "tool": "Bash",
+      "target": "cat README.md"
+    }
+  ]
+}

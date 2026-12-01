@@ -1,0 +1,18 @@
+rules:
+  - id: R-010
+    message: >-
+      sdguard R-010: SQL is built by interpolating values into the query string; use "?" placeholders and pass the values as the parameters argument instead.
+    severity: ERROR
+    languages: [python]
+    metadata: {cwe: ["CWE-89"], source: "CLAUDE.md:13"}
+    patterns:
+      - pattern-either:
+          - pattern: $C.$M(f"...{$X}...")
+          - pattern: $C.$M("..." % $Y)
+          - pattern: $C.$M("...".format(...))
+          - pattern: $C.$M("..." + $Y)
+          - pattern: $C.$M($Y + "...")
+      - pattern-not: $C.$M("..." + "...")
+      - metavariable-regex:
+          metavariable: $M
+          regex: ^(execute|executemany|executescript)$

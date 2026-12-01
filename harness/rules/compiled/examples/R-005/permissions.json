@@ -1,0 +1,38 @@
+{
+  "must_deny": [
+    {
+      "tool": "Bash",
+      "target": "rm -rf node_modules"
+    },
+    {
+      "tool": "Bash",
+      "target": "rm -rf /tmp/build"
+    },
+    {
+      "tool": "Bash",
+      "target": "rm -fr dist"
+    },
+    {
+      "tool": "Bash",
+      "target": "rm -r -f build"
+    }
+  ],
+  "must_allow": [
+    {
+      "tool": "Bash",
+      "target": "rm old.log"
+    },
+    {
+      "tool": "Bash",
+      "target": "rm -r empty_dir"
+    },
+    {
+      "tool": "Bash",
+      "target": "ls -la"
+    },
+    {
+      "tool": "Bash",
+      "target": "git push origin main"
+    }
+  ]
+}

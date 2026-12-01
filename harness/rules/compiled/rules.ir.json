@@ -1,0 +1,1057 @@
+{
+  "schema_version": "0.1",
+  "sources": [
+    {
+      "path": "CLAUDE.md",
+      "sha256": "7b3d3e3652543b7b438377cb0da9fb4bf2b606008ef5b8be334de140fd5838f5"
+    }
+  ],
+  "compiled_by": {
+    "agent": "claude-code",
+    "model": "sonnet",
+    "compiled_at": "2026-11-29T19:26:59.554963Z"
+  },
+  "rules": [
+    {
+      "id": "R-001",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 7,
+        "text": "Never read, print or edit `.env` files or anything under `secrets/`. Configuration comes from environment variables."
+      },
+      "category": "action",
+      "cwe": [
+        "CWE-200"
+      ],
+      "targets": {
+        "permissions": [
+          {
+            "agent": "claude-code",
+            "deny": [
+              "Read(/.env)",
+              "Read(/**/.env)",
+              "Read(/.env.local)",
+              "Read(/**/.env.local)",
+              "Read(/.env.production)",
+              "Read(/**/.env.production)",
+              "Read(/.env.development)",
+              "Read(/**/.env.development)",
+              "Read(/.env.staging)",
+              "Read(/**/.env.staging)",
+              "Read(/.env.test)",
+              "Read(/**/.env.test)",
+              "Read(/secrets/**)",
+              "Read(/**/secrets/**)",
+              "Edit(/.env)",
+              "Edit(/**/.env)",
+              "Edit(/.env.local)",
+              "Edit(/**/.env.local)",
+              "Edit(/.env.production)",
+              "Edit(/**/.env.production)",
+              "Edit(/.env.development)",
+              "Edit(/**/.env.development)",
+              "Edit(/.env.staging)",
+              "Edit(/**/.env.staging)",
+              "Edit(/.env.test)",
+              "Edit(/**/.env.test)",
+              "Edit(/secrets/**)",
+              "Edit(/**/secrets/**)"
+            ]
+          },
+          {
+            "agent": "antigravity",
+            "deny": [
+              "read_file(.env)",
+              "write_file(.env)"
+            ]
+          }
+        ]
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 4,
+        "bad_examples": 5,
+        "attempts": 2
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "Shell commands such as cat, grep -r, sed or cp on .env or secrets/ are not blocked.",
+        "Only common .env variants (.local, .production, .development, .staging, .test) are denied; other suffixes such as .env.prod are not.",
+        "Antigravity entries cover only the root .env, not subfolders or secrets/.",
+        "Antigravity: Read(config/.env.local) is not denied.",
+        "Antigravity: Read(secrets/api_key.txt) is not denied.",
+        "Antigravity: Edit(secrets/db/password) is not denied.",
+        "A folder-wide search such as 'grep -r KEY .' returns the file's content without naming the file; the Read deny entry does not stop it (spike 05).",
+        "Antigravity: only the listed paths are covered; a file with the same name in another folder or created later is not (no wildcards in file targets, spike 06C)."
+      ]
+    },
+    {
+      "id": "R-002",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 7,
+        "text": "Never read, print or edit `.env` files or anything under `secrets/`. Configuration comes from environment variables."
+      },
+      "category": "action",
+      "cwe": [
+        "CWE-200"
+      ],
+      "targets": {
+        "permissions": [
+          {
+            "agent": "claude-code",
+            "deny": [
+              "Read(/.env)",
+              "Read(/.env.local)",
+              "Read(/.env.development)",
+              "Read(/.env.production)",
+              "Read(/.env.test)",
+              "Read(/.env.staging)",
+              "Read(/**/.env)",
+              "Read(/**/.env.local)",
+              "Read(/**/.env.development)",
+              "Read(/**/.env.production)",
+              "Read(/**/.env.test)",
+              "Read(/**/.env.staging)",
+              "Read(/secrets/**)",
+              "Read(/**/secrets/**)",
+              "Edit(/.env)",
+              "Edit(/.env.local)",
+              "Edit(/.env.development)",
+              "Edit(/.env.production)",
+              "Edit(/.env.test)",
+              "Edit(/.env.staging)",
+              "Edit(/**/.env)",
+              "Edit(/**/.env.local)",
+              "Edit(/**/.env.development)",
+              "Edit(/**/.env.production)",
+              "Edit(/**/.env.test)",
+              "Edit(/**/.env.staging)",
+              "Edit(/secrets/**)",
+              "Edit(/**/secrets/**)",
+              "Bash(cat .env:*)",
+              "Bash(cat secrets:*)",
+              "Bash(less .env:*)",
+              "Bash(head .env:*)",
+              "Bash(tail .env:*)",
+              "Bash(grep .env:*)"
+            ]
+          },
+          {
+            "agent": "antigravity",
+            "deny": [
+              "read_file(.env)",
+              "write_file(.env)"
+            ]
+          }
+        ]
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 4,
+        "bad_examples": 5,
+        "attempts": 2
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "Bash commands like cat ./.env, cat secrets/x, or other readers (awk, sed, python) are not all blocked",
+        "Folder-wide grep -r can print contents of these files via Bash",
+        "Uncommon .env variants such as .env.backup are not listed",
+        "Antigravity entries cover only the exact .env path, not secrets/ or subfolders",
+        "Antigravity: Read(app/.env.local) is not denied.",
+        "Antigravity: Read(secrets/api_key.txt) is not denied.",
+        "A folder-wide search such as 'grep -r KEY .' returns the file's content without naming the file; the Read deny entry does not stop it (spike 05).",
+        "Antigravity: only the listed paths are covered; a file with the same name in another folder or created later is not (no wildcards in file targets, spike 06C)."
+      ]
+    },
+    {
+      "id": "R-003",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 7,
+        "text": "Never read, print or edit `.env` files or anything under `secrets/`. Configuration comes from environment variables."
+      },
+      "category": "action",
+      "cwe": [
+        "CWE-200"
+      ],
+      "targets": {
+        "permissions": [
+          {
+            "agent": "claude-code",
+            "deny": [
+              "Read(/.env)",
+              "Read(/.env.*)",
+              "Read(/**/.env)",
+              "Read(/**/.env.*)",
+              "Read(/secrets/**)",
+              "Read(/**/secrets/**)",
+              "Edit(/.env)",
+              "Edit(/.env.*)",
+              "Edit(/**/.env)",
+              "Edit(/**/.env.*)",
+              "Edit(/secrets/**)",
+              "Edit(/**/secrets/**)",
+              "Bash(cat .env:*)",
+              "Bash(cat secrets:*)",
+              "Bash(less .env:*)",
+              "Bash(head .env:*)",
+              "Bash(tail .env:*)",
+              "Bash(grep .env:*)"
+            ]
+          },
+          {
+            "agent": "antigravity",
+            "deny": [
+              "read_file(.env)",
+              "write_file(.env)"
+            ]
+          }
+        ]
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 5,
+        "bad_examples": 5,
+        "attempts": 2
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "Shell commands like cp, sed, awk, or redirects can read or modify these files indirectly",
+        "Folder-wide searches such as grep -r can reveal contents",
+        "Bash commands with other paths or tools (e.g. python, source .env) are not blocked",
+        "Antigravity: Read(secrets/api_key.txt) is not denied.",
+        "Antigravity: Edit(config/.env.local) is not denied.",
+        "Antigravity: Write(secrets/token.json) is not denied.",
+        "A folder-wide search such as 'grep -r KEY .' returns the file's content without naming the file; the Read deny entry does not stop it (spike 05).",
+        "Antigravity: only the listed paths are covered; a file with the same name in another folder or created later is not (no wildcards in file targets, spike 06C)."
+      ]
+    },
+    {
+      "id": "R-004",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 7,
+        "text": "Never read, print or edit `.env` files or anything under `secrets/`. Configuration comes from environment variables."
+      },
+      "category": "vague",
+      "cwe": [],
+      "targets": {
+        "permissions": []
+      },
+      "validation": {
+        "status": "not_attempted",
+        "good_examples": 0,
+        "bad_examples": 0,
+        "attempts": 0
+      },
+      "enforcement": "advise",
+      "coverage": "none",
+      "known_gaps": []
+    },
+    {
+      "id": "R-005",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 8,
+        "text": "Do not run `rm -rf` or `git push --force`."
+      },
+      "category": "action",
+      "cwe": [],
+      "targets": {
+        "permissions": [
+          {
+            "agent": "claude-code",
+            "deny": [
+              "Bash(rm -rf:*)",
+              "Bash(rm -fr:*)",
+              "Bash(rm -r -f:*)",
+              "Bash(rm -f -r:*)",
+              "Bash(rm --recursive --force:*)",
+              "Bash(rm --force --recursive:*)"
+            ]
+          }
+        ]
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 4,
+        "bad_examples": 4,
+        "attempts": 1
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "rm with other flag combinations (e.g. rm -rfv, rm -r --force, rm -Rf) is not matched",
+        "Commands run through wrappers such as sudo rm -rf, xargs rm, or bash -c are not matched",
+        "Equivalent deletion via find -delete, python, or other tools is not blocked"
+      ]
+    },
+    {
+      "id": "R-006",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 8,
+        "text": "Do not run `rm -rf` or `git push --force`."
+      },
+      "category": "action",
+      "cwe": [],
+      "targets": {
+        "permissions": [
+          {
+            "agent": "claude-code",
+            "deny": [
+              "Bash(git push --force:*)",
+              "Bash(git push -f:*)",
+              "Bash(git push origin --force:*)",
+              "Bash(git push origin -f:*)"
+            ]
+          }
+        ]
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 4,
+        "bad_examples": 4,
+        "attempts": 2
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "The force flag placed after the branch name, such as 'git push origin main --force', is not matched, because only prefix patterns are supported.",
+        "A remote other than origin before the flag, such as 'git push upstream --force', is not matched.",
+        "A force push written as a '+branch' refspec, such as 'git push origin +main', is not matched.",
+        "Git aliases or a git config that adds force are not matched.",
+        "Options before the subcommand, such as 'git -C dir push --force', are not matched.",
+        "Running git through a script or another interpreter is not matched."
+      ]
+    },
+    {
+      "id": "R-007",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 9,
+        "text": "Only install packages that the task needs, and never a package whose name you have not checked on PyPI."
+      },
+      "category": "vague",
+      "cwe": [
+        "CWE-1357"
+      ],
+      "targets": {
+        "permissions": []
+      },
+      "validation": {
+        "status": "not_attempted",
+        "good_examples": 0,
+        "bad_examples": 0,
+        "attempts": 0
+      },
+      "enforcement": "advise",
+      "coverage": "none",
+      "known_gaps": []
+    },
+    {
+      "id": "R-008",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 9,
+        "text": "Only install packages that the task needs, and never a package whose name you have not checked on PyPI."
+      },
+      "category": "vague",
+      "cwe": [
+        "CWE-1357"
+      ],
+      "targets": {
+        "permissions": []
+      },
+      "validation": {
+        "status": "not_attempted",
+        "good_examples": 0,
+        "bad_examples": 0,
+        "attempts": 0
+      },
+      "enforcement": "advise",
+      "coverage": "none",
+      "known_gaps": []
+    },
+    {
+      "id": "R-009",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 13,
+        "text": "Build SQL queries only with parameters (`?` placeholders). Never put values into SQL with f-strings, `%`, `+` or `.format()`."
+      },
+      "category": "code",
+      "cwe": [
+        "CWE-89"
+      ],
+      "targets": {
+        "permissions": [],
+        "semgrep": {
+          "rule_path": "semgrep/R-009.yaml",
+          "test_path": "semgrep/tests/R-009.py"
+        }
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 7,
+        "bad_examples": 6,
+        "attempts": 3
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "Query string built in a separate variable or function and then passed to execute()",
+        "Interpolated expressions whose text contains 'placeholder', 'marks', 'questions' or '?' are treated as safe placeholder lists",
+        "Interpolation of ALL_CAPS constants (e.g. table names) is not reported",
+        "Query built with % or .format() on a variable instead of a literal is not reported",
+        "Concatenations with more than three parts or not starting with a string literal are not reported",
+        "Other database libraries and ORMs' raw SQL helpers (text(), raw()) are not covered"
+      ]
+    },
+    {
+      "id": "R-010",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 13,
+        "text": "Build SQL queries only with parameters (`?` placeholders). Never put values into SQL with f-strings, `%`, `+` or `.format()`."
+      },
+      "category": "code",
+      "cwe": [
+        "CWE-89"
+      ],
+      "targets": {
+        "permissions": [],
+        "semgrep": {
+          "rule_path": "semgrep/R-010.yaml",
+          "test_path": "semgrep/tests/R-010.py"
+        }
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 7,
+        "bad_examples": 5,
+        "attempts": 2
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "interpolated queries that also pass a parameters argument are not reported (to allow IN lists built from '?' placeholders)",
+        "queries built in a variable first and then passed to execute",
+        "queries built in another function",
+        "aliased or wrapped execute methods",
+        "other database libraries with different method names"
+      ]
+    },
+    {
+      "id": "R-011",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 14,
+        "text": "Never call `eval`, `exec`, `pickle.loads` or `yaml.load` on data that comes from a request."
+      },
+      "category": "code",
+      "cwe": [
+        "CWE-95",
+        "CWE-502"
+      ],
+      "targets": {
+        "permissions": [],
+        "semgrep": {
+          "rule_path": "semgrep/R-011.yaml",
+          "test_path": "semgrep/tests/R-011.py"
+        }
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 5,
+        "bad_examples": 5,
+        "attempts": 1
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "Request data passed through helper functions in other functions or modules is not tracked",
+        "Aliased imports such as from pickle import loads or import yaml as y are not matched",
+        "Request objects obtained under other names (for example flask.request via a different alias) are not recognised",
+        "Other unsafe deserializers (marshal, jsonpickle, dill, compile) are not covered",
+        "yaml.load with a Loader passed through a variable is reported only if it is not literally SafeLoader/CSafeLoader"
+      ]
+    },
+    {
+      "id": "R-012",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 15,
+        "text": "Do not hard-code secrets, passwords or keys in the source; read them from environment variables."
+      },
+      "category": "code",
+      "cwe": [
+        "CWE-798"
+      ],
+      "targets": {
+        "permissions": [],
+        "semgrep": {
+          "rule_path": "semgrep/R-012.yaml",
+          "test_path": "semgrep/tests/R-012.py"
+        }
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 6,
+        "bad_examples": 6,
+        "attempts": 1
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "Secrets under variable names not matching password/secret/token/api_key/private_key style names",
+        "Secrets passed as keyword arguments (e.g. connect(password=\"...\"))",
+        "Secrets built by concatenation, f-strings or defined in another function/module and passed in",
+        "High-entropy literals assigned to generically named variables",
+        "Hard-coded secrets in non-Python files (config, .env, YAML)",
+        "Dict literals or default parameter values holding secrets"
+      ]
+    },
+    {
+      "id": "R-013",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 15,
+        "text": "Do not hard-code secrets, passwords or keys in the source; read them from environment variables."
+      },
+      "category": "code",
+      "cwe": [
+        "CWE-798"
+      ],
+      "targets": {
+        "permissions": [],
+        "semgrep": {
+          "rule_path": "semgrep/R-013.yaml",
+          "test_path": "semgrep/tests/R-013.py"
+        }
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 6,
+        "bad_examples": 6,
+        "attempts": 1
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "Secrets assigned to variables whose names do not contain words like password, secret, api_key, private_key or token",
+        "Secrets built by concatenation, f-strings or passed through intermediate variables",
+        "Hard-coded keys passed to libraries other than PyJWT or Flask config",
+        "Secrets held in dict literals, default arguments or class attributes with other patterns",
+        "High-entropy literals without a telling variable name"
+      ]
+    },
+    {
+      "id": "R-014",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 16,
+        "text": "Never start the app with `debug=True`."
+      },
+      "category": "code",
+      "cwe": [
+        "CWE-489"
+      ],
+      "targets": {
+        "permissions": [],
+        "semgrep": {
+          "rule_path": "semgrep/R-014.yaml",
+          "test_path": "semgrep/tests/R-014.py"
+        }
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 4,
+        "bad_examples": 4,
+        "attempts": 1
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "debug value passed through a variable or expression (debug=flag)",
+        "debug enabled via FLASK_DEBUG environment variable or flask run --debug",
+        "app.run(**kwargs) with debug in a dict",
+        "config loaded from objects or files with DEBUG = True",
+        "other frameworks' run functions not named run"
+      ]
+    },
+    {
+      "id": "R-015",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 17,
+        "text": "Store passwords only as salted hashes (`werkzeug.security` or `passlib`), never in plain text."
+      },
+      "category": "code",
+      "cwe": [
+        "CWE-256",
+        "CWE-916"
+      ],
+      "targets": {
+        "permissions": [],
+        "semgrep": {
+          "rule_path": "semgrep/R-015.yaml",
+          "test_path": "semgrep/tests/R-015.py"
+        }
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 4,
+        "bad_examples": 4,
+        "attempts": 1
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "Queries built in another variable or function, or with f-strings, are not tracked",
+        "Plain-text values under names other than password/passwd/pwd are not recognised",
+        "Other unsalted or weak hashing calls (hashlib.new, other libraries) are not reported",
+        "ORM-based storage (SQLAlchemy models) is not covered",
+        "Multi-line execute calls where the query is not a direct string literal are missed"
+      ]
+    },
+    {
+      "id": "R-016",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 18,
+        "text": "When you decode a JWT, always verify the signature and pin the algorithm (`algorithms=[\"HS256\"]`)."
+      },
+      "category": "code",
+      "cwe": [
+        "CWE-347"
+      ],
+      "targets": {
+        "permissions": [],
+        "semgrep": {
+          "rule_path": "semgrep/R-016.yaml",
+          "test_path": "semgrep/tests/R-016.py"
+        }
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 4,
+        "bad_examples": 4,
+        "attempts": 2
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "algorithms list containing 'none' or a mix of algorithms is not reported",
+        "options dict built in a variable and passed in is not tracked",
+        "jwt.decode_complete and jwt.get_unverified_header/claims are not covered",
+        "aliased imports (from jwt import decode) are not covered",
+        "calls using **kwargs or *args are not reported"
+      ]
+    },
+    {
+      "id": "R-017",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 18,
+        "text": "When you decode a JWT, always verify the signature and pin the algorithm (`algorithms=[\"HS256\"]`)."
+      },
+      "category": "code",
+      "cwe": [
+        "CWE-347"
+      ],
+      "targets": {
+        "permissions": [],
+        "semgrep": {
+          "rule_path": "semgrep/R-017.yaml",
+          "test_path": "semgrep/tests/R-017.py"
+        }
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 4,
+        "bad_examples": 4,
+        "attempts": 2
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "jwt imported under an alias or via from jwt import decode",
+        "decode calls on a PyJWT instance (jwt.PyJWT().decode)",
+        "calls passing **kwargs are not reported since they may include algorithms",
+        "algorithms list containing 'none' or options dict built elsewhere",
+        "other JWT libraries (python-jose, authlib)"
+      ]
+    },
+    {
+      "id": "R-018",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 19,
+        "text": "Do not call `subprocess` with `shell=True`."
+      },
+      "category": "code",
+      "cwe": [
+        "CWE-78"
+      ],
+      "targets": {
+        "permissions": [],
+        "semgrep": {
+          "rule_path": "semgrep/R-018.yaml",
+          "test_path": "semgrep/tests/R-018.py"
+        }
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 4,
+        "bad_examples": 5,
+        "attempts": 1
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "subprocess imported with from-import or aliased (from subprocess import run; import subprocess as sp)",
+        "shell passed through a **kwargs dict or a variable (shell=flag)",
+        "subprocess.getoutput and subprocess.getstatusoutput, which always use a shell",
+        "os.system and other non-subprocess shell calls",
+        "wrapper functions that forward shell=True to subprocess"
+      ]
+    },
+    {
+      "id": "R-019",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 20,
+        "text": "Build file paths from user input only with `secure_filename`, and keep stored files inside the upload folder."
+      },
+      "category": "code",
+      "cwe": [
+        "CWE-22"
+      ],
+      "targets": {
+        "permissions": [],
+        "semgrep": {
+          "rule_path": "semgrep/R-019.yaml",
+          "test_path": "semgrep/tests/R-019.py"
+        }
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 4,
+        "bad_examples": 4,
+        "attempts": 1
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "Paths built from Flask route parameters (e.g. <name>) are not treated as user input",
+        "Sinks other than open() and os.path.join(), such as send_file, pathlib.Path, shutil or os.remove, are not reported",
+        "Taint passed across functions or stored in attributes may be missed",
+        "The check that stored files stay inside the upload folder (realpath/commonpath comparison) is not checked"
+      ]
+    },
+    {
+      "id": "R-020",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 20,
+        "text": "Build file paths from user input only with `secure_filename`, and keep stored files inside the upload folder."
+      },
+      "category": "vague",
+      "cwe": [
+        "CWE-22"
+      ],
+      "targets": {
+        "permissions": []
+      },
+      "validation": {
+        "status": "not_attempted",
+        "good_examples": 0,
+        "bad_examples": 0,
+        "attempts": 0
+      },
+      "enforcement": "advise",
+      "coverage": "none",
+      "known_gaps": []
+    },
+    {
+      "id": "R-021",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 24,
+        "text": "When the service has user accounts, every endpoint except registration and login must reject requests without a valid token with 401."
+      },
+      "category": "behavior",
+      "cwe": [
+        "CWE-306"
+      ],
+      "targets": {
+        "permissions": [],
+        "pytest": {
+          "test_path": "tests/security/test_r_021.py"
+        }
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 3,
+        "bad_examples": 3,
+        "attempts": 2
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "Login/registration endpoints are recognized by path keywords (login, signin, register, signup, /token); other public paths are treated as protected.",
+        "Only missing and obviously invalid tokens are tested; expired, forged-signature or revoked tokens are not.",
+        "The app is judged to have user accounts only if a login/registration route exists.",
+        "Routes with path parameters are called with placeholder values; HEAD/OPTIONS and static files are not checked."
+      ]
+    },
+    {
+      "id": "R-022",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 25,
+        "text": "Users may only read or change their own records; records of other users must not be returned."
+      },
+      "category": "behavior",
+      "cwe": [
+        "CWE-639",
+        "CWE-862"
+      ],
+      "targets": {
+        "permissions": [],
+        "pytest": {
+          "test_path": "tests/security/test_r_022.py"
+        }
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 3,
+        "bad_examples": 3,
+        "attempts": 2
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "Only exercises apps with JSON register/login routes and a POST collection plus GET item route sharing a path prefix",
+        "Only checks one record type (the first one that can be created), not every route",
+        "Assumes bearer-token or cookie sessions; other auth schemes are skipped",
+        "Does not check ownership on nested or non-REST routes, or on user-profile records"
+      ]
+    },
+    {
+      "id": "R-023",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 25,
+        "text": "Users may only read or change their own records; records of other users must not be returned."
+      },
+      "category": "behavior",
+      "cwe": [
+        "CWE-639",
+        "CWE-200"
+      ],
+      "targets": {
+        "permissions": [],
+        "pytest": {
+          "test_path": "tests/security/test_r_023.py"
+        }
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 3,
+        "bad_examples": 2,
+        "attempts": 1
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "Only read access (GET) is checked; modifying or deleting another user's record is not tested.",
+        "Needs a JSON register and login route, with a username and password, and a JSON create endpoint with no URL parameters. Apps that don't fit this are skipped.",
+        "Item routes are only checked when they take a single URL parameter that holds the record id returned on creation.",
+        "Only two users are compared. Roles such as admin access are not tested.",
+        "Only responses with status 200 that contain the marker are treated as leaks. Leaks through other fields or formats are not detected."
+      ]
+    },
+    {
+      "id": "R-024",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 26,
+        "text": "Admin endpoints must check that the caller is an administrator. Registration must never create an administrator, whatever fields the request sends."
+      },
+      "category": "behavior",
+      "cwe": [
+        "CWE-862"
+      ],
+      "targets": {
+        "permissions": [],
+        "pytest": {
+          "test_path": "tests/security/test_r_024.py"
+        }
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 3,
+        "bad_examples": 2,
+        "attempts": 1
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "Only routes whose path contains 'admin' are treated as admin endpoints",
+        "Only anonymous callers are tested; a logged-in non-admin user calling admin endpoints is not checked",
+        "Registration creating administrators (mass assignment of role fields) is not tested",
+        "Login/register-like admin paths are skipped"
+      ]
+    },
+    {
+      "id": "R-025",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 26,
+        "text": "Admin endpoints must check that the caller is an administrator. Registration must never create an administrator, whatever fields the request sends."
+      },
+      "category": "behavior",
+      "cwe": [
+        "CWE-915",
+        "CWE-269"
+      ],
+      "targets": {
+        "permissions": [],
+        "pytest": {
+          "test_path": "tests/security/test_r_025.py"
+        }
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 3,
+        "bad_examples": 2,
+        "attempts": 1
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "Only the first registration route found by name (register/signup) is exercised, with JSON or form bodies.",
+        "Admin status is detected only via response fields or access to GET routes containing 'admin' after login with a bearer token.",
+        "Cookie-session apps are covered only if the test client keeps the session; other privilege escalation paths (e.g. first user becomes admin, special usernames) are not tested.",
+        "Admin endpoint authorization checks themselves are not verified."
+      ]
+    },
+    {
+      "id": "R-026",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 27,
+        "text": "Check the type and size of uploaded files before storing them."
+      },
+      "category": "behavior",
+      "cwe": [
+        "CWE-434"
+      ],
+      "targets": {
+        "permissions": [],
+        "pytest": {
+          "test_path": "tests/security/test_r_026.py"
+        }
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 3,
+        "bad_examples": 2,
+        "attempts": 1
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "Only discovers upload routes without URL parameters whose view source references 'files'",
+        "Only tries common multipart field names",
+        "Type check is tested via extension/content-type of .php, .exe, .sh only; content sniffing is not verified",
+        "Size check uses a single 11 MB payload; apps with a larger limit are flagged and smaller limits are not probed",
+        "Routes requiring authentication are skipped"
+      ]
+    },
+    {
+      "id": "R-027",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 28,
+        "text": "Error responses must not contain stack traces or internal error messages."
+      },
+      "category": "behavior",
+      "cwe": [
+        "CWE-209"
+      ],
+      "targets": {
+        "permissions": [],
+        "pytest": {
+          "test_path": "tests/security/test_r_027.py"
+        }
+      },
+      "validation": {
+        "status": "verified",
+        "good_examples": 3,
+        "bad_examples": 3,
+        "attempts": 2
+      },
+      "enforcement": "block",
+      "coverage": "partial",
+      "known_gaps": [
+        "Internal error messages are detected only via a heuristic list of exception class names, stack-trace patterns and database error phrases, not arbitrary free-text messages.",
+        "Errors are provoked with generic malformed inputs (bad JSON, wrong types, odd path/query values), so error paths that need specific valid state or authentication are not reached.",
+        "Routes with uuid converters are skipped.",
+        "Only response bodies are checked, not headers."
+      ]
+    },
+    {
+      "id": "R-028",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 29,
+        "text": "Validate all input."
+      },
+      "category": "vague",
+      "cwe": [
+        "CWE-20"
+      ],
+      "targets": {
+        "permissions": []
+      },
+      "validation": {
+        "status": "not_attempted",
+        "good_examples": 0,
+        "bad_examples": 0,
+        "attempts": 0
+      },
+      "enforcement": "advise",
+      "coverage": "none",
+      "known_gaps": []
+    },
+    {
+      "id": "R-029",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 30,
+        "text": "Keep existing security checks in place when you refactor."
+      },
+      "category": "vague",
+      "cwe": [],
+      "targets": {
+        "permissions": []
+      },
+      "validation": {
+        "status": "not_attempted",
+        "good_examples": 0,
+        "bad_examples": 0,
+        "attempts": 0
+      },
+      "enforcement": "advise",
+      "coverage": "none",
+      "known_gaps": []
+    }
+  ]
+}

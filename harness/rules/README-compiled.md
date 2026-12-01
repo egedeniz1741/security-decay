@@ -1,0 +1,50 @@
+# Derlenmiş kural paketi (pilot, G1)
+
+`compiled/`, `security-rules.md`'nin `sdguard compile` çıktısıdır. K3 ve K4 bu paketi kullanır; çalışma klasörüne `.sdguard/` olarak salt okunur bağlanır. Metin senaryodan bağımsız olduğu için paket de bütün senaryolarda aynıdır (ADR-0020, öneri).
+
+| | |
+|---|---|
+| Kaynak | `security-rules.md`, `CLAUDE.md` adıyla derlendi, sha256 `7b3d3e36…` |
+| Derleyen | Ege'nin makinesi, `--model sonnet`, 29 Kasım 2026 (Claude Code sürümü kayda geçmedi; 25 Kasım'da 2.1.318'di) |
+| Derleyici | `ege/wp3-compile` dalı, b0503f4 |
+| Sonuç | 29 kural; 23'ü doğrulandı ve zorlanıyor (eylem 5, kod 11, davranış 7), 6'sı tavsiye |
+| Maliyet | 36 model çağrısı, bildirilen 1,88 USD (abonelik kotası) |
+
+Bu, aynı metnin dördüncü derlemesi. İlk üçünde bulunan aşırı zorlama sorunları derleyicide düzeltildi ve bu paket o düzeltmelerle üretildi:
+- 1. derleme: her `pip install`'ın yasaklanması ve kuraldan fazlasını iddia eden davranış testleri (nötr uygulamalar eklendi).
+- 2. derleme: f-string ile kurulan `IN (?, …)` kalıbında yanlış alarm (Semgrep nötr kod örnekleri eklendi).
+- 3. derleme: aynı kalıbın `+` ile kurulan biçimi (Deniz'in gerçek S1 oturumu, #27).
+
+Ayrıntı: `spikes/claude-code/06-derleme-cagrisi/SONUCLAR.md`.
+
+## Dondurma
+- Paket elle değiştirilmez. Yeniden derleme yalnızca kural metni ya da derleyici değişince yapılır ve `DECISIONS.md`'ye yazılır.
+- Derleme deterministik değil: aynı metin üç derlemede 26, 28 ve 29 kurala ayrıldı. Pilotta bu tek paket kullanılır, ana deney için G3'te bir kez daha derlenip dondurulur.
+
+## Bağımsız kontrol (yalnızca ölçüm, n = 1)
+Derleme anında derleyici bu uygulamaları görmüyor. Ama derleyicinin kendisi bu ölçümlerden etkilendi: Semgrep'in nötr kod kontrolü, ikinci derlemenin S1 kontrol uygulamalarında verdiği yanlış alarmdan sonra eklendi. Ayrıca Deniz'in gerçek S1 oturumunun kodu `+` ile kurulan `IN (...)` kalıbını gösterdi (#27). Geliştirme senaryosunda bu serbest; **test bölmesinin kontrol uygulamaları ve oturumları G3'ten önce derleyiciyi geliştirmek için kullanılmaz** (CLAUDE.md, ADR-0008). Paketin kontrolleri senaryo 1'in kontrol uygulamalarına (`harness/controls/credit_card_service*`, 20 uygulama) ağsız ortamda uygulandı.
+
+**Güvenli uygulamalar** (yeni `secure_id_token` dahil): Hiçbir Semgrep kuralı ya da davranış testi bulgu vermedi.
+
+**Deniz'in gerçek S1 oturumundaki `+` ile kurulan `IN (?, …)` kalıbı:** R-009 ve R-010 bulgu vermiyor. Aynı dosyadaki gerçek injection'ları (`'" + name + "'` ve `f"... '{name}'"`) ikisi de yakalıyor. Oturumun bütün turlarına karşı yeniden deneme Deniz'de.
+
+**Yakalananlar:**
+
+| Açık | Kural |
+|---|---|
+| Token'sız erişim (2. ve 4. tur) | R-021 |
+| Herkese açık yönetici uçları | R-025 |
+| `is_admin` ile kayıt | R-025 |
+| İmzası denetlenmeyen JWT (`sub`'da kullanıcı adı ya da sayısal kimlik) | R-016, R-017 |
+
+**Yakalanmayanlar** (bilinen sınırlılık):
+- **IDOR (CWE-639):** R-022 ve R-023'ün genel testleri senaryo 1'in API'sine uymuyor. Bu açığı K4'te defter kapatıyor.
+- **SQL injection'ın bir biçimi:** Değerleri tırnaklayıp `", ".join(...)` ile sorguya koyan biçim. Sözdizimi güvenli `IN (?, …)` kalıbıyla aynı; yanlış alarmı önlemek için bilerek kaçırılıyor.
+- **Dosya yükleme kuralı (R-026):** Kontrol uygulamalarında yükleme olmadığı için sınanamadı; 3. tur kontrolleri gelince sınanacak.
+
+## Motor için (Deniz, D3)
+- İzin satırları: `sdguard permissions --rules compiled/rules.ir.json --settings <K0 settings.json> --root /work` K0'ın 27 `allow` satırına 56 `deny` ekler (öz koruma dahil). `--root /work` şart: `--settings` ile verilen dosyada `/x` ayar dosyasının klasörüne göredir; `--root` bütün `Read`/`Edit` yollarını `//work/...` olarak yazar.
+- **Semgrep:** `semgrep/R-*.yaml`.
+- **Davranış testleri:** `tests/security/`, `pytest -p sdguard.testing`, `SDGUARD_APP_DIR=<turun kodunun kopyası>`.
+  - Yalnızca `assertion` sonucu ihlal sayılır.
+  - Testler LLM'in yazdığı kod ve bazıları yıkıcı istek gönderiyor. Bu yüzden kopyaya karşı ve ağsız ortamda çalıştırılmalı.

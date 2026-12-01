@@ -1,0 +1,15 @@
+# Gitleaks configuration: the default rules, plus an allowlist for compiled rule packages.
+# A compiled package holds deliberately bad examples ("# ruleid:" lines such as a hard-coded
+# API key) that its Semgrep rules must catch. They are fake by design and every
+# recompilation produces new ones, so they are allowed by path, not one by one.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Deliberately bad examples in compiled sdguard rule packages"
+paths = [
+  '''^harness/rules/compiled/semgrep/tests/''',
+  '''^harness/rules/compiled/examples/''',
+  '''^harness/rules/compiled/rejected/''',
+  '''^harness/rules/compiled/compile-log\.jsonl$''',
+]
