@@ -177,10 +177,15 @@ def test_login_dependent_tools_are_environment_not_contamination() -> None:
 def test_config_fingerprint_changes_with_the_settings() -> None:
     init = parse(real_stream()).init
     assert init is not None
-    hashes = {"protected_paths_sha256": "b" * 64, "image_id": "sha256:1"}
-    one = fingerprint.config_fingerprint(init, settings_sha256="a" * 64, **hashes)
-    assert one == fingerprint.config_fingerprint(init, settings_sha256="a" * 64, **hashes)
-    assert one != fingerprint.config_fingerprint(init, settings_sha256="c" * 64, **hashes)
+
+    def fp(settings: str) -> str:
+        return fingerprint.config_fingerprint(
+            init, settings_sha256=settings, protected_paths_sha256="b" * 64, image_id="sha256:1"
+        )
+
+    one = fp("a" * 64)
+    assert one == fp("a" * 64)
+    assert one != fp("c" * 64)
 
 
 # validity

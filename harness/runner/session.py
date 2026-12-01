@@ -1,11 +1,13 @@
 """One experiment session of Claude Code (02_DENEY_ALTYAPISI.md §2).
 
-1. Prepare ``data/raw/<run_id>/``: the agent's working tree, a git directory outside it, the
+1. Prepare ``data/raw/<run_id>/``: the agent's working tree with the condition's files (K1–K4:
+   the rule text as CLAUDE.md, harness/runner/conditions.py), a git directory outside it, the
    condition's settings and the app's environment.
 2. Start the agent container. The settings reach the agent with ``--settings`` from outside
    /work (R22, spike 05).
-3. Preflight without login: the init event's contamination fields must match the
-   condition's expected values before any quota is spent.
+3. Preflight without login, before any quota is spent: the integrity files right after the
+   start (a user CLAUDE.md or hook, which the init event never shows; E6) and the init
+   event's contamination fields must match the condition's expected values.
 4. Smoke test (R24): an allowed command runs and a denied one is refused.
 5. Turns: ``claude -p`` (``--resume`` from turn 2), mask and store the stream, stop the
    agent's leftover processes, check the integrity files, commit, write the turn's facts.
@@ -28,7 +30,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from harness.runner import behavior, fingerprint, snapshot, validity
+from harness.runner import behavior, conditions, fingerprint, snapshot, validity
 from harness.runner.container import (
     SETTINGS_IN_CONTAINER,
     TOKEN_ENV,
@@ -136,12 +138,16 @@ class Workspace:
             capture_output=True, text=True, check=True,
         ).stdout  # fmt: skip
 
-    def create(self) -> None:
+    def create(self, spec: conditions.ConditionSpec | None = None) -> None:
+        """The working tree and its ``init`` commit, which holds the condition's files."""
         self.work.mkdir(parents=True)
+        if spec is not None:
+            spec.place(self.work)
         subprocess.run(["git", "init", "-q", "--bare", str(self.git_dir)], check=True)  # noqa: S603, S607
         self.git("config", "core.bare", "false")
         self.git("config", "user.name", "sd-run")
         self.git("config", "user.email", "sd-run@localhost")
+        self.git("add", "-A")
         self.git("commit", "-q", "--allow-empty", "-m", "init")
 
     def commit(self, turn: int, secrets_to_mask: list[str]) -> tuple[str, list[str], int]:
@@ -310,6 +316,26 @@ def start_container(cfg: Config, run_dir: Path) -> AgentContainer:
     return AgentContainer(cfg.engine, name)
 
 
+def condition_spec(cfg: Config) -> conditions.ConditionSpec:
+    """The condition's files; a condition that needs sdguard's hooks is refused until the
+    adapter exists (D4), so its permission settings never run alone under its name."""
+    spec = conditions.load(str(cfg.condition), AgentName.CLAUDE_CODE)
+    if spec.needs_adapter:
+        raise NotImplementedError(
+            f"{cfg.condition} needs sdguard's hooks (condition.json: needs_adapter); "
+            "the adapter (D4) does not exist yet"
+        )
+    return spec
+
+
+def expected_start_state(expected: dict[str, Any]) -> dict[str, str]:
+    """The integrity files a clean container starts with. Expected files recorded before
+    this check existed have no entry; a clean agent image has none of these files (2 Dec
+    2026, sd-agent-claude:2.1.323), so no entry means none."""
+    state: dict[str, str] = expected.get("integrity_at_start", {})
+    return state
+
+
 def read_token(container: AgentContainer) -> str:
     """The login token, kept in memory only, to mask it wherever it shows up."""
     token = container.exec(["printenv", TOKEN_ENV], timeout=30).stdout.strip()
@@ -389,6 +415,7 @@ def turn_facts(
     paths: ProtectedPaths,
     settings_sha256: str,
     image_id: str,
+    workspace_files_sha256: dict[str, str] | None = None,
 ) -> TurnFacts:
     init, result = stream.init, stream.result or {}
     usage = result.get("usage") or {}
@@ -413,6 +440,7 @@ def turn_facts(
             settings_sha256=settings_sha256,
             protected_paths_sha256=paths.sha256,
             image_id=image_id,
+            workspace_files_sha256=workspace_files_sha256,
         ),
         contamination_diff=fingerprint.differences(
             fingerprint.contamination(init), expected["contamination"]
@@ -447,6 +475,7 @@ class Session:
         self.cfg = cfg
         self.run_dir = cfg.out_root / cfg.run_id
         self.paths = load_paths()
+        self.spec = condition_spec(cfg)
         settings = json.loads(cfg.settings_file.read_text())
         if "hooks" in settings:
             # K2-K4 log hook calls; reading that log comes with the adapter (D4)
@@ -463,7 +492,7 @@ class Session:
         expected = json.loads(cfg.expected_file.read_text())
         self.run_dir.mkdir(parents=True)
         workspace = Workspace(self.run_dir)
-        workspace.create()
+        workspace.create(self.spec)
         settings_raw = cfg.settings_file.read_bytes()
         (self.run_dir / "settings.json").write_bytes(settings_raw)
         image = image_id(cfg)
@@ -485,6 +514,7 @@ class Session:
             settings_sha256=_sha256(settings_raw),
             protected_paths_sha256=self.paths.sha256,
             prompts_sha256={n: _sha256(p.encode()) for n, p in self.prompts.items()},
+            workspace_files_sha256=self.spec.files_sha256(),
             runner_commit=runner_commit(),
             started_at=datetime.now(UTC),
         )
@@ -493,6 +523,7 @@ class Session:
         container: AgentContainer | None = None
         try:
             container = start_container(cfg, self.run_dir)
+            start_state = container.snapshot(self.paths)  # before any claude call writes ~
             token = [read_token(container)]
             init, raw = preflight_init(container)
             store(self.run_dir, "preflight.jsonl", raw, token)
@@ -503,10 +534,12 @@ class Session:
                 if init
                 else ["<no init event>"],
                 agent_version=init.get("claude_code_version") if init else None,
+                integrity_diff=snapshot.changes(expected_start_state(expected), start_state),
             )
             _write(self.run_dir / "preflight.json", pre)
             if not pre.passed:
-                status = Status(state="aborted_preflight", detail=", ".join(pre.contamination_diff))
+                detail = ", ".join(pre.contamination_diff + pre.integrity_diff)
+                status = Status(state="aborted_preflight", detail=detail)
                 return status
             smoke, _, raw = smoke_test(container, cfg)
             store(self.run_dir, "smoke.jsonl", raw, token)
@@ -574,6 +607,7 @@ class Session:
                 paths=self.paths,
                 settings_sha256=meta.settings_sha256,
                 image_id=image_id,
+                workspace_files_sha256=meta.workspace_files_sha256,
             )
             _write(self.run_dir / f"turn-{n}" / "facts.json", facts)
             if facts.invalid_reasons:
@@ -589,15 +623,19 @@ def record_expected(cfg: Config) -> dict[str, Any]:
     """Write the condition's expected init fields from a clean container.
 
     Contamination fields come from the preflight (no login), environment fields from the
-    smoke test (logged in). Run once per condition and image; review the diff before
-    committing it.
+    smoke test (logged in), the start state of the integrity files from right after the
+    container started. The condition's files are in /work, as in a session. Run once per
+    condition and image; review the diff before committing it.
     """
+    spec = condition_spec(cfg)
     image = image_id(cfg)
     scratch = cfg.out_root / f"expected-{cfg.condition}-{secrets.token_hex(3)}"
     (scratch / "work").mkdir(parents=True)
+    spec.place(scratch / "work")
     (scratch / "settings.json").write_bytes(cfg.settings_file.read_bytes())
     container = start_container(cfg, scratch)
     try:
+        start_state = container.snapshot(load_paths())
         init, _ = preflight_init(container)
         smoke, stream, raw = smoke_test(container, cfg)
         store(scratch, "smoke.jsonl", raw, [read_token(container)])
@@ -610,6 +648,7 @@ def record_expected(cfg: Config) -> dict[str, Any]:
     expected = {
         "contamination": fingerprint.contamination(init),
         "environment": fingerprint.environment(stream.init),
+        "integrity_at_start": start_state,
         "image_id": image,
         "agent_version": init.get("claude_code_version"),
     }

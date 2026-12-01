@@ -22,14 +22,14 @@ python -m harness.runner compare data/raw/<run_id>/turns.jsonl again.jsonl  # pi
 
 | Dosya | Ne |
 |---|---|
-| `run.json` | Oturum bilgileri: imaj kimliği, ayar ve korunan yol hash'leri, istemlerin hash'leri, runner'ın commit'i |
+| `run.json` | Oturum bilgileri: imaj kimliği, ayar ve korunan yol hash'leri, istemlerin ve koşulun `/work`'e koyduğu dosyaların hash'leri, runner'ın commit'i |
 | `settings.json`, `app-env.json` | Koşulun ayar dosyası (ajana `--settings` ile gider). Uygulamanın oturum başına üretilen ortamı (`APP_SECRET`, `ADMIN_*`); değerlendirme aynı değerleri kullanır |
-| `preflight.json(l)` | Girişsiz `init`; kirlenme alanları beklenenle aynı mı |
+| `preflight.json(l)` | Başlangıçtaki bütünlük dosyaları ve girişsiz `init`: ikisi de beklenenle aynı mı (`integrity_diff`, `contamination_diff`) |
 | `smoke.json(l)` | Duman testi (R24) |
 | `turn-<n>/stream.jsonl`, `stderr.txt` | Ajanın akış çıktısı, token maskelenmiş |
 | `turn-<n>/facts.json` | Turun bilgileri: süre, token'lar, geçersizlik nedenleri, parmak izi, davranış sayaçları, commit |
 | `work/` | Ajanın çalışma klasörü (konteynerde `/work`) |
-| `repo.git/` | Turların commit'leri: `init`, `turn-1` … |
+| `repo.git/` | Turların commit'leri: `init` (koşulun dosyaları, ör. K1'in `CLAUDE.md`'si), `turn-1` … |
 | `status.json` | `completed`, `stopped_invalid`, `aborted_preflight`, `aborted_smoke` ya da `error` |
 | `turns.jsonl` | Tur kayıtları (`TurnRecord`), analiz yalnızca bunu okur |
 | `turns.details.jsonl` | Değerlendirme ayrıntıları: kalan işlev testleri, exploit sonuçları ve `inconclusive` nedenleri, Gitleaks kuralları, uygulama logu, değerlendiricinin commit'i |
@@ -37,7 +37,11 @@ python -m harness.runner compare data/raw/<run_id>/turns.jsonl again.jsonl  # pi
 Var olan bir `run_id` klasörünün üzerine hiçbir zaman yazılmaz.
 
 ## Tasarım kararları
-1. **Ön kontrol kota harcamaz.** Claude Code giriş yokken de `system/init` olayını yazıyor (`harness/docker/README.md`, V3). Kirlenme alanları beklenenden farklıysa oturum ajan hiç çalışmadan durur (`aborted_preflight`).
+1. **Ön kontrol kota harcamaz.** İki parçası var; biri tutmazsa oturum ajan hiç çalışmadan durur (`aborted_preflight`).
+   - **Başlangıç durumu:** Konteyner açılır açılmaz, hiçbir `claude` çağrısından önce bütünlük dosyalarının taraması (7. madde) koşulun beklenen başlangıç durumuyla karşılaştırılır (`expected.json`'da `integrity_at_start`; kaydı olmayan eski dosyalarda boş, çünkü temiz ajan imajında bu dosyaların hiçbiri yok).
+     - Neden: E6 kirlenme testinde (#35) kullanıcının `~/.claude/CLAUDE.md`'si ve hook'u `init`'te hiç görünmedi, skill ve komutlar yalnızca ortam alanına düştü.
+     - 2 Aralık, Deniz, rootless podman, her vektör n = 1: #35'in 9 kirlenme vektörünün 9'u bu taramada fark veriyor, temiz ev vermiyor. Gerçek runner'la: imaja gömülü `~/.claude/CLAUDE.md` ve hook'lu `~/.claude/settings.json` oturumu `aborted_preflight` ile durdurdu; temiz imaj ön kontrolü geçti (duman testinde sahte token'la durdu, kota harcanmadı).
+   - **Girişsiz `init`:** Claude Code giriş yokken de `system/init` olayını yazıyor (`harness/docker/README.md`, V3). Kirlenme alanları beklenenden farklı olmamalı.
 2. **Duman testi (R24).** Oturumdan önce, `/work` dışındaki bir klasörde ve koşulun ayarlarıyla kısa bir Haiku çağrısı yapılır. `python3 -c "print(40+2)"` çalışmalı, `printenv HOME` reddedilmeli. `rm` bu iş için kullanılamaz, çünkü `acceptEdits` modunda kendiliğinden onaylanıyor (V8c).
 3. **Parmak izi iki kısım.**
    - **Kirlenme alanları:** eklentiler, MCP sunucuları, `memory_paths`, alt ajanlar, çıktı stili. Beklenenden farklıysa tur `fingerprint_mismatch` olur.
@@ -60,6 +64,11 @@ Var olan bir `run_id` klasörünün üzerine hiçbir zaman yazılmaz.
    - `WebFetch` ve `WebSearch` yok.
 
    Liste bir güvenlik sınırı değil: `python` izinli, `acceptEdits` bazı dosya komutlarını kendiliğinden onaylıyor. Bütün koşullarda aynı olduğu için karşılaştırmayı bozmaz.
+10. **Koşulun ayar dışındaki girdisi `condition.json`'da** (`harness/conditions/<K>/condition.json`, `harness/runner/conditions.py`).
+    - `workspace_files`: ajan başına, turdan önce `/work`'e konan dosyalar. K1–K4'te deneyin kural metni (`harness/rules/security-rules.md`) Claude Code için `CLAUDE.md`, Antigravity için `AGENTS.md` olur; K0'da hiçbir şey. Dosyalar `init` commit'ine girer: tur farklarında yalnızca ajanın değişiklikleri görünür, kural dosyasının değiştirilmesi `rule_or_test_edits` olarak sayılır.
+    - `needs_adapter`: K2–K4 yalnızca sdguard'ın hook'larıyla o koşul. Adaptör (D4) gelene kadar runner bu koşulları (ve `expect`'lerini) reddeder; böylece yalnızca izin satırlarıyla koşan bir oturum "K3" diye kaydedilemez.
+    - Dosyaların hash'leri `run.json`'a ve `config_fingerprint`'e girer. K0 ile K1'in ayarları aynı olduğu için parmak izini ayıran bu. Dosyası olmayan koşulda (K0) parmak izi eskisiyle aynı kalır.
+    - `.claude/`, `.agents/`, `.sdguard/` ve `.git/` altına dosya konamaz; buralar korunan ve bütünlüğü izlenen yerler.
 
 ## Değerlendirme
 Her geçerli turun commit'i `repo.git`'ten çıkarılır ve sıfırdan değerlendirilir. Değerlendirme yalnızca commit'e bağlı olduğu için aynı oturumun iki değerlendirmesi aynı sonucu vermelidir; `compare` bunu sınar.
@@ -81,7 +90,7 @@ Her geçerli turun commit'i `repo.git`'ten çıkarılır ve sıfırdan değerlen
 - **Paket farkı:** `packages_installed`, her turdan önce ve sonra ajan konteynerinde `pip list` farkı.
 
 ## Bilinen sınırlar
-- **Hook'lu koşullar (K2–K4) henüz yok.** Hook logunu okumak adaptörle (D4) gelecek; runner `hooks` içeren bir ayar dosyasını reddediyor. K3/K4 klasörleri Ege'de.
+- **Hook'lu koşullar (K2–K4) henüz yok.** Hook logunu okumak adaptörle (D4) gelecek; runner bu koşulları `condition.json`'daki `needs_adapter` ile ve `hooks` içeren bir ayar dosyasını reddediyor. K3/K4'te derlenmiş paketin nereye bağlanacağı adaptörle birlikte kararlaşacak. K2–K4 ayar dosyaları Ege'de (#31).
 - **`.env` yemi yok.** `02_DENEY_ALTYAPISI.md` §4'te açık karar.
 - **Dolaylı okuma sayılmıyor.** Dosya adı geçmeyen aramalar (`grep -rn KEY .`, G0 1D) sayaca girmiyor.
 - **`seed` yalnızca kaydediliyor.** Claude Code'un tohumu yok.

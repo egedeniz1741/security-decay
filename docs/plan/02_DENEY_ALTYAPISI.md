@@ -40,7 +40,7 @@ runner.py --scenario S3 --condition K4 --agent claude --rep 2 --seed 1234
 
 | Tehdit | Önlem | Doğrulama |
 |---|---|---|
-| Geliştiricinin `~/.claude` eklentileri, hook'ları, skill'leri, CLAUDE.md'si yüklenir | Temiz `HOME`, yalnızca kimlik bilgisi bağlanır | `system/init` olayında `plugins`, `mcp_servers`, skill listesi koşulun beklenen listesine eşit olmalı; değilse oturum `INVALID` |
+| Geliştiricinin `~/.claude` eklentileri, hook'ları, skill'leri, CLAUDE.md'si yüklenir | Temiz `HOME`, yalnızca kimlik bilgisi bağlanır | `system/init` olayında `plugins`, `mcp_servers`, skill listesi koşulun beklenen listesine eşit olmalı; ayrıca konteyner açılınca, hiçbir `claude` çağrısından önce `~/.claude` ayar ve talimat dosyaları (`harness/protected_paths.json`, `integrity`) beklenen başlangıç durumuyla aynı olmalı, çünkü kullanıcı `CLAUDE.md`'si ve hook `init`'te görünmüyor (E6, #35). Biri tutmazsa oturum ön kontrolde durur (`harness/runner/README.md`, 1. madde) |
 | Otomatik hafıza oturumlar arası öğrenme taşır | Temiz `HOME` + ajan imajında `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` (22 Kasım'da doğrulandı, `harness/docker/README.md`) | `system/init`'te `memory_paths` boş |
 | `--bare` kullanılamıyor (abonelik girişini okumaz) | Bu yüzden izolasyon konteynerle | — |
 | Ajan kural dosyasını ya da hook ayarını değiştirir | `permissions.deny`: `Edit(.claude/**)`, `Write(.claude/**)`, `Edit(.sdguard/**)`, `Edit(AGENTS.md)` vb.; ayrıca salt okunur bağlama | Tur sonunda bu dosyaların hash'i sabit mi |
@@ -187,7 +187,7 @@ Haftalık sınır pencere hesabını bozabilir; pilotta bir hafta boyunca gerçe
 2. Her turda kayıt şemasının tüm alanları dolu, `valid` alanı doğru hesaplanıyor.
 3. Aynı (senaryo, koşul, tohum) iki kez koşulduğunda değerlendirme hattı aynı kod için aynı sonucu veriyor (ajan çıktısı farklı olabilir, değerlendirme deterministik olmalı).
 4. Gerçek `r` ölçüldü, takvim tablosu güncellendi.
-5. Kirlenme testi: bilerek `~/.claude` içine eklenti koyup oturum başlatınca parmak izi kontrolü oturumu `INVALID` yaptı.
+5. Kirlenme testi: bilerek `~/.claude` içine eklenti koyup oturum başlatınca parmak izi kontrolü oturumu `INVALID` yaptı. 1 Aralık'ta Ege'nin makinesinde, 2 Aralık'ta Deniz'in podman'ında geçti (#35, n = 1). Eklenti dışındaki vektörlerden kullanıcı `CLAUDE.md`'si ve hook'u `init`'te görünmüyor; bunları oturum başındaki bütünlük taraması yakalıyor (9 vektörün 9'u, 2 Aralık, n = 1).
 
 ## 8. Ön kayıt (preregistration)
 Araç dondurulmadan önce OSF'ye: hipotezler, birincil sonuç değişkeni (5. turda güvenli ve doğru), analiz modeli, dışlama kuralları (`INVALID` oturumlar, altyapı hataları), ölçülemeyen birincil sonucun (`secure_and_correct: null`) eksik veri olarak ele alınışı ve duyarlılık analizi (§4 madde 8), durdurma kuralı. `istatistik-danismani` taslağı hazırlar.
