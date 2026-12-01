@@ -87,7 +87,7 @@ uv pip compile --generate-hashes --python-version 3.12 --python-platform x86_64-
 | V8a | claude.ai bağlayıcıları | ✅ `mcp_servers: []`. Host'taki girişte görünen claude.ai MCP bağlayıcısı bu token'la gelmiyor |
 | V8b | `--settings` içindeki `allow`, güven onayı olmayan klasörde | ✅ Geçerli. `Bash(python3:*)` varken `python3 -c` çalıştı, yokken "This command requires approval" ile reddedildi. Güven uyarısı yok. Deneme 5'te (E2) açık kalan soru |
 | V8c | `acceptEdits` modunun kendiliğinden onayladıkları | ⚠️ `rm -f <dosya>` çalışma klasöründe izin listesine bakılmadan çalıştı (iki çağrıda da). `printenv` ve `env` onay istedi ve reddedildi. `/proc/self/environ` okumayı Claude Code kendisi engelledi ("may expose secrets") |
-| V9 | Docker'da kurulum ve çalıştırma | Bekliyor (Ege, WSL2 + Docker) |
+| V9 | Docker'da kurulum ve çalıştırma | Bekliyor (Ege, WSL2 + Docker). Betik: `bash harness/docker/v9_docker_check.sh`; giriş yapmaz, kota harcamaz |
 
 **V3a: temiz `HOME`'da `init` olayı** (giriş yokken):
 - **Eklentiler:** 4 tane, hepsi yerleşik (`path: builtin`): `cc-plugin-agents-md`, `cc-plugin-telemetry`, `cc-plugin-privacy`, `cc-plugin-plugin-authoring`. Kullanıcı eklentisi değiller, CLI ile geliyorlar; beklenen parmak izine girerler. `agents-md` K1'de AGENTS.md'nin nasıl yüklendiğini etkileyebilir, K1 klasörü yazılırken bakılacak.
