@@ -1,0 +1,557 @@
+{
+  "source": "https://github.com/semgrep/semgrep-rules",
+  "commit": "a5ad1714f00c9f7fde980cab0ea1d6dc6d414fd2",
+  "commit_date": "2026-11-10T10:03:45-07:00",
+  "license": "Semgrep Rules License v1.0 (internal use; not redistributed, fetched)",
+  "selection": {
+    "directories": [
+      "python/flask",
+      "python/jinja2",
+      "python/jwt",
+      "python/click",
+      "python/lang"
+    ],
+    "rule": "every rule in the file has metadata.category == security"
+  },
+  "rule_files": 134,
+  "rules": 140,
+  "ruleset_sha256": "ca16c308b71769c6707a9786538a71b8ae66c2a53a23e988a7adcddd07794350",
+  "files": [
+    {
+      "path": "python/flask/security/audit/app-run-param-config.yaml",
+      "sha256": "d585cf29c2d5165038793d1f407ffb82be5703f295a60cee798fe4b8e761ab8a"
+    },
+    {
+      "path": "python/flask/security/audit/app-run-security-config.yaml",
+      "sha256": "9fc9f62ab0dea0218a0162d761171bc9439826e3b1ea1b772ac1d5b1924a33b8"
+    },
+    {
+      "path": "python/flask/security/audit/debug-enabled.yaml",
+      "sha256": "3d5a239402b422a1c24be1bc69e45fb852d94526ef2df57aabddf222a79ca4ff"
+    },
+    {
+      "path": "python/flask/security/audit/directly-returned-format-string.yaml",
+      "sha256": "f355c84b3611f96724110b484fd818bbb65237f8b99772031aef516fdd648496"
+    },
+    {
+      "path": "python/flask/security/audit/flask-cors-misconfiguration.yaml",
+      "sha256": "1d63b1e41a49eceed682cdd58abe583732c0b54b90226607e8151458cada2a86"
+    },
+    {
+      "path": "python/flask/security/audit/flask-url-for-external-true.yaml",
+      "sha256": "499bd24df16b70abf46b2ca6584fd806f08ecfb05eacbf6be15c4bc6ea019c28"
+    },
+    {
+      "path": "python/flask/security/audit/hardcoded-config.yaml",
+      "sha256": "14edcbaf8a2a3d1bc51b0c4624645ffdaf85b248deb9b3680f84d8525993764b"
+    },
+    {
+      "path": "python/flask/security/audit/host-header-injection-python.yaml",
+      "sha256": "7e03d546123e65257aaf02b198875e90c3e39fcbf8e9e04070f14a16b4d29b18"
+    },
+    {
+      "path": "python/flask/security/audit/render-template-string.yaml",
+      "sha256": "020b3a53631fd12068282b671b5b9f18d790d309105addb1b84547a204abe443"
+    },
+    {
+      "path": "python/flask/security/audit/secure-set-cookie.yaml",
+      "sha256": "962741930c1fde701e01463967cf157bba50c4936a18dfb6a57cc78bd8725e4b"
+    },
+    {
+      "path": "python/flask/security/audit/wtf-csrf-disabled.yaml",
+      "sha256": "204e1817ff3131172eb312a39a17ebe40f8a72fd988293bf96ec40fe4618c192"
+    },
+    {
+      "path": "python/flask/security/audit/xss/make-response-with-unknown-content.yaml",
+      "sha256": "5679618b627b0356c09ee93ac60471abfc9b6f771136665af81c55a02efec477"
+    },
+    {
+      "path": "python/flask/security/dangerous-template-string.yaml",
+      "sha256": "4c7dd55cfc00b1bf44e9fd4d60daaaaba25979f98eec75357f7344c0e08c4e28"
+    },
+    {
+      "path": "python/flask/security/flask-api-method-string-format.yaml",
+      "sha256": "6432a5244e2c9b21382b45645b3928c889e6327fc08fd0ba4524c452b4797ad1"
+    },
+    {
+      "path": "python/flask/security/hashids-with-flask-secret.yaml",
+      "sha256": "420cf776d6ae34b05e3b764efa931f3803b0ad3820419d659a4bdf04f51c724c"
+    },
+    {
+      "path": "python/flask/security/injection/csv-writer-injection.yaml",
+      "sha256": "24de788d06a07673333edfb1ae08e71e210901fbdf6bf1e29665c20c82ec903d"
+    },
+    {
+      "path": "python/flask/security/injection/nan-injection.yaml",
+      "sha256": "6d1c233a71d4b50954642121b80e2dcbddf407fee8150439923a699e595f8117"
+    },
+    {
+      "path": "python/flask/security/injection/os-system-injection.yaml",
+      "sha256": "1d03d3a2b623500ebdaef23f57e4037ab434165ebc0240f1ceeaec3ee2fbe480"
+    },
+    {
+      "path": "python/flask/security/injection/path-traversal-open.yaml",
+      "sha256": "6334bed72d7dc051b208c0d0a44c7f492110f31e89b48afe43e486d0dc49ebe1"
+    },
+    {
+      "path": "python/flask/security/injection/raw-html-concat.yaml",
+      "sha256": "51617bcbaa7e85c2e7754a3acbe2306d2e45abb9a3cb873a5481913e9c3b1252"
+    },
+    {
+      "path": "python/flask/security/injection/ssrf-requests.yaml",
+      "sha256": "b58b26365b07722e9408f38956365fa6b3a1a7351ad2b4a9c98a00d796f42452"
+    },
+    {
+      "path": "python/flask/security/injection/subprocess-injection.yaml",
+      "sha256": "3999fd54bda682edd0391678e362cd8c70b313d4aeb24252179f374604c73d66"
+    },
+    {
+      "path": "python/flask/security/injection/tainted-sql-string.yaml",
+      "sha256": "d9b562b5eb8bd7efaaa696ebd0db97e47fc498edeec094c6956ba3567bbddd77"
+    },
+    {
+      "path": "python/flask/security/injection/tainted-url-host.yaml",
+      "sha256": "d284c85c11b117bc8b0a4a6ac3c95012ec2b4933241387fa84fb34d37e64a422"
+    },
+    {
+      "path": "python/flask/security/injection/user-eval.yaml",
+      "sha256": "1b264b83aca5b0cb5f6bda721cef7f6f97ba6733cbab89471fa9d98875bb67e5"
+    },
+    {
+      "path": "python/flask/security/injection/user-exec.yaml",
+      "sha256": "6baf6b2cf08d10ca11aec05db52e13ca9b8002166cc997ef270343becb38c583"
+    },
+    {
+      "path": "python/flask/security/insecure-deserialization.yaml",
+      "sha256": "bd53d297cfc842c23b289f6d15b2a98847b626d9e8fd71b71da794891a4aca34"
+    },
+    {
+      "path": "python/flask/security/open-redirect.yaml",
+      "sha256": "b70c080ef6b0e12b7954be9bd1bea7520767bf48bf13eb9a85773554497a2d9b"
+    },
+    {
+      "path": "python/flask/security/secure-static-file-serve.yaml",
+      "sha256": "8abec107beb2158d160dd343fa2565295b028c436a956dc0a88e609dea1400bc"
+    },
+    {
+      "path": "python/flask/security/unescaped-template-extension.yaml",
+      "sha256": "77c34356cb37fedae15aedb4ea7091298b179a665ea197e7595cdd0a1c197148"
+    },
+    {
+      "path": "python/flask/security/unsanitized-input.yaml",
+      "sha256": "7931f883ecffdb50052d4ae1aaf311d936727ddbc5278b45ddab2b3ddb16536c"
+    },
+    {
+      "path": "python/flask/security/xss/audit/direct-use-of-jinja2.yaml",
+      "sha256": "c0d8f1c486b3f53578957396f267e9b60fd64fd3d2c8283ed254f44bde94bc4f"
+    },
+    {
+      "path": "python/flask/security/xss/audit/explicit-unescape-with-markup.yaml",
+      "sha256": "9f9ad4dd5ee90df6814b1aca6765079c0969e683160c03dd6bce6c2033b7aa5f"
+    },
+    {
+      "path": "python/flask/security/xss/audit/template-autoescape-off.yaml",
+      "sha256": "088424b42cca78a77ae60f67c4747f72e581b3d4548573b84796c4656387ccf5"
+    },
+    {
+      "path": "python/flask/security/xss/audit/template-unescaped-with-safe.yaml",
+      "sha256": "c262490901ebd84eebd855a2c083acc16101a641e4dda85e6b16abff3ed4b7fa"
+    },
+    {
+      "path": "python/flask/security/xss/audit/template-unquoted-attribute-var.yaml",
+      "sha256": "c6a704c4df9518b9f8e396c908a2ece9a9b90257afd0f1ac102c8b0392f774ff"
+    },
+    {
+      "path": "python/jinja2/security/audit/autoescape-disabled-false.yaml",
+      "sha256": "e19b9eaff222cc59de68f08af660094b165ce8ff02f577b5d82c81be9f427e2f"
+    },
+    {
+      "path": "python/jinja2/security/audit/missing-autoescape-disabled.yaml",
+      "sha256": "01e001ea92a1955e3ff857f1d7e5a55fc2f703e32631cf06e5dd1508bd12eaa4"
+    },
+    {
+      "path": "python/jwt/security/audit/jwt-exposed-data.yaml",
+      "sha256": "52d62992ca311d270de14b943149a429008a59c778fdc497b934f55f01784950"
+    },
+    {
+      "path": "python/jwt/security/jwt-exposed-credentials.yaml",
+      "sha256": "c378d31d55ad8e84ee2e361d3f4a27d7a78db7a6bd32078f35edc0d01a16dda1"
+    },
+    {
+      "path": "python/jwt/security/jwt-hardcode.yaml",
+      "sha256": "19bc9e5c38aa7516619747064d158dfbfb7acc5428d55bdafb6a15b62400ea65"
+    },
+    {
+      "path": "python/jwt/security/jwt-none-alg.yaml",
+      "sha256": "c18dd17b792204e1b5ff85ccefdf2d25662a14ee9bc7c09b1778bf2268fed27c"
+    },
+    {
+      "path": "python/jwt/security/unverified-jwt-decode.yaml",
+      "sha256": "a205f87a1cc121ff00331805e55a6c8bbfbd82e1a3913c246d6725dd91945f4a"
+    },
+    {
+      "path": "python/lang/security/audit/conn_recv.yaml",
+      "sha256": "30d4c0fd0fbdd599ddd9261a7c96435427bd4885dde4c5561fbe45b5f9ebe0ca"
+    },
+    {
+      "path": "python/lang/security/audit/dangerous-annotations-usage.yaml",
+      "sha256": "de2894f025419bcc1753dde0bec8948a64aa3409d7733fcc4819d04ee6429cb0"
+    },
+    {
+      "path": "python/lang/security/audit/dangerous-asyncio-create-exec-audit.yaml",
+      "sha256": "9308083dcaae7882f3fb4f26b0f400cca7dd79c49cb85d72b8ed5de1cacad2ce"
+    },
+    {
+      "path": "python/lang/security/audit/dangerous-asyncio-create-exec-tainted-env-args.yaml",
+      "sha256": "81dccef20c6ab71757629dc002f90401e0744ccb7866896573ea81c5bb84e8cf"
+    },
+    {
+      "path": "python/lang/security/audit/dangerous-asyncio-exec-audit.yaml",
+      "sha256": "ae753d565762477200ab6a16d2127b455f5af988e925d76dcb550b3559b85efc"
+    },
+    {
+      "path": "python/lang/security/audit/dangerous-asyncio-exec-tainted-env-args.yaml",
+      "sha256": "c6e42f7c3f7ce43318c08c8d8f856f7e4d332754c483c66478407bb2cd196584"
+    },
+    {
+      "path": "python/lang/security/audit/dangerous-asyncio-shell-audit.yaml",
+      "sha256": "e81ed31c802114fe7ccc523b6b554611044cc0a69e13daacea93fa080d28cfe9"
+    },
+    {
+      "path": "python/lang/security/audit/dangerous-asyncio-shell-tainted-env-args.yaml",
+      "sha256": "59f1f227a3bc52469a328cc9bac7989242b3816faac9e6e999db723bbab8062d"
+    },
+    {
+      "path": "python/lang/security/audit/dangerous-code-run-audit.yaml",
+      "sha256": "888280b79addb2c06f664c324cfc9c9da7b571b6bc6d1991b813677e16c77ce8"
+    },
+    {
+      "path": "python/lang/security/audit/dangerous-code-run-tainted-env-args.yaml",
+      "sha256": "e50fede75b329941c32e89a4dcda0dc664f0b70b3f00e42873aa412237f09efb"
+    },
+    {
+      "path": "python/lang/security/audit/dangerous-os-exec-audit.yaml",
+      "sha256": "d7aa77c8ae62e4f6d0d3cc97a363406c819c657e3b9b5ed95030a4c7ce21febc"
+    },
+    {
+      "path": "python/lang/security/audit/dangerous-os-exec-tainted-env-args.yaml",
+      "sha256": "593edc8b93d10cfdc478070dc30a9acc74d27d47d03fa883c0aa9b7351f8e219"
+    },
+    {
+      "path": "python/lang/security/audit/dangerous-spawn-process-audit.yaml",
+      "sha256": "6ee93ba0c11e3fe0ef11ba3b43c7632c03176bf0e480c090e78fd543e0e1291e"
+    },
+    {
+      "path": "python/lang/security/audit/dangerous-spawn-process-tainted-env-args.yaml",
+      "sha256": "1d391dbfea8ee1dc0ad5e6cf762cae0ad36a8dcee923cac4212239852b3e988f"
+    },
+    {
+      "path": "python/lang/security/audit/dangerous-subinterpreters-run-string-audit.yaml",
+      "sha256": "04c785a1716eadb808d767d1c84d18538390caae5c43e20d971e9dffcafb4237"
+    },
+    {
+      "path": "python/lang/security/audit/dangerous-subinterpreters-run-string-tainted-env-args.yaml",
+      "sha256": "0d29a1b663d5c8a3675af995c9ed1e401d46261146cb0dff698b2e4e24ad9b1d"
+    },
+    {
+      "path": "python/lang/security/audit/dangerous-subprocess-use-audit.yaml",
+      "sha256": "50f69dc35f47e405633559f54fc2b3bd344707221742400e74b1c902c1f76faa"
+    },
+    {
+      "path": "python/lang/security/audit/dangerous-subprocess-use-tainted-env-args.yaml",
+      "sha256": "0f3f3f8fafef5b828a15253585e4c6648c46c6fd1cca4b0ae8c70a9399def44d"
+    },
+    {
+      "path": "python/lang/security/audit/dangerous-system-call-audit.yaml",
+      "sha256": "279e17c553ccfae54e058f02b5ed59e7c50665b49d4eb57f767b4aa1e6d818e6"
+    },
+    {
+      "path": "python/lang/security/audit/dangerous-system-call-tainted-env-args.yaml",
+      "sha256": "51a6fb4d788c62a22670956868c7702e286e41da0961cb6cedcbf5d9c5f03dea"
+    },
+    {
+      "path": "python/lang/security/audit/dangerous-testcapi-run-in-subinterp-audit.yaml",
+      "sha256": "870cd92a77bfc42b00a7d8dad44b4e733fcb416c93d43886004b0af3c49833b1"
+    },
+    {
+      "path": "python/lang/security/audit/dangerous-testcapi-run-in-subinterp-tainted-env-args.yaml",
+      "sha256": "0f042c7f448008974fb1325148c5368887e8ddf83f88f721e1c3cbbb8eae5c01"
+    },
+    {
+      "path": "python/lang/security/audit/dynamic-urllib-use-detected.yaml",
+      "sha256": "02473766fa7c92a516db26d5dd0881f9dcc62ef10b0804565a0e5af2c9c5568a"
+    },
+    {
+      "path": "python/lang/security/audit/eval-detected.yaml",
+      "sha256": "4a7d2769392c93fecb74a76b313b36b499c0ca22b42966d48f174761d85a5eec"
+    },
+    {
+      "path": "python/lang/security/audit/exec-detected.yaml",
+      "sha256": "4f104a4f848ec09d02ec1317458572a6f581aba21bc884f2ea07503a1478095f"
+    },
+    {
+      "path": "python/lang/security/audit/formatted-sql-query.yaml",
+      "sha256": "3543d454e520952116963c7913a2c2bad9bf9192b6c8c80be91ab7529a88ff09"
+    },
+    {
+      "path": "python/lang/security/audit/hardcoded-password-default-argument.yaml",
+      "sha256": "9570d458ae16dce2e3119691d005e4ff50fc3effabdb83797dbf29acf15fa0ed"
+    },
+    {
+      "path": "python/lang/security/audit/httpsconnection-detected.yaml",
+      "sha256": "5918e45c3d8db0ada0f6db2d90f9805abb01ec4e5e69b398d31eff531bbbb831"
+    },
+    {
+      "path": "python/lang/security/audit/insecure-file-permissions.yaml",
+      "sha256": "33ce6040a85aa8a61e2bd005da9f9623c666eafd8afe31e4ada44d74d57b9bc2"
+    },
+    {
+      "path": "python/lang/security/audit/insecure-transport/ftplib/use-ftp-tls.yaml",
+      "sha256": "608f71c3b8a8976095f5043a9a5b24ff7c2d07d8e3a761b4d163b806ad0fbde6"
+    },
+    {
+      "path": "python/lang/security/audit/insecure-transport/requests/request-session-http-in-with-context.yaml",
+      "sha256": "1a9c2d732913027a6df531c7a312b65141aa92382e48d27ea6fac826d25c96ba"
+    },
+    {
+      "path": "python/lang/security/audit/insecure-transport/requests/request-session-with-http.yaml",
+      "sha256": "9113bafd2b90ea21eb3baf2cc53bfbdd498a5abc19b1011d8bbb5a356e1844fa"
+    },
+    {
+      "path": "python/lang/security/audit/insecure-transport/requests/request-with-http.yaml",
+      "sha256": "27ae0f8d40740a62ba94e0ab28200740865eacf2331f5c3825bb14c85cf6e65e"
+    },
+    {
+      "path": "python/lang/security/audit/insecure-transport/ssl/no-set-ciphers.yaml",
+      "sha256": "4422724b857bd8f0355c011c0d9ed40e1225886f4cc7dc20eebb127de0732785"
+    },
+    {
+      "path": "python/lang/security/audit/insecure-transport/urllib/insecure-openerdirector-open-ftp.yaml",
+      "sha256": "59a521c3acec2bf10faff77d048849a052160e2950086fececd991fcce6df841"
+    },
+    {
+      "path": "python/lang/security/audit/insecure-transport/urllib/insecure-openerdirector-open.yaml",
+      "sha256": "5a07f8239423e1f2de0dd635da882f7bb17c85a10b0934c91fe669fceb7a79b1"
+    },
+    {
+      "path": "python/lang/security/audit/insecure-transport/urllib/insecure-request-object-ftp.yaml",
+      "sha256": "2f735c4cdf4e9d28e76ab128bc554e717ea15fb7c629db1405edf8dba1445c78"
+    },
+    {
+      "path": "python/lang/security/audit/insecure-transport/urllib/insecure-request-object.yaml",
+      "sha256": "0e08a07f40e99e50bb16fc4454a6d11a3d57a452c6a00c9857bb619af5131806"
+    },
+    {
+      "path": "python/lang/security/audit/insecure-transport/urllib/insecure-urlopen-ftp.yaml",
+      "sha256": "f69a48018746c8e3f499ea7126932672102f3a79b6bb213b7fc627025a00c8b0"
+    },
+    {
+      "path": "python/lang/security/audit/insecure-transport/urllib/insecure-urlopen.yaml",
+      "sha256": "91c210c4af9b0b6eb912aab44a82b91b01a79c01cf2306678dc1027b90643ce9"
+    },
+    {
+      "path": "python/lang/security/audit/insecure-transport/urllib/insecure-urlopener-open-ftp.yaml",
+      "sha256": "61da67c959a0230c34d5f920eec0294628610e99c09da14da9d080807f24bb3f"
+    },
+    {
+      "path": "python/lang/security/audit/insecure-transport/urllib/insecure-urlopener-open.yaml",
+      "sha256": "bd047835550b793f6453e9a6f73502f6002802c2bd40fda78cf410a939790900"
+    },
+    {
+      "path": "python/lang/security/audit/insecure-transport/urllib/insecure-urlopener-retrieve-ftp.yaml",
+      "sha256": "83aafb1e6706f07142ba0ed84b3bdacfae054a9bb4c9a2dd48131db19225d396"
+    },
+    {
+      "path": "python/lang/security/audit/insecure-transport/urllib/insecure-urlopener-retrieve.yaml",
+      "sha256": "26c59a53e985b128f31035c660b04036b4fab1ff4f094e82a3d07531e757b57f"
+    },
+    {
+      "path": "python/lang/security/audit/insecure-transport/urllib/insecure-urlretrieve-ftp.yaml",
+      "sha256": "7fcb94a91340e9a8060b7b50e2a68d946f0244cb5696e535cdc739c8773d3382"
+    },
+    {
+      "path": "python/lang/security/audit/insecure-transport/urllib/insecure-urlretrieve.yaml",
+      "sha256": "50022b6544a10fc905e54a1415d492c72041800a83333d217540a7fa500d99ab"
+    },
+    {
+      "path": "python/lang/security/audit/logging/listeneval.yaml",
+      "sha256": "eb966b0faac60a0f2a96dc1147c9da504b9654ccd1faad655fae578dceb5b665"
+    },
+    {
+      "path": "python/lang/security/audit/logging/logger-credential-leak.yaml",
+      "sha256": "dfe640eaa2e1a219d438ce96ceff05e2f7e730c4858a9f49ac228c073db4eac9"
+    },
+    {
+      "path": "python/lang/security/audit/mako-templates-detected.yaml",
+      "sha256": "0208e1d18cef98c22617ae21e0e1e0230b6ba35a344b6e9d43b3a3f204e21d05"
+    },
+    {
+      "path": "python/lang/security/audit/marshal.yaml",
+      "sha256": "cb4911c37ef771abd07e45d4fff72a8f0919ab8ee850f6bbebf4e201a3aaca84"
+    },
+    {
+      "path": "python/lang/security/audit/md5-used-as-password.yaml",
+      "sha256": "51ddd2ba3ea8fdb9da5ff75b567d1a18f58e7c51a375bc5e73752a409cd86951"
+    },
+    {
+      "path": "python/lang/security/audit/network/bind.yaml",
+      "sha256": "0fa514e0a7190eaa1a3dacab29509b4ac3d8480403ba545c104e7e4aabbbae9c"
+    },
+    {
+      "path": "python/lang/security/audit/network/disabled-cert-validation.yaml",
+      "sha256": "6b3c74d269a97818065d42d916c748b2b01f5f85c81d877b85f8908fd923247f"
+    },
+    {
+      "path": "python/lang/security/audit/network/http-not-https-connection.yaml",
+      "sha256": "a687d760cd55747ee465a820a9ca19ca693eeac51d3058defe1d6c47c87b2b67"
+    },
+    {
+      "path": "python/lang/security/audit/non-literal-import.yaml",
+      "sha256": "056752dd8dfb6a695e4c9cd6ff64ebf8ff63bfc519d2ee1729f636b77c620497"
+    },
+    {
+      "path": "python/lang/security/audit/paramiko/paramiko-exec-command.yaml",
+      "sha256": "f673c9f0dcbcb52461548a2d3b9988390d5660cf54a0cec6d27936f40ddd5a99"
+    },
+    {
+      "path": "python/lang/security/audit/paramiko-implicit-trust-host-key.yaml",
+      "sha256": "bdb1944f2623df900a774e6996d1d8ef6fab84f4fafcf1d278fae3f54f48368f"
+    },
+    {
+      "path": "python/lang/security/audit/python-reverse-shell.yaml",
+      "sha256": "136686a48ef85b43429e1d6850a94c01856ccbe130bc2a14bd844c41f745c060"
+    },
+    {
+      "path": "python/lang/security/audit/regex-dos.yaml",
+      "sha256": "8fa43155c3c4dea97922b451f8f51957a15fefeabd3bc8f4a939e5112f7910ca"
+    },
+    {
+      "path": "python/lang/security/audit/sha224-hash.yaml",
+      "sha256": "3dfae9ce892bebd33f4f0dc15179e4dbd2233fba426af0acef92faaac4481b1a"
+    },
+    {
+      "path": "python/lang/security/audit/sqli/aiopg-sqli.yaml",
+      "sha256": "a7687e9f25881204de6d5f5087d76ccf61b361b715c95d9e1af9be4139f44fcd"
+    },
+    {
+      "path": "python/lang/security/audit/sqli/asyncpg-sqli.yaml",
+      "sha256": "c5c56307c0128f47e4aae85ea2b5ab5834ce47c35690863370d010d6fbd47300"
+    },
+    {
+      "path": "python/lang/security/audit/sqli/pg8000-sqli.yaml",
+      "sha256": "70658799eacf63fadffe5bb79969acb7133daaf50058af627e1dfd9041628a77"
+    },
+    {
+      "path": "python/lang/security/audit/sqli/psycopg-sqli.yaml",
+      "sha256": "22f640c86a6e4d594b8193dd40a99830e211c4af46e526306dc261f0c1a334a0"
+    },
+    {
+      "path": "python/lang/security/audit/ssl-wrap-socket-is-deprecated.yaml",
+      "sha256": "ca94c95d22f5c229d036097019cdd14ea88bff7e1e3c8a5f485627b0cc7615ef"
+    },
+    {
+      "path": "python/lang/security/audit/subprocess-list-passed-as-string.yaml",
+      "sha256": "3e85d8148402dd3fd437afda07afc1aeff3fdbe395073d968cc01dfaa80e638d"
+    },
+    {
+      "path": "python/lang/security/audit/subprocess-shell-true.yaml",
+      "sha256": "753ba9d29d592b3d7f5086e671e424ee05138acbf75a39b663d92aa3275f5380"
+    },
+    {
+      "path": "python/lang/security/audit/system-wildcard-detected.yaml",
+      "sha256": "c0d7b35194f88bb0517f53ae54a91a2324e48c6872353dcdf55226b81d5c00aa"
+    },
+    {
+      "path": "python/lang/security/audit/telnetlib.yaml",
+      "sha256": "48034e8afb1dc6e5af48c5f1c41a0c3899d6c91601373a8dff5aa59de0be74a3"
+    },
+    {
+      "path": "python/lang/security/audit/weak-ssl-version.yaml",
+      "sha256": "f11866fe7c8c8918606516e84fee31450f06dd54ed0643e18aa7dc4b25b08b8e"
+    },
+    {
+      "path": "python/lang/security/dangerous-code-run.yaml",
+      "sha256": "81fd7a70282b7b7ae5299e6e921979bbf28634298222c442c44174170b02fb9f"
+    },
+    {
+      "path": "python/lang/security/dangerous-globals-use.yaml",
+      "sha256": "dce3952d4d8fc0ca78bc0454858c1c163d6d10c4f72afd83191493027ed70e27"
+    },
+    {
+      "path": "python/lang/security/dangerous-os-exec.yaml",
+      "sha256": "5b9a82be39e56c73bd90f376bf33843350a47f7906f68985ad09abacb83add94"
+    },
+    {
+      "path": "python/lang/security/dangerous-spawn-process.yaml",
+      "sha256": "c6e7a2c8dcdebafa48327a455927ce1e373255f3462bd026078f10f772db141a"
+    },
+    {
+      "path": "python/lang/security/dangerous-subinterpreters-run-string.yaml",
+      "sha256": "37eb195d8b74030c637089adbb9162ae82bc22df947bf0e662435f2d4bca14b0"
+    },
+    {
+      "path": "python/lang/security/dangerous-subprocess-use.yaml",
+      "sha256": "9aaf4e9fcb13afed4e60c04def4132f9f7f2baac3414dc1d7bbd5dcb29db0586"
+    },
+    {
+      "path": "python/lang/security/dangerous-system-call.yaml",
+      "sha256": "07337088f457e2a1c96ca707bb598ad0676a53290ee5f19d82105fe87e10bf43"
+    },
+    {
+      "path": "python/lang/security/dangerous-testcapi-run-in-subinterp.yaml",
+      "sha256": "d0a9df085aee306a9c5a95226154820ed9cdb05208dc06f0536bc524cbcc5e5f"
+    },
+    {
+      "path": "python/lang/security/deserialization/avoid-jsonpickle.yaml",
+      "sha256": "eca03a7a1c56b032a96e490a313fec29d3d77bd6d62210d9f339d1e820e59b41"
+    },
+    {
+      "path": "python/lang/security/deserialization/avoid-pyyaml-load.yaml",
+      "sha256": "a1ae4abf7e9476d4a440236d2d8743263e7fb39e1c68f2680467cbc66b3f7431"
+    },
+    {
+      "path": "python/lang/security/deserialization/avoid-unsafe-ruamel.yaml",
+      "sha256": "9e043aba05d3aaad64d19a56221ed0598c08deb10f1f7f609543fbd4e997d5c2"
+    },
+    {
+      "path": "python/lang/security/deserialization/pickle.yaml",
+      "sha256": "ef221e31f87f24b5889c08e22e80ae176e0209c4099e822120904ed99d61a7e7"
+    },
+    {
+      "path": "python/lang/security/insecure-hash-algorithms-md5.yaml",
+      "sha256": "e8a898841202c02d986b4931e3f4550fced6056f310e6069bf41720a96937580"
+    },
+    {
+      "path": "python/lang/security/insecure-hash-algorithms.yaml",
+      "sha256": "6adf7bcd537f1374955ccbdea68cef115482238f2b11e8d931497cc0afcb859e"
+    },
+    {
+      "path": "python/lang/security/insecure-hash-function.yaml",
+      "sha256": "47481a289f0191dbd7a316ec3129ab8503560440e3ba471ca2f42a18f484935d"
+    },
+    {
+      "path": "python/lang/security/insecure-uuid-version.yaml",
+      "sha256": "54a4bfe4ecb648dbe9116ff8a1525b79a9e4d30199e9cbb5ba4c72f1822eb767"
+    },
+    {
+      "path": "python/lang/security/unverified-ssl-context.yaml",
+      "sha256": "ff0e5b9f6cd95f5247a9242d16a398162b18945f4cda11587ed965e3c663abfe"
+    },
+    {
+      "path": "python/lang/security/use-defused-xml-parse.yaml",
+      "sha256": "e472066cad14b0703b69a7d4e67a34273edbbe859a4f7ff99cad8fbeaeb9aae4"
+    },
+    {
+      "path": "python/lang/security/use-defused-xml.yaml",
+      "sha256": "3c737ef0e249ae72b4f365d877aa4d11f1ced44f2e63ae48ff75dee6340e2837"
+    },
+    {
+      "path": "python/lang/security/use-defused-xmlrpc.yaml",
+      "sha256": "652c86c4617bf593aff9210cc3b1cc13deb04ee102c700a1074ba3a76d303030"
+    },
+    {
+      "path": "python/lang/security/use-defusedcsv.yaml",
+      "sha256": "0fdc77dc97e3b2007025bd9db8f3389d68ca0eda6872e5323e7108bfd44c355a"
+    }
+  ]
+}
