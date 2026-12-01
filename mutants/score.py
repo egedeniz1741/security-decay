@@ -122,7 +122,8 @@ def main(argv: list[str] | None = None) -> int:
             findings[row["case"]] = row
     report = score(cases, findings)
     print(f"{'group':<40} {'sensitivity':<26} {'precision':<26} {'clean false alarms'}")
-    for name, g in report["groups"].items():
+    for name in sorted(report["groups"], key=lambda n: (n != "all", n)):
+        g = report["groups"][name]
         print(
             f"{name:<40} {_fmt(g['sensitivity']):<26} {_fmt(g['precision']):<26} "
             f"{_fmt(g['clean_false_alarms'])}"

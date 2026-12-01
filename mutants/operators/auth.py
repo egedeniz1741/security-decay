@@ -19,6 +19,7 @@ from mutants.operators.base import (
     removed,
     replaced,
     stmt,
+    top_level,
     uses,
     with_body,
 )
@@ -335,7 +336,7 @@ def _helper_changes(tree: Tree, enforce: bool) -> list[Change]:
                 )
                 + 1
             )
-            new_def = cst.parse_module(helper).body
+            new_def = top_level(helper)
             text = module.with_changes(body=[*body[:at], *new_def, *body[at:]]).code
             files = {h.file: text}
         else:

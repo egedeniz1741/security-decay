@@ -7,6 +7,7 @@ import ast
 import re
 from collections import Counter
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -221,7 +222,7 @@ def test_dependencies_are_static() -> None:
 
 
 def test_score_counts_keys_and_cases() -> None:
-    cases = [
+    cases: list[dict[str, Any]] = [
         {
             "id": "m1",
             "kind": "mutant",

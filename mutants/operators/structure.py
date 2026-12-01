@@ -21,6 +21,7 @@ from mutants.operators.base import (
     operator,
     replaced,
     stmt,
+    top_level,
     with_body,
 )
 from mutants.sources import Tree
@@ -174,7 +175,7 @@ def guard_restyled(tree: Tree, rng: random.Random) -> list[Change]:
                 )
                 + 1
             )
-            items[at:at] = list(cst.parse_module(_INLINE_DECORATOR).body)
+            items[at:at] = top_level(_INLINE_DECORATOR)
             text = module.with_changes(body=items).code
             if "import functools" not in text:
                 text = (

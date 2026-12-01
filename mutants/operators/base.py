@@ -148,3 +148,12 @@ def insert_before_main(module_code: str, text: str) -> str:
 
 def with_body(func: cst.FunctionDef, statements: list[cst.BaseStatement]) -> cst.FunctionDef:
     return func.with_changes(body=func.body.with_changes(body=statements))
+
+
+def top_level(text: str) -> list[cst.SimpleStatementLine | cst.BaseCompoundStatement]:
+    """Statements to insert at module level, set off by two blank lines as usual."""
+    body = list(cst.parse_module(text).body)
+    gap = [cst.EmptyLine(), cst.EmptyLine()]
+    if body:
+        body[0] = body[0].with_changes(leading_lines=gap)
+    return body
