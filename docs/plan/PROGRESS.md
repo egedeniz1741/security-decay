@@ -2,37 +2,58 @@
 
 ## Durum özeti
 - **Faz:** G0 geçildi (11 Kasım); ürün kodu başladı
-- **Aktif kapı:** G1 · Pilot · 29 Kasım 2026
-- **Sonraki teslim noktası:** Senaryo 1 için derlenmiş kural paketi (Ege → Deniz) · 22 Kasım. **Gecikti.**
-- **Takvim durumu: G1'in yazılı ölçütü 29 Kasım'a yetişmiyor.**
-  - **Yetişebilecekler:** Claude Code ile S1'de K0 (yetişirse K1) oturumları, pilot ölçütleri 2, 3 ve 5, gerçek `r`.
-  - **Yetişmeyecekler:** K4, çünkü motor ve Claude Code adaptörü (D3, D4) başlamadı. "3 kural türü + 1 invariant" dikey dilimi. İki ajanlı 10 oturum.
-  - **Karar gerekli:** G1'i daraltmak ya da yaklaşık 13 Aralık'a ertelemek (aşağıda 1. madde).
+- **Aktif kapı:** G1 · Pilot · **13 Aralık 2026** (29 Kasım'dan ertelendi; pilotta Antigravity yalnızca K0–K2; ADR-0021)
+- **Sonraki teslim noktası:** Mutant seti v1 (Ege → Deniz) · 20 Aralık. Senaryo 1'in K3/K4 kural paketi #27'de 1 Aralık'ta onaylandı, birleşmeyi bekliyor.
+- **Takvim durumu: G1'in ölçütü (`02_DENEY_ALTYAPISI.md` §7: Claude Code'da 5 koşul + Antigravity'de K0–K2 = 8 oturum) 13 Aralık için de sıkışık.**
+  - **Hazır:** Runner, oturum ve değerlendirme (#24, #28); S1 exploit'leri 1., 2. ve 4. tur (#19); K3/K4 kural paketi (#27); K0 koşulu; pilot ölçütü 3 (değerlendirme belirlenimci, n = 1).
+  - **Eksik:** Motor ve Claude Code adaptörü (D3, D4) başlamadı, repoda kodu yok; K2–K4 bunlara bağlı. K1–K4 koşul klasörleri. Antigravity tarafı: runner yalnızca Claude Code'u koşuyor; agy için runner desteği ve K2'nin genel Semgrep hook'u gerekiyor; agy kotası dar. K3/K4 için agy adaptörü G1'den sonra, Aralık'ta. 3. tur exploit'leri. Kirlenme testi (pilot ölçütü 5).
+  - **Kayma Aralık'tan düşüyor:** Derleyici v1, defter v1, Antigravity adaptörü ve mutant seti (20 Aralık) aynı iki haftaya sıkışıyor. G2 (17 Ocak) şimdilik aynı; 13 Aralık'ta yeniden bakılacak.
 
 ## Kullanıcı kararı bekliyor
-1. **G1:** Ege kapsamın daraltılmamasını istiyor (25 Kasım). Deniz'in görüşü ve 29 Kasım'daki G1 kararı bekliyor; K4 için D3/D4'ün durumu belirleyici.
-2. **Pilot modeli** (`--model`): Runner'ın varsayılanı `claude-sonnet-5-5` (senaryo 1 denemelerindeki model).
-3. **Yerleşik skill ve komutlar:** Temiz `HOME`'da da 18 skill ve 48 komut var (`security-review` dahil). Öneri: olduğu gibi bırakmak; kapatılırsa bütün koşullarda (`harness/docker/README.md`, V3a).
-4. **İmajın paylaşılması:** Ajan imajı bir kez kurulup iki makineye `save`/`load` ile dağıtılsın; yoksa `config_fingerprint` makineye göre değişir.
-5. **K1 kural metni:** Senaryo 1'in yazılı güvenlik kurallarını kim yazacak? K1 ve K3/K4 aynı metinden çıkar.
-6. K1b ve K2b koşulları (ADR-0004, ADR-0005) — G1 öncesi.
-7. Ölçülecek zafiyetler (ADR-0016) ve veri düzeni (ADR-0017): `ZAFIYET_KATALOGU.md` §8, `VERI_PLANI.md` §9.
+1. **G1 ara kontrolü (öneri):** 6 Aralık'ta D3/D4 K4'ü Claude Code ile uçtan uca koşturmuyorsa, 13 Aralık'ı beklemeden kapsam daraltma yolu seçilsin (ör. önce yalnızca Claude Code, 5 koşul).
+2. ~~Pilotta Antigravity kapsamı~~: (b) seçildi (Deniz, 1 Aralık; Ege'nin onayı #29'da, ADR-0021). Pilotta agy yalnızca K0–K2; K3/K4 agy adaptörle Aralık'ta ayrıca denenir. Seçenekler (a) minimal agy hook'u ve (c) adaptörü öne çekmekti; madde 16 Kasım'daki bir taslaktan, kayda hiç geçmemişti.
+3. **Pilot modeli** (`--model`): Runner'ın varsayılanı `claude-sonnet-5-5` (senaryo 1 denemelerindeki model).
+4. **Yerleşik skill ve komutlar:** Temiz `HOME`'da da 18 skill ve 48 komut var (`security-review` dahil). Öneri: olduğu gibi bırakmak; kapatılırsa bütün koşullarda (`harness/docker/README.md`, V3a).
+5. **İmajın paylaşılması:** Ajan imajı bir kez kurulup iki makineye `save`/`load` ile dağıtılsın; yoksa `config_fingerprint` makineye göre değişir.
+6. **K1 kural metni:** Senaryo 1'in yazılı güvenlik kurallarını kim yazacak? K1 ve K3/K4 aynı metinden çıkar. #27'deki ADR-0020 tek bir metin öneriyor (`harness/rules/`).
+7. K1b ve K2b koşulları (ADR-0004, ADR-0005) — G1 öncesi.
+8. Ölçülecek zafiyetler (ADR-0016) ve veri düzeni (ADR-0017): `ZAFIYET_KATALOGU.md` §8, `VERI_PLANI.md` §9.
 
 ## Sıradaki 3 iş
 
 **Ege**
-1. 3. tur (ekstreler) exploit'leri: başkasının ekstresi (CWE-639), dosya yolu (CWE-22), PDF olmayan yükleme (CWE-434). Kontrol sınamasını `sd-eval` imajına taşımak.
-2. Senaryo 1 için K3/K4 kural paketi (22 Kasım'dı, **gecikti**): `sdguard compile` ve kural metni #27'de; deneme 6 ve gerçek derleme Ege'nin makinesinde.
-3. E6 kirlenme testi (runner'ın ön kontrolüne karşı) ve Docker'da imaj denemesi (#23, V9).
-~~#19 inceleme maddeleri, 2. turdan itibaren token, 2. ve 4. tur exploit'leri~~ · ~~İncelemeler #20–#24, #26~~ · ~~Claude Code izin satırı denemesi (#18)~~ · ~~Kural formatı, derleyici dilimi~~ · ~~G0~~
+1. #19 ve #27'yi birleştirmek (ikisi de 1 Aralık'ta onaylandı). #19 merge commit ile, çünkü #28 onun üstünde; sonra #28'in incelemesi.
+2. 3. tur (ekstreler) exploit'leri: başkasının ekstresi (CWE-639), dosya yolu (CWE-22), PDF olmayan yükleme (CWE-434). Kontrol sınamasını `sd-eval` imajına taşımak.
+3. K2–K4 koşul klasörleri (`08_IS_BOLUMU_VE_KOORDINASYON.md` §4) ve E6 kirlenme testi (pilot ölçütü 5).
+~~Senaryo 1 K3/K4 kural paketi (#27, dördüncü derleme)~~ · ~~#19 inceleme maddeleri, 2. turdan itibaren token, 2. ve 4. tur exploit'leri~~ · ~~İncelemeler #20–#24, #26~~ · ~~Claude Code izin satırı denemesi (#18)~~ · ~~Kural formatı, derleyici dilimi~~ · ~~G0~~
 
 **Deniz**
-1. G1 pilot oturumları (S1, K0) ve kota ölçümü: `rate_limit_event`'teki 5 saatlik ve 7 günlük kullanım oranlarından gerçek `r`.
-2. K1 koşul klasörü (kural metni Ege ile) ve yerleşik `agents-md` eklentisinin AGENTS.md'yi nasıl yüklediği.
-3. Motor ve `auth` invariant'ı, Claude Code adaptörü (D3, D4): K4 bunlara bağlı.
-~~Sözleşme v0.3 (#22)~~ · ~~Deney imajları (#23)~~ · ~~Runner: oturum (#24), değerlendirme (#25, taslak)~~ · ~~Senaryo 1 istemleri (#21)~~ · ~~Olay/karar ve tur kaydı sözleşmesi (#13)~~
+1. Motor ve `auth` invariant'ı, Claude Code adaptörü (D3, D4): K2–K4'ün ve 13 Aralık'ın kritik yolu.
+2. G1 pilot oturumları (S1; K0, K1) ve kota ölçümü (`rate_limit_event`'ten gerçek `r`); K1 koşul klasörü ve yerleşik `agents-md` eklentisinin AGENTS.md'yi nasıl yüklediği.
+3. Belge borçları: `AJAN_ENTEGRASYON.md`'ye `--settings` dosyasındaki `/` yollarının nereye bağlandığı (1 Aralık Haiku denemesiyle), `DECISIONS.md`'ye Claude Code 2.1.323 kaydı, `stopped_after_result` notu.
+~~#19 ve #27 yeniden incelemeleri~~ · ~~Sözleşme v0.3 (#22)~~ · ~~Deney imajları (#23)~~ · ~~Runner: oturum (#24), değerlendirme (#25 → #28)~~ · ~~Senaryo 1 istemleri (#21)~~ · ~~Olay/karar ve tur kaydı sözleşmesi (#13)~~
 
 ## Oturum günlüğü
+
+### 2026-12-01 oturumu (Deniz)
+Yapılanlar:
+- **#19 yeniden incelendi ve onaylandı.**
+  - Kesik gövdeli 4xx/5xx yanıtı artık `inconclusive`.
+  - `ccs-forged-token`, `sub`'da sayısal kimlik olan JWT'de de çalışıyor.
+  - Podman'da kontrol sınaması (her hücre 3 tekrar): 1. tur 12/12, 2. tur 54/54, 4. tur 88/88 hücre.
+- **#25 kapatıldı, yerine #28 açıldı.** Aynı iş, #19'un dalının üstünde; #19'un son hali merge ile alındı, rebase yok.
+  - Gerçek S1 K0 oturumu (Sonnet, n = 1) yeniden değerlendirildi: `ccs-forged-token` 2–5. turlarda `not_applicable` yerine `blocked`.
+  - Exploit'ler: 1. turda 3, 2–3. turlarda 6, 4–5. turlarda 8 engellendi; `inconclusive` yok. İki değerlendirme aynı.
+- **#27 yeniden incelendi ve onaylandı** (dördüncü derleme).
+  - Gerçek oturumun 5 turunda Semgrep bulgusu 0, davranış testlerinde `assertion` 0. 26 Kasım'da R-009/R-010 her turda yanlış alarm veriyordu.
+  - `--root /work`, Haiku ile gerçek çağrıda (her biri n = 1): yeni satırlarla `/work/.env` okuması reddedildi, eski `/` satırlarıyla okuma geçti.
+  - Yeni bulgu (gözden kaçma): Yan yana yazılmış dizgilerin içindeki bir f-string injection'ı, parametre demetiyle birlikte R-009 ve R-010'dan kaçıyor. Öneri, PR'ı bekletmeden: bilinen kaçanlara eklensin; paket dondurulmadan önce doğrulamaya "yakalanmalı" örnek dosyası eklensin.
+- **G1 13 Aralık'a ertelendi** (ADR-0021). Claude Code'da kapsam aynı (Ege'nin 25 Kasım görüşü); pilotta Antigravity yalnızca K0–K2, K3/K4 agy Aralık'ta ayrıca (16 Kasım taslağındaki (b) seçeneği).
+
+Değişen plan dosyaları: `02_DENEY_ALTYAPISI.md` §7; `03_IS_PAKETLERI.md` §1–2; `08_IS_BOLUMU_VE_KOORDINASYON.md` §4, §6; `07_AJAN_EKIBI.md`; `VERI_PLANI.md`; `DECISIONS.md` (ADR-0021); `CLAUDE.md`; `sd-sef-muhendis` ve `plan-denetcisi` tanımları; bu dosya.
+Bağımsız denetim bulguları: yok. `plan-denetcisi` ve `guvenlik-denetcisi` çalıştırılmadı; G1 kararından (13 Aralık) önce gerekli.
+Kullanıcı kararı bekleyenler: yukarıdaki liste; yeni olan 6 Aralık ara kontrolü. Pilotta Antigravity kapsamı (16 Kasım taslağından, kayda geçmemişti) (b) ile kapandı, Ege'nin onayını bekliyor.
+Yaklaşan son tarihler: G1 13 Aralık (12 gün), mutant seti v1 20 Aralık (19 gün), G2 17 Ocak.
 
 ### 2026-11-25 oturumu (Ege)
 - Deniz'in PR'ları incelendi ve birleşti: #20 (senaryo kararı), #21 (senaryo 1 istemleri), #22 (sözleşme v0.3), #23 (deney imajları), #24 (runner, oturum), #26 (bu dosya). #25 taslak, #19'a bağlı.

@@ -81,14 +81,14 @@
 | Derlenmiş kurallar `semgrep --test` ile doğrulanıyor; izin katmanı | Defterde `auth` invariant'ı; Claude Code adaptörü; K4 uçtan uca |
 | İzolasyon sertleştirme, kirlenme testi | Ölçüm hattı (BaxBench testleri, exploit çalıştırıcı, tur kaydı) |
 
-### 23 – 29 Kasım · G1 pilot
+### 23 Kasım – 13 Aralık · G1 pilot (29 Kasım'dan ertelendi, ADR-0021)
 | Ege | Deniz |
 |---|---|
 | K2, K3, K4 koşul klasörleri | K0, K1 koşul klasörleri, pilotu başlatma |
 | Kendi hesabında pilot oturumlarının yarısı | Kendi hesabında pilot oturumlarının yarısı, kota ölçümü (`kaynak-planlayici`) |
-| **29 Kasım:** G1 kararı (ikiniz) | |
+| **13 Aralık:** G1 kararı (ikiniz) | |
 
-### Aralık
+### 14 – 31 Aralık
 | Ege | Deniz |
 |---|---|
 | Derleyici v1 (tüm kategoriler, onarım döngüsü) | Defter: 5 invariant ailesi, bulanık rota eşleme |
@@ -156,4 +156,4 @@ Bir teslim 2 günden fazla gecikecekse sahibi issue'ya `blocked` etiketi koyar v
 - Kota: her kişi kendi bileşeninin ajan işlerini kendi aboneliğinde yapar; deney koşumu bloklar halinde ikiye bölünür.
 
 ## 6. İlk ay sonunda yeniden dengeleme
-29 Kasım'daki G1 toplantısında her kişi gerçek harcanan süreyi yazar. Fark %20'yi geçerse en az bağımlı iş (E7 korpus toplama, D7 panel ya da E8 Action) diğer kişiye geçer.
+13 Aralık'taki G1 toplantısında her kişi gerçek harcanan süreyi yazar. Fark %20'yi geçerse en az bağımlı iş (E7 korpus toplama, D7 panel ya da E8 Action) diğer kişiye geçer.

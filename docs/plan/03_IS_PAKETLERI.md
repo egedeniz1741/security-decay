@@ -9,7 +9,7 @@ Bir kapıdan geçilmeden sonraki fazın riskli işine başlanmaz. Kapıyı geçm
 | Kapı | Tarih | Geçme ölçütü | Geçemezse |
 |---|---|---|---|
 | **G0** Hook spike | 8 Kas 2026 | Her iki ajanda: araç çağrısını engelleme, tur sonunda ajana geri bildirim verip devam ettirme, headless'ta hook'ların tetiklenmesi, `onFailure` davranışı gerçek koşumla gösterildi | Antigravity yerine Codex CLI ya da Copilot CLI ile aynı test (1 hafta) |
-| **G1** Pilot | 29 Kas 2026 | `02_DENEY_ALTYAPISI.md` §7'deki 5 ölçüt; dikey dilim (3 kural türü + 1 invariant) uçtan uca çalışıyor | Kapsam daraltma: senaryo 6→4 ya da tur 5→4 |
+| **G1** Pilot | 13 Ara 2026 (29 Kas'tan ertelendi, ADR-0021) | `02_DENEY_ALTYAPISI.md` §7'deki 5 ölçüt; dikey dilim (3 kural türü + 1 invariant) uçtan uca çalışıyor | Kapsam daraltma: senaryo 6→4 ya da tur 5→4 |
 | **G2** Araç v1 | 17 Oca 2027 | Geliştirme senaryolarında mutant setinde duyarlılık ve kesinlik ≥ %80; derleyici korpusun geliştirme dilimini işliyor; tur başına ek süre ölçülmüş | Defter kapsamını en güçlü 3 invariant'a indir, kalanlar gelecek çalışma |
 | **G3** Araç dondurma | 31 Oca 2027 | `v0.9-deney` etiketi; ön kayıt OSF'de; test senaryoları ve exploit'ler kilitli | Dondurma en fazla 1 hafta kayar, deney süresinden düşülür |
 | **G4** Veri kilidi | 15 Mar 2027 | Ana deneyin geçerli oturum oranı ≥ %90, eksik hücreler raporlu | Eksik hücreler "eğilim" olarak raporlanır, ön baskı RQ1 + RQ3 + kısmi RQ2 ile çıkar |
@@ -47,8 +47,8 @@ Hafta hafta kimin ne yapacağı ve teslim noktaları `08_IS_BOLUMU_VE_KOORDINASY
 | 2 – 8 Kas | Claude Code hook spike'ı | Antigravity hook spike'ı | **G0** (8 Kas) |
 | 9 – 15 Kas | IR şeması, derleyici dilimi, senaryo 1 exploit'leri | Olay/karar şeması, motor + runner iskeleti, senaryo 1 tur istemleri | Sözleşmeler 11 Kas |
 | 16 – 22 Kas | Kural doğrulama, izin katmanı, izolasyon sertleştirme | `auth` invariant'ı, Claude Code adaptörü, ölçüm hattı | — |
-| 23 – 29 Kas | K2–K4 koşulları, pilot yarısı | K0–K1 koşulları, pilot yarısı, kota ölçümü | **G1** (29 Kas) |
-| Aralık | Derleyici v1, korpus toplama, mutant seti | Defter v1, Antigravity adaptörü, kalan tur istemleri, güç simülasyonu | — |
+| 23 Kas – 13 Ara | K2–K4 koşulları, pilot yarısı | K0–K1 koşulları, motor ve Claude Code adaptörü (D3, D4), pilot yarısı, kota ölçümü | **G1** (13 Ara; 29 Kas'tan ertelendi) |
+| 14 – 31 Ara | Derleyici v1, korpus toplama, mutant seti | Defter v1, Antigravity adaptörü, kalan tur istemleri, güç simülasyonu | — |
 | Ocak (%50) | Test exploit'leri, etiketleme, defteri ölçme | Ön kayıt, etiketleme, κ, derleyiciyi ölçme | **G2** 17 Oca, **G3** 31 Oca |
 | Şubat – Mart | Koşum yarısı, CI Action, ön baskı | Koşum yarısı, veri hattı, analiz | **G4** 15 Mar, **G5** 31 Mar |
 | Nisan | v1.0 sürümü | Panel | **G6** 30 Nis |

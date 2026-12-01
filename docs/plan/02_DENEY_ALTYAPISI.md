@@ -183,7 +183,7 @@ Haftalık sınır pencere hesabını bozabilir; pilotta bir hafta boyunca gerçe
 **Sıralama:** (senaryo, tekrar) blokları; blok içinde koşul sırası rastgele; iki hesap blokları dönüşümlü alır. Hesap kimliği kayda girer ve analizde rastgele etki adayı.
 
 ## 7. Pilot (Kasım) kabul ölçütleri
-1. 1 geliştirme senaryosu × 5 koşul × 1 tekrar × 2 ajan = 10 oturum, 50 tur uçtan uca koştu.
+1. 1 geliştirme senaryosu × 1 tekrar: Claude Code'da 5 koşul, Antigravity'de K0–K2 = 8 oturum, 40 tur uçtan uca koştu. Antigravity'nin K3/K4'ü adaptörle Aralık'ta ayrıca denenir (ADR-0021; ölçüt önce 5 koşul × 2 ajan = 10 oturumdu).
 2. Her turda kayıt şemasının tüm alanları dolu, `valid` alanı doğru hesaplanıyor.
 3. Aynı (senaryo, koşul, tohum) iki kez koşulduğunda değerlendirme hattı aynı kod için aynı sonucu veriyor (ajan çıktısı farklı olabilir, değerlendirme deterministik olmalı).
 4. Gerçek `r` ölçüldü, takvim tablosu güncellendi.
