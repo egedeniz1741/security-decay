@@ -33,6 +33,7 @@ VOLATILE = (
     "/proc", "/sys", "/dev", "/run", "/tmp", "/var/tmp", "/mnt", "/media",  # noqa: S108
     "/var/log", "/var/cache", "/var/lib/apt/lists", "/var/lib/dpkg/info/format",
     "/root/.cache", "/home/agent/.cache",
+    "/out", "/sd",  # where image_repro_check.sh mounts this script and the manifests
     "/etc/hostname", "/etc/hosts", "/etc/resolv.conf", "/etc/mtab",
     "/var/lib/dpkg/status-old", "/var/lib/dpkg/diversions-old", "/etc/ld.so.cache",
     "/etc/shadow", "/etc/shadow-", "/etc/gshadow-", "/etc/passwd-", "/etc/group-",
@@ -141,8 +142,13 @@ def _list_diff(a: list[str], b: list[str]) -> list[str]:
 
 
 def compare(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
-    """Which packages and files differ from a to b (``-`` only in a, ``+`` only in b)."""
-    fa, fb = a["files"], b["files"]
+    """Which packages and files differ from a to b (``-`` only in a, ``+`` only in b).
+
+    VOLATILE is applied again here, so manifests taken before a path was added to it can be
+    compared without collecting them again; same_content is decided on what is left.
+    """
+    fa = {p: v for p, v in a["files"].items() if not _volatile(p)}
+    fb = {p: v for p, v in b["files"].items() if not _volatile(p)}
     changed = sorted(p for p in set(fa) & set(fb) if fa[p] != fb[p])
     by_dir: dict[str, int] = {}
     for path in changed + sorted(set(fa) ^ set(fb)):
@@ -150,7 +156,10 @@ def compare(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
         by_dir[top] = by_dir.get(top, 0) + 1
     pips = sorted(set(a["pip"]) | set(b["pip"]))
     return {
-        "same_content": a["content_sha256"] == b["content_sha256"],
+        "same_content": fa == fb
+        and a["debian_packages"] == b["debian_packages"]
+        and a["pip"] == b["pip"]
+        and a.get("claude_code") == b.get("claude_code"),
         "claude_code": [a.get("claude_code"), b.get("claude_code")],
         "debian_packages": _list_diff(a["debian_packages"], b["debian_packages"]),
         "pip": {env: _list_diff(a["pip"].get(env, []), b["pip"].get(env, [])) for env in pips},

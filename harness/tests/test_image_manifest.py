@@ -70,3 +70,11 @@ def test_runtime_files_are_volatile() -> None:
     for path in ("/etc/hostname", "/proc/1/status", "/var/log/apt/history.log", "/x/y.pyc"):
         assert im._volatile(path), path
     assert not im._volatile("/usr/local/bin/claude")
+
+
+def test_compare_ignores_the_check_s_own_mounts() -> None:
+    a = _manifest(["git=2.45"], {"/usr/bin/git": "file 755 0:0 aa"})
+    b = _manifest(
+        ["git=2.45"], {"/usr/bin/git": "file 755 0:0 aa", "/out/agent-a.json": "file 644 0:0 x"}
+    )
+    assert im.compare(a, b)["same_content"]
