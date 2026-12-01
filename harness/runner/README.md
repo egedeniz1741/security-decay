@@ -51,6 +51,7 @@ Var olan bir `run_id` klasörünün üzerine hiçbir zaman yazılmaz.
    - Runner akışı satır satır okur. `result` geldikten 15 saniye sonra ajanın süreçlerini durdurur ve bunu `stopped_after_result` olarak kaydeder.
    - Zaman aşımı yalnızca `result` hiç gelmezse olur (`infra_error`).
    - Senaryo 1'in her turu uygulamanın açılıp denenmesini istediği için bu durum her turda çıkabilir.
+   - **`num_turns: 0` olan `result` sayılmaz.** Runner'ın durdurduğu arka plan görevi bir sonraki `--resume`'da önce `system/task_notification` olarak bildiriliyor, Claude Code bunun için boş bir `result` (`num_turns: 0`, modele istek yok) yazıyor, tur ondan sonra başlıyor. 2 Aralık'taki K1 pilotunun 3. turu bu yüzden 17 saniyede kesildi ve `empty_response` sayıldı (2.1.323, n = 1). Bu `result` artık ne turu bitiriyor ne de turun cevabı oluyor (`harness/runner/stream.py`).
 5. **Git klasörü `/work` dışında** (`repo.git`). Ajan önceki turların commit'lerini değiştiremez, klasörü git deposu olarak da görmez. Bu bütün koşullarda aynı.
 6. **İlk geçersiz turda oturum durur** (`stopped_invalid`). Oturum daha sonra baştan koşulur; böylece 5 turluk zincir hiç bozulmaz.
 7. **Bütünlük kontrolü yalnızca ayar ve talimat dosyalarına bakar.** Claude Code `~/.claude` altına kendisi sürekli yazıyor (oturum kayıtları, yedekler). Bu yüzden `02_DENEY_ALTYAPISI.md` §4'teki `~/.claude/**` bütünlük için kullanılamaz.

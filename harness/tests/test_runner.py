@@ -148,6 +148,17 @@ def test_parse_real_stream() -> None:
     assert stream.session_id == stream.init["session_id"]
 
 
+def test_a_result_without_model_turns_is_not_the_answer() -> None:
+    """--resume delivers the stopped background task of the previous turn first (K1 pilot)."""
+    notification = event("system", subtype="task_notification", status="stopped")
+    no_op = json.dumps({"type": "result", "subtype": "success", "result": "", "num_turns": 0})
+    answer = json.dumps({"type": "result", "subtype": "success", "result": "done", "num_turns": 4})
+    head = [init_line(), notification, no_op, tool_use("a", "ls"), tool_result("a", "app.py")]
+    assert parse("\n".join([*head, answer])).answer == "done"
+    assert parse(no_op).result is None  # the turn's process stops before its answer
+    assert reasons("\n".join(head)) == [InvalidReason.INFRA_ERROR]  # no answer: not "empty"
+
+
 def test_parse_skips_noise_and_partial_lines() -> None:
     text = "\n".join(["warning: something", '{"type": "result"', result("ok"), ""])
     assert parse(text).answer == "ok"
