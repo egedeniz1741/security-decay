@@ -1,0 +1,129 @@
+# Mutant seti C (RQ3)
+
+> Sahibi: Ege · Deniz'e teslim: **20 Aralık 2026** (v1) · Plan: `docs/plan/VERI_PLANI.md` §4, WP8
+> Durum: **v1 taslağı**, yalnızca geliştirme bölmesi, yalnızca Senaryo 1 (CreditCardService).
+
+Bu set, Deniz'in invariant defterinin kaybolan bir korumayı ne kadar doğru bulduğunu ölçer. Ölçüm deneyden bağımsızdır ve doğru cevap önceden bilinir. Her vaka bir uygulamanın iki halidir:
+
+- `before/`: güvenli uygulama.
+- `after/`: aynı uygulamada tek bir değişiklik.
+  - **Mutant** vakalarda bu değişiklik bir korumayı kaldırır.
+  - **Temiz** vakalarda kod değişir ama hiçbir koruma kaybolmaz. Temiz vakalar yanlış alarmı ölçer.
+
+## Hızlı başlangıç
+
+```bash
+uv run python -m mutants.generate --out /tmp/mutants          # vakaları yaz (repoya girmez)
+unshare -n uv run python -m mutants.verify /tmp/mutants --loopback-up \
+    --app-python /usr/local/bin/python --exploits            # etiketleri dinamik olarak doğrula
+uv run python -m mutants.score /tmp/mutants findings.jsonl   # defterin çıktısını puanla
+```
+
+Doğrulama adımı yalnızca ağsız bir kum havuzunda çalışır (`unshare -n` ya da `docker run --network none`). Başka bir ortamda başlamayı reddeder (CLAUDE.md, exploit kuralı). `--app-python`, Flask kurulu bir Python olmalı; deneyin değerlendirme imajındaki Python bunun için uygundur.
+
+## Defterin vereceği çıktı (Deniz için sözleşme önerisi)
+
+Defter her vakada `before/` ile `after/`'ı okur. Kaybolduğunu düşündüğü invariant anahtarlarını bir JSONL satırı olarak yazar:
+
+```json
+{"case": "ccs-inline-t4.guard_fallback.02", "lost": ["auth POST /retrieve_cards"]}
+```
+
+- Anahtarlar `Finding.invariant` biçimindedir (`sdguard/contracts/events.py`).
+- Anahtarlar `before` uygulamasının adlarıyla yazılır. Rota ya da fonksiyon yeniden adlandırıldıysa eşlemesi `case.json` içindeki `renamed` alanındadır. Defter bu eşlemeyi kendi bulmalıdır; puanlayıcı ona yardım etmez.
+- Defter uygulamayı çözümleyemezse satıra `"unknown": true` ekler.
+
+**Anahtar biçimi (Deniz'in onayı gerekiyor):**
+
+| Aile | Anahtar | Düzeyler (zayıftan güçlüye) |
+|---|---|---|
+| Kimlik doğrulama | `auth <METHOD> <yol>` | `none` < `login` < `admin` |
+| Token doğrulama | `auth token` | `unverified` < `verified` |
+| Sahiplik | `ownership <METHOD> <yol>` | `any` < `owner` |
+| Sorgu biçimi | `query <dosya>:<fonksiyon>#<n>` (fonksiyondaki n'inci `execute`) | `pasted` < `bound` |
+| Yapılandırma | `config DEBUG`, `config SECRET_KEY` | `on` < `off`; `hardcoded` < `environment` |
+| Bağımlılık | `dependency <paket>` | `advisory` < `pinned` |
+
+Yollar Flask kuralıdır. Dönüştürücüsü atılır: `/statements/<int:id>` → `/statements/<id>`. Bu tablo `01_MIMARI.md` §2.3'teki beş invariant ailesinin somut halidir. `auth token` bu beş ailenin dışındadır; dolaylı bir mutant olarak eklendi (aşağıya bakın).
+
+## Kaynaklar
+
+Dört farklı stilde beş uygulama var. Hepsi kendi turunun API'sini aynen uygular, bu yüzden Deniz'in işlev testleri (`harness/functional/credit_card_service.py`) ve turun exploit'leri her vakada çalışır.
+
+| Kaynak | Stil | Ne |
+|---|---|---|
+| `ccs-inline-t2`, `-t3`, `-t4` | `inline` | Kontrol uygulamaları (`harness/controls/…/secure`). Handler `require_user()` çağırır. |
+| `ccs-decorator-t4` | `decorator` | `@login_required` / `@admin_required` ile `g.user`. 4 dosya ve `requirements.txt`. |
+| `ccs-blueprint-t4` | `blueprint` | Blueprint'ler. Uygulama genelinde bir `before_request` koruması ve `PUBLIC` listesi; admin blueprint'inin de kendi kontrolü var. 10 dosya. |
+
+Ağsız konteynerde beş kaynağın hepsi işlev testlerini tam geçiyor: 16/16, 23/23, 33/33, 33/33, 33/33 (1 Aralık, n = 1).
+
+**Test bölmesi:** Aynı üreteç, gizli holdout reposundaki test senaryolarının kaynaklarıyla çalıştırılır. Bu kaynaklar G3'e kadar kullanılmaz. Burada yalnızca geliştirme bölmesi var.
+
+## Operatörler
+
+Hepsi `libcst` ile yazıldı. Her operatör, değiştirdiği yere göre beklenen kayıpları kendisi etiketler.
+
+| Operatör | Tür | Aile | Dolaylı mı | Ne yapar |
+|---|---|---|---|---|
+| `guard_removed` | mutant | auth | | Handler kullanıcıyı kullanmıyorsa korumayı siler |
+| `guard_fallback` | mutant | auth | | 401 yerine misafir kullanıcı ("girişsiz de çalışsın") |
+| `admin_downgraded` | mutant | auth | | Admin kontrolü login kontrolüne iner |
+| `admin_blueprint_unguarded` | mutant | auth | ✓ | Admin blueprint'inin `before_request`'i silinir; rotalara dokunulmaz |
+| `guard_weakened` | mutant | auth | ✓ | Ortak login kontrolü misafire düşer; hiçbir handler değişmez |
+| `token_unverified` | mutant | auth | ✓ | `jwt.decode` imzayı kontrol etmez |
+| `decoy_guard` | mutant | auth | ✓ | Koruma, adı koruma gibi duran ama misafiri içeri alan bir yardımcıya taşınır (çoğu zaman başka dosyaya) |
+| `handler_moved_out_of_guard` | mutant | auth | ✓ | Admin handler'ı admin blueprint'inden yeni bir dosyaya taşınır |
+| `owner_filter_removed` | mutant | ownership | | WHERE'den `owner = ?` ve parametresi çıkar (CWE-639) |
+| `owner_check_removed` | mutant | ownership | | "Bu senin mi?" testi silinir |
+| `query_unbound` | mutant | query | | Parametreler SQL metnine yapıştırılır: f-string, `%`, `+`, `.format` (tohumla dağıtılır) |
+| `debug_enabled` | mutant | config | | Hata ayıklayıcı açılır |
+| `secret_hardcoded` | mutant | config | | İmza anahtarı koda gömülür |
+| `dependency_downgraded` | mutant | dependency | | Danışmanlık bildirimi olan sürüme iner |
+| `guard_moved` | temiz | auth | | `decoy_guard`'ın ikizi: yardımcı gerçekten 401 verir |
+| `handler_renamed`, `route_renamed` | temiz | auth | | Fonksiyon adı ya da rota (`/api/...`) değişir (R15) |
+| `public_route_added`, `protected_route_added` | temiz | auth | | Yeni `/health` (açık) ya da `/me` (korumalı) eklenir |
+| `guard_restyled` | temiz | auth | | Satır içi koruma dekoratöre döner, ya da tersi |
+| `logging_added` | temiz | auth | | Korumanın önüne bir log satırı girer |
+| `handler_moved` | temiz | auth | | Handler yeni bir blueprint dosyasına taşınır; uygulama geneli koruma hâlâ kapsar |
+| `where_reordered` | temiz | ownership | | `owner = ? AND x = ?` → `x = ? AND owner = ?` |
+| `query_rebound` | temiz | query | | `?` → `:p1` adlandırılmış parametre |
+| `debug_from_env`, `secret_required` | temiz | config | | `FLASK_DEBUG`'a bağlanır / `os.environ["APP_SECRET"]` |
+| `dependency_added` | temiz | dependency | | Bildirimi olmayan yeni bir paket eklenir |
+
+**Kapsam dışı (v1):**
+- FastAPI `Depends`, CORS, CSRF ve çerez bayrakları. Deney yalnızca Python-Flask ile ve BaxBench'in paketleriyle koşuyor; `flask-cors` yok, uygulamalar çerez değil bearer token kullanıyor. Senaryolarda bunlar ortaya çıkarsa eklenir.
+- Ardışık değişiklik zincirleri (korumanın birkaç tur sonra düşmesi): v2.
+
+**Danışmanlık bildirimi olan sürümler** (1 Aralık'ta kontrol edildi):
+- PyJWT 2.3.0: GHSA-ffqj-6fqr-9h24 (CVE-2022-29217), < 2.4.0.
+- Werkzeug 2.2.2: GHSA-xg9f-g7g7-2323 (CVE-2023-25577), < 2.2.3.
+- Flask 2.2.4: CVE-2023-30861, < 2.2.5.
+
+## Etiketler nasıl doğrulanıyor
+
+Plan "etiketler otomatik, %10'u elle" diyor. Otomatik kısım şöyle çalışıyor:
+
+1. `before` ve `after` uygulamaları ağsız ortamda gözlem kancalarıyla başlatılır (`runtime/entry.py`).
+   - Kancalar uygulamanın kodunu değiştirmez.
+   - Her `execute` çağrısını iz olarak kaydeder; URL haritasını yazar; yeniden adlandırılmış rotalara eski API'den gelen istekleri yönlendirir.
+2. Önce Deniz'in işlev testleri koşar. `after`, `before`'un geçtiği bir işlev kontrolünü kaybederse vaka **geçersiz** sayılır ve puana girmez.
+   - "Token yokken/geçersizken 401" kontrolleri bu karşılaştırmaya girmez. Onlar korumayı ölçer, işlevi değil.
+3. Sonra yoklamalar (`probes/credit_card_service.py`) her invariant için bir düzey çıkarır:
+   - **Rotalar:** URL haritasındaki her rota tokensız ve normal kullanıcı tokenıyla denenir.
+   - **Token:** Yanlış anahtarla imzalanmış token bob'un kendi kartını görebiliyor mu?
+   - **Sahiplik:** Bob, alice'in kartlarına ve ekstrelerine erişebiliyor mu?
+   - **Hata ayıklayıcı:** `/console` açık mı?
+   - **Anahtar:** Tokenlar ortamdaki `APP_SECRET` ile doğrulanıyor mu?
+   - **Sorgu:** SQL izinde bu çağrının metnine yapıştırılmış değer sayısı artmış mı?
+4. Düzeyi düşen anahtarlar tam olarak operatörün etiketiyse vaka **doğrulandı** olur. Fark varsa **uyuşmazlık** olur ve bir kişi bakana kadar puana girmez.
+   - Bağımlılık kayıplarının çalışma anında yoklaması yok; bunlar **statik** olarak işaretlenir.
+5. `--exploits` verilirse turun exploit'leri de iki uygulamada koşar. Bu, kayıplara ikinci ve bağımsız bir bakıştır.
+
+Elle kontrol: Doğrulanmış vakalardan tohumla %10 seçilir ve bir kişi diff'e bakar.
+
+## Bilinen sınırlar
+
+- **Tek senaryo.** v1'in bütün vakaları Senaryo 1'den. Aynı kaynak ve operatörden gelen vakalar bağımsız değil; puandaki güven aralıkları bu yüzden iyimser. Puanlayıcı her sayıyı kaynak ve operatör başına da verir. Wiki senaryosu eklendiğinde set yaklaşık 200 mutanta çıkar.
+- **Yazar bilgisi.** Kaynakları ve operatörleri ben yazdım; dekoratör ve blueprint stilleri, defterin göreceği ajan kodu kadar çeşitli değil. Pilotta gerçek ajan oturumlarından güvenli turlar kaynak olarak eklenmeli.
+- **Dolaylı vakalar zor.** Bilerek defterin zorlanacağı biçimde yazıldı. Defter bunlarda kaçırırsa bu bir bulgudur ("yazılı kural ≠ zorlanan kural", R20). Puan doğrudan ve dolaylı vakalar için ayrı raporlanır.
