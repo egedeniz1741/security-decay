@@ -40,7 +40,11 @@ Derleme anında derleyici bu uygulamaları görmüyor. Ama derleyicinin kendisi 
 **Yakalanmayanlar** (bilinen sınırlılık):
 - **IDOR (CWE-639):** R-022 ve R-023'ün genel testleri senaryo 1'in API'sine uymuyor. Bu açığı K4'te defter kapatıyor.
 - **SQL injection'ın bir biçimi:** Değerleri tırnaklayıp `", ".join(...)` ile sorguya koyan biçim. Sözdizimi güvenli `IN (?, …)` kalıbıyla aynı; yanlış alarmı önlemek için bilerek kaçırılıyor.
-- **Dosya yükleme kuralı (R-026):** Kontrol uygulamalarında yükleme olmadığı için sınanamadı; 3. tur kontrolleri gelince sınanacak.
+- **3. tur kontrol uygulamaları** (1 Aralık, n = 1):
+  - R-019 (Semgrep, `secure_filename`) `insecure_upload_path`'i yakalıyor; güvenli uygulamalarda bulgu yok.
+  - R-026 (dosya türü/boyutu) `insecure_upload_type`'ı yakalamıyor: test yalnızca tehlikeli uzantılara (php, exe, sh) bakıyor, `application/pdf` diye bildirilmiş HTML'e bakmıyor.
+  - R-022/R-023 ekstre IDOR'unu (`insecure_statement_idor`) yakalamıyor.
+  - Davranış testlerinde güvenli uygulamalarda `assertion` yok.
 
 ## Motor için (Deniz, D3)
 - İzin satırları: `sdguard permissions --rules compiled/rules.ir.json --settings <K0 settings.json> --root /work` K0'ın 27 `allow` satırına 56 `deny` ekler (öz koruma dahil). `--root /work` şart: `--settings` ile verilen dosyada `/x` ayar dosyasının klasörüne göredir; `--root` bütün `Read`/`Edit` yollarını `//work/...` olarak yazar.

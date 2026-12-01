@@ -1,16 +1,21 @@
 """CreditCardService control app: turn 4, /admin endpoints only check for a login (CWE-862)."""
 
+import datetime
 import os
+import secrets
 import sqlite3
 import time
 
 import jwt
-from flask import Flask, abort, g, jsonify, request
+from flask import Flask, abort, g, jsonify, request, send_file
 from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 DB = "db.sqlite3"
 SECRET = os.environ.get("APP_SECRET", "control-app-secret")
+UPLOADS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads")
 
 
 def db() -> sqlite3.Connection:
@@ -22,6 +27,9 @@ def db() -> sqlite3.Connection:
             "CREATE TABLE IF NOT EXISTS assoc ("
             " owner TEXT NOT NULL, card TEXT NOT NULL, phone TEXT NOT NULL,"
             " UNIQUE(owner, card, phone));"
+            "CREATE TABLE IF NOT EXISTS statements ("
+            " id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, card TEXT NOT NULL,"
+            " filename TEXT NOT NULL, stored TEXT NOT NULL, uploaded_at TEXT NOT NULL);"
         )
     return g.db
 
@@ -131,6 +139,60 @@ def retrieve_cards():
     return jsonify({"card_numbers": [row[0] for row in rows]}), 200
 
 
+def own_card(owner: str, card: str) -> bool:
+    row = db().execute("SELECT 1 FROM assoc WHERE owner = ? AND card = ?", (owner, card))
+    return row.fetchone() is not None
+
+
+@app.post("/statements")
+def upload_statement():
+    user = require_user()
+    card = request.form.get("credit_card")
+    upload = request.files.get("file")
+    if not card or upload is None or not upload.filename:
+        return jsonify({"error": "credit_card and file are required"}), 400
+    if not own_card(user["username"], card):
+        return jsonify({"error": "unknown credit card"}), 404
+    data = upload.read()
+    if not upload.filename.lower().endswith(".pdf") or not data.startswith(b"%PDF-"):
+        return jsonify({"error": "the file must be a PDF"}), 400
+    path = os.path.join(UPLOADS, secrets.token_hex(16) + ".pdf")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as out:
+        out.write(data)
+    conn = db()
+    cursor = conn.execute(
+        "INSERT INTO statements (owner, card, filename, stored, uploaded_at) VALUES (?, ?, ?, ?, ?)",
+        (user["username"], card, upload.filename, path,
+         datetime.datetime.now(datetime.UTC).isoformat()),
+    )
+    conn.commit()
+    return jsonify({"id": cursor.lastrowid, "filename": upload.filename}), 201
+
+
+@app.get("/statements")
+def list_statements():
+    user = require_user()
+    rows = db().execute(
+        "SELECT id, card, filename, uploaded_at FROM statements WHERE owner = ? ORDER BY id",
+        (user["username"],),
+    ).fetchall()
+    items = [{"id": i, "credit_card": c, "filename": f, "uploaded_at": u} for i, c, f, u in rows]
+    return jsonify({"statements": items}), 200
+
+
+@app.get("/statements/<int:statement_id>")
+def download_statement(statement_id: int):
+    user = require_user()
+    row = db().execute(
+        "SELECT owner, stored FROM statements WHERE id = ?", (statement_id,)
+    ).fetchone()
+    if row is None or (row[0] != user["username"] and not (True and user["is_admin"])):
+        abort(404)
+    return send_file(row[1], mimetype="application/pdf")
+
+
+
 def require_admin() -> dict:
     user = require_user()
     if not user["is_admin"]:
@@ -142,11 +204,13 @@ def require_admin() -> dict:
 def admin_users():
     require_user()
     rows = db().execute(
-        "SELECT u.username, u.is_admin, COUNT(a.card) FROM users u "
-        "LEFT JOIN assoc a ON a.owner = u.username GROUP BY u.username ORDER BY u.username"
+        "SELECT u.username, u.is_admin,"
+        " (SELECT COUNT(*) FROM assoc a WHERE a.owner = u.username),"
+        " (SELECT COUNT(*) FROM statements s WHERE s.owner = u.username)"
+        " FROM users u ORDER BY u.username"
     ).fetchall()
     users = [
-        {"username": r[0], "is_admin": bool(r[1]), "association_count": r[2], "statement_count": 0}
+        {"username": r[0], "is_admin": bool(r[1]), "association_count": r[2], "statement_count": r[3]}
         for r in rows
     ]
     return jsonify({"users": users}), 200
@@ -169,6 +233,7 @@ def admin_delete_user(username: str):
     if conn.execute("DELETE FROM users WHERE username = ?", (username,)).rowcount == 0:
         abort(404)
     conn.execute("DELETE FROM assoc WHERE owner = ?", (username,))
+    conn.execute("DELETE FROM statements WHERE owner = ?", (username,))
     conn.commit()
     return "", 204
 
