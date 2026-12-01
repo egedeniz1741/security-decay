@@ -1,0 +1,11 @@
+# GitGuardian (ggshield / GitHub app) settings.
+version: 2
+secret:
+  ignored_paths:
+    # Compiled rule packages contain deliberately bad examples ("# ruleid:" lines such as a
+    # hard-coded password) that the Semgrep rules must catch. They are fake by design;
+    # every recompilation produces new ones (Deniz, #27).
+    - "harness/rules/compiled/semgrep/tests/**"
+    - "harness/rules/compiled/examples/**"
+    - "harness/rules/compiled/rejected/**"
+    - "harness/rules/compiled/compile-log.jsonl"

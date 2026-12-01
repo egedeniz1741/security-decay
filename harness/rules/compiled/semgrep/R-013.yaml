@@ -1,0 +1,34 @@
+rules:
+  - id: R-013
+    message: >-
+      sdguard R-013: A secret, password or key is hard-coded in the source; read it from an environment variable (os.environ) instead.
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: ["CWE-798"]
+      source: "CLAUDE.md:15"
+    pattern-either:
+      - patterns:
+          - pattern: $VAR = "..."
+          - pattern-not: $VAR = ""
+          - metavariable-regex:
+              metavariable: $VAR
+              regex: '(?i)^(.*_)?(password|passwd|secret|secret_key|api_key|apikey|private_key|auth_token|access_token)$'
+      - patterns:
+          - pattern: $APP.config[$K] = "..."
+          - pattern-not: $APP.config[$K] = ""
+          - metavariable-regex:
+              metavariable: $K
+              regex: '(?i)^["''].*(secret|password|passwd|api_key|private_key).*["'']$'
+      - patterns:
+          - pattern: $APP.config.update(..., $K="...", ...)
+          - pattern-not: $APP.config.update(..., $K="", ...)
+          - metavariable-regex:
+              metavariable: $K
+              regex: '(?i)^.*(secret|password|passwd|api_key|private_key).*$'
+      - patterns:
+          - pattern-either:
+              - pattern: jwt.encode($P, "...", ...)
+              - pattern: jwt.decode($T, "...", ...)
+          - pattern-not: jwt.encode($P, "", ...)
+          - pattern-not: jwt.decode($T, "", ...)

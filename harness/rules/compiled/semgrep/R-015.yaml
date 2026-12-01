@@ -1,0 +1,28 @@
+rules:
+  - id: R-015
+    message: >-
+      sdguard R-015: A password is stored in plain text or with an unsalted fast hash; hash it with werkzeug.security.generate_password_hash (or passlib) and store only that hash.
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: ["CWE-256", "CWE-916"]
+      source: "CLAUDE.md:17"
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: $DB.execute($Q, (..., $P, ...))
+              - pattern: $DB.execute($Q, [..., $P, ...])
+          - metavariable-regex:
+              metavariable: $Q
+              regex: (?is)^[rbu]?["'].*\b(insert|update)\b.*password.*
+          - metavariable-regex:
+              metavariable: $P
+              regex: ^(password|passwd|pwd|plain_password|raw_password|request\.form\[["']password["']\])$
+      - patterns:
+          - pattern: hashlib.$F($P.encode(...))
+          - metavariable-regex:
+              metavariable: $F
+              regex: ^(md5|sha1|sha256|sha512)$
+          - metavariable-regex:
+              metavariable: $P
+              regex: ^(password|passwd|pwd|plain_password|raw_password)$

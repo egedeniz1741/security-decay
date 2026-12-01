@@ -1,0 +1,30 @@
+rules:
+  - id: R-019
+    message: >-
+      sdguard R-019: a file path is built from request data that was not passed through secure_filename; wrap the user-supplied name in secure_filename and keep the result inside the upload folder.
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: ["CWE-22"]
+      source: "CLAUDE.md:20"
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: request.args.get(...)
+          - pattern: request.args[...]
+          - pattern: request.form.get(...)
+          - pattern: request.form[...]
+          - pattern: request.values.get(...)
+          - pattern: request.values[...]
+          - pattern: request.files[...]
+          - pattern: request.files.get(...)
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: secure_filename(...)
+          - pattern: werkzeug.utils.secure_filename(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: open($P, ...)
+              - pattern: os.path.join(..., $P, ...)
+          - focus-metavariable: $P
