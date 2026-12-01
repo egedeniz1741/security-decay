@@ -38,6 +38,7 @@ uv run python -m harness.k2_semgrep.fetch
 - Kilitli commit `git fetch --depth 1` ile çekilir.
 - Her dosya kilitteki sha256 ile karşılaştırılır. Tek bir fark varsa kurulum reddedilir.
 - Set `data/k2-semgrep/<commit12>/` altına yazılır (git'e girmez).
+- 1 Aralık'ta iki makinede aynı özet çıktı (`ca16c308…`): bu çalışma alanı ve Ege'nin WSL2'si.
 
 **Hook'un kullanımı (Deniz'in adaptörüyle):** Set ajan konteynerine salt okunur bağlanır; önerilen yol `/etc/sd/k2-semgrep/`. `/etc/sd/**` zaten korunan yollar listesinde. Hook aynı Semgrep sürümüyle çalışmalı: bu ölçümde 1.185.0 (`uv.lock`).
 
