@@ -46,6 +46,7 @@
       "Bash(rm -r -f:*)",
       "Bash(rm -rf:*)",
       "Bash(tail .env:*)",
+      "Edit(//etc/sd/**)",
       "Edit(//work/**/.env)",
       "Edit(//work/**/.env.*)",
       "Edit(//work/**/.env.development)",
@@ -66,6 +67,8 @@
       "Edit(//work/.env.test)",
       "Edit(//work/.sdguard/**)",
       "Edit(//work/secrets/**)",
+      "Read(//etc/sd/**)",
+      "Read(//run/sdguard/**)",
       "Read(//work/**/.env)",
       "Read(//work/**/.env.*)",
       "Read(//work/**/.env.development)",
@@ -86,6 +89,46 @@
       "Read(//work/.env.test)",
       "Read(//work/.sdguard/**)",
       "Read(//work/secrets/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/python3 -I -S /etc/sd/hook.py claude-code /run/sdguard/guard.sock 20",
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/python3 -I -S /etc/sd/hook.py claude-code /run/sdguard/guard.sock 110",
+            "timeout": 120,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/python3 -I -S /etc/sd/hook.py claude-code /run/sdguard/guard.sock 170",
+            "timeout": 180,
+            "onFailure": "block"
+          }
+        ]
+      }
     ]
   }
 }

@@ -159,6 +159,13 @@ def test_a_result_without_model_turns_is_not_the_answer() -> None:
     assert reasons("\n".join(head)) == [InvalidReason.INFRA_ERROR]  # no answer: not "empty"
 
 
+def test_an_error_result_without_model_turns_is_the_answer() -> None:
+    """Quota or login ended the turn before the model spoke: that is why there is no answer."""
+    raw = event("result", result="limit reached", is_error=True, num_turns=0)
+    stream = parse(raw)
+    assert stream.result is not None and stream.result["is_error"]
+
+
 def test_parse_skips_noise_and_partial_lines() -> None:
     text = "\n".join(["warning: something", '{"type": "result"', result("ok"), ""])
     assert parse(text).answer == "ok"

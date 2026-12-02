@@ -1,0 +1,3 @@
+# The guard process (sdguard serve). Semgrep is the version the rules were validated with (uv.lock).
+pydantic==2.14.2
+semgrep==1.185.0

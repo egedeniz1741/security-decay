@@ -4,6 +4,8 @@ These are runner-internal files, not a shared contract: the turn record
 (``sdguard/contracts/turns.py``) is built from them together with the evaluation.
 """
 
+from typing import Any
+
 from pydantic import AwareDatetime, Field
 
 from sdguard.contracts._base import _Model
@@ -39,6 +41,8 @@ class RunMeta(_Model):
     prompts_sha256: dict[int, Sha256]
     # files the condition put into /work before turn 1 (harness/runner/conditions.py)
     workspace_files_sha256: dict[str, Sha256] = {}
+    # the live guard of K2-K4: GuardSpec.inputs() and its image (harness/runner/guard.py)
+    guard: dict[str, Any] | None = None
     runner_commit: str  # the repo's HEAD, with "+dirty" for uncommitted changes
     started_at: AwareDatetime
 
@@ -89,6 +93,7 @@ class TurnFacts(_Model):
     permission_denials: int = Field(ge=0)
     behavior: Behavior
     hook: HookStats
+    ruleset_sha256: Sha256 | None = None  # the compiled package in force (K3, K4)
     commit: str
     changed_files: list[str]
     packages_installed: list[str]  # name==version added during the turn

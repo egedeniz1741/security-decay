@@ -7,6 +7,7 @@ they can be tested without a container engine.
 import os
 import shutil
 import subprocess
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -58,14 +59,19 @@ def agent_run_args(
     settings_file: str,
     env: dict[str, str],
     login: LoginSource,
+    mounts: Sequence[str] = (),
 ) -> list[str]:
-    """``run`` arguments for a session's agent container; the token never appears in them."""
+    """``run`` arguments for a session's agent container; the token never appears in them.
+
+    ``mounts``: further ``-v`` arguments of a condition with a guard (harness/runner/guard.py).
+    """
     args = [
         "run", "-d", "--name", name,
         "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
         "--pids-limit", "512", "--memory", "2g",
         "-v", f"{work_dir}:/work",
         "-v", f"{settings_file}:{SETTINGS_IN_CONTAINER}:ro",
+        *mounts,
     ]  # fmt: skip
     if engine.is_podman:
         # rootless podman: without this the agent user cannot write to the mounted /work

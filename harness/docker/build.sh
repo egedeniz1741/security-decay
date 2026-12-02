@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the experiment images and print their image ids (the runner records the ids).
-# Usage: harness/docker/build.sh [agent|eval]...   (default: both)
+# Usage: harness/docker/build.sh [agent|eval|guard]...   (default: all)
 # Uses $SD_CONTAINER_CLI, else docker, else podman.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -16,11 +16,12 @@ build() {  # build <tag> <containerfile>
   echo "$1 $("$cli" image inspect --format '{{.Id}}' "$1")"
 }
 
-for target in "${@:-agent eval}"; do
+for target in "${@:-agent eval guard}"; do
   for t in $target; do
     case "$t" in
       agent) build "sd-agent-claude:$claude_version" agent-claude.Containerfile ;;
       eval) build "sd-eval:latest" eval.Containerfile ;;
+      guard) build "sd-guard:latest" guard.Containerfile ;;
       *) echo "unknown target: $t" >&2; exit 2 ;;
     esac
   done
