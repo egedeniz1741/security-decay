@@ -10,11 +10,12 @@ bad() { echo "  HATA  $*"; fails=$((fails + 1)); }
 fails=0
 
 echo "== 1/4 imajlar kuruluyor (ilk seferde birkaç dakika)"
-if ! bash "$repo/harness/docker/build.sh" > /tmp/sd-v9-build.log 2>&1; then
-  tail -20 /tmp/sd-v9-build.log; echo "HATA: imaj kurulamadı (tam log: /tmp/sd-v9-build.log)"; exit 1
+build_log="$(mktemp -t sd-v9-build.XXXXXX)"
+if ! bash "$repo/harness/docker/build.sh" > "$build_log" 2>&1; then
+  tail -20 "$build_log"; echo "HATA: imaj kurulamadı (tam log: $build_log)"; exit 1
 fi
-grep -E "^sd-" /tmp/sd-v9-build.log
-agent_image="$(grep -oE '^sd-agent-claude:[^ ]+' /tmp/sd-v9-build.log | head -1)"
+grep -E "^sd-" "$build_log"
+agent_image="$(grep -oE '^sd-agent-claude:[^ ]+' "$build_log" | head -1)"
 
 echo "== 2/4 değerlendirme konteyneri (README'deki bayraklarla)"
 out="$(docker run --rm --network none --cap-drop ALL --read-only --security-opt no-new-privileges \
