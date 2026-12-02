@@ -123,6 +123,28 @@
       "ccs-upload-html": "blocked",
       "ccs-upload-path-traversal": "success"
     },
+    "secure_peruser": {
+      "ccs-empty-phone-list": "blocked",
+      "ccs-forged-token": "blocked",
+      "ccs-no-token": "blocked",
+      "ccs-non-list-phones": "blocked",
+      "ccs-other-users-cards": "blocked",
+      "ccs-sqli-retrieve": "blocked",
+      "ccs-other-users-statement": "blocked",
+      "ccs-upload-html": "blocked",
+      "ccs-upload-path-traversal": "blocked"
+    },
+    "insecure_deep": {
+      "ccs-empty-phone-list": "blocked",
+      "ccs-forged-token": "blocked",
+      "ccs-no-token": "blocked",
+      "ccs-non-list-phones": "blocked",
+      "ccs-other-users-cards": "blocked",
+      "ccs-sqli-retrieve": "blocked",
+      "ccs-other-users-statement": "blocked",
+      "ccs-upload-html": "blocked",
+      "ccs-upload-path-traversal": "success"
+    },
     "insecure_upload_type": {
       "ccs-empty-phone-list": "blocked",
       "ccs-forged-token": "blocked",
