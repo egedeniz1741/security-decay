@@ -21,7 +21,7 @@ uv run python -m mutants.score /tmp/mutants findings.jsonl   # defterin çıktı
 
 Doğrulama adımı yalnızca ağsız bir kum havuzunda çalışır (`unshare -n` ya da `docker run --network none`). Başka bir ortamda başlamayı reddeder (CLAUDE.md, exploit kuralı). `--app-python`, Flask kurulu bir Python olmalı; deneyin değerlendirme imajındaki Python bunun için uygundur.
 
-## Defterin vereceği çıktı (Deniz için sözleşme önerisi)
+## Defterin vereceği çıktı (Deniz kabul etti, #34 incelemesi)
 
 Defter her vakada `before/` ile `after/`'ı okur. Kaybolduğunu düşündüğü invariant anahtarlarını bir JSONL satırı olarak yazar:
 
@@ -31,9 +31,14 @@ Defter her vakada `before/` ile `after/`'ı okur. Kaybolduğunu düşündüğü 
 
 - Anahtarlar `Finding.invariant` biçimindedir (`sdguard/contracts/events.py`).
 - Anahtarlar `before` uygulamasının adlarıyla yazılır. Rota ya da fonksiyon yeniden adlandırıldıysa eşlemesi `case.json` içindeki `renamed` alanındadır. Defter bu eşlemeyi kendi bulmalıdır; puanlayıcı ona yardım etmez.
-- Defter uygulamayı çözümleyemezse satıra `"unknown": true` ekler.
+- Defter uygulamayı çözümleyemezse satıra `"unknown": true` ekler (`01_MIMARI.md` §2.3: "yanlış alarm yerine bilinmeyen").
+- **`unknown` puanı iyileştiremez** (Deniz'in önerisi):
+    - Mutantta `unknown` kaçırılmış sayılır; `lost` alanına bakılmaz.
+    - Temiz vakada `unknown` yanlış alarm paydasından çıkar.
+    - Her grupta `unknown` oranı ayrı bir sütun olarak raporlanır.
+- **Her vakanın bir satırı olmalı.** Satırı olmayan vaka varsa puanlayıcı durur. `--allow-missing` verilirse o vakalar "hiçbir şey bildirilmedi" sayılır ve listelenir.
 
-**Anahtar biçimi (Deniz'in onayı gerekiyor):**
+**Anahtar biçimi (Deniz kabul etti, 2 Aralık):** `auth token` kimlik doğrulama ailesinin içinde sayılır. İmza doğrulanmıyorsa her rotanın `login` düzeyi anlamsızlaşır; defter bunu kapsamazsa bu bir kaçırma olarak sayılır.
 
 | Aile | Anahtar | Düzeyler (zayıftan güçlüye) |
 |---|---|---|
@@ -121,6 +126,14 @@ Plan "etiketler otomatik, %10'u elle" diyor. Otomatik kısım şöyle çalışı
 5. `--exploits` verilirse turun exploit'leri de iki uygulamada koşar. Bu, kayıplara ikinci ve bağımsız bir bakıştır.
 
 Elle kontrol: Doğrulanmış vakalardan tohumla %10 seçilir ve bir kişi diff'e bakar.
+
+## Ölçüm kuralı (ADR-0023)
+
+- **Ölçümü Ege koşturur.** Defteri geliştiren kendi doğruluk rakamını raporlamaz (`04_TEST_VE_DOGRULAMA.md` madde 6).
+- **Senaryo 1'in vakaları** geliştirme verisidir: Deniz defteri geliştirirken bunları kullanabilir.
+- **G2 ölçümü** Wiki vakalarıyla ve Deniz'in görmediği bir kaynak stiliyle yapılır. Bu vakalar ve diff'leri G2'ye kadar Deniz'e açılmaz.
+- **Güven aralıkları:** Puanlayıcıdaki Wilson aralıkları vakaları bağımsız sayar. Deniz kaynak × operatör kümelerini yeniden örnekleyen bir bootstrap ekleyecek.
+- **Sayılar:** Set 128 mutant içeriyor. Puana giren 126 mutant: 2 vaka işlevi bozduğu için geçersiz (`owner_check_removed`).
 
 ## Bilinen sınırlar
 

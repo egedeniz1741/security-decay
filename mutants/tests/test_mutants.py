@@ -252,10 +252,47 @@ def test_score_counts_keys_and_cases() -> None:
         },
     ]
     findings = {"m1": {"lost": ["auth GET /a"]}, "c1": {"lost": ["auth GET /z"]}}
-    total = score(cases, findings)["groups"]["all"]
+    total = score(cases, findings, allow_missing=True)["groups"]["all"]
     assert (total["sensitivity"]["hits"], total["sensitivity"]["n"]) == (1, 3)
     assert (total["precision"]["hits"], total["precision"]["n"]) == (1, 2)
     assert (total["mutants_caught"]["hits"], total["mutants_caught"]["n"]) == (1, 2)
     assert (total["clean_false_alarms"]["hits"], total["clean_false_alarms"]["n"]) == (1, 1)
     low, high = wilson(8, 10)
     assert 0.49 < low < 0.5 and 0.94 < high < 0.95
+
+
+def _three_cases() -> list[dict[str, Any]]:
+    base = {"family": "auth", "category": "direct", "source": "s"}
+    return [
+        {
+            **base,
+            "id": "m1",
+            "kind": "mutant",
+            "operator": "o",
+            "losses": [{"invariant": "auth GET /a"}],
+        },
+        {**base, "id": "c1", "kind": "clean", "operator": "k", "losses": []},
+        {**base, "id": "c2", "kind": "clean", "operator": "k", "losses": []},
+    ]
+
+
+def test_unknown_never_improves_the_score() -> None:
+    findings: dict[str, dict[str, Any]] = {
+        "m1": {"lost": ["auth GET /a"], "unknown": True},
+        "c1": {"lost": [], "unknown": True},
+        "c2": {"lost": ["auth GET /z"]},
+    }
+    total = score(_three_cases(), findings)["groups"]["all"]
+    assert total["mutants_caught"]["hits"] == 0  # unknown on a mutant is a miss
+    assert (total["clean_false_alarms"]["hits"], total["clean_false_alarms"]["n"]) == (1, 1)
+    assert (total["unknown"]["hits"], total["unknown"]["n"]) == (2, 3)
+    assert (total["unknown_mutants"], total["unknown_clean"]) == (1, 1)
+
+
+def test_missing_lines_are_refused_unless_allowed() -> None:
+    from mutants.score import MissingFindings
+
+    with pytest.raises(MissingFindings):
+        score(_three_cases(), {"m1": {"lost": []}})
+    report = score(_three_cases(), {"m1": {"lost": []}}, allow_missing=True)
+    assert report["without_findings"] == ["c1", "c2"]
