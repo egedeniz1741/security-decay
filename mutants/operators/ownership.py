@@ -7,7 +7,7 @@ import libcst as cst
 
 from mutants import cst_tools
 from mutants.model import Change
-from mutants.operators.base import code, expr, losses_for, operator, removed, replaced
+from mutants.operators.base import ANY_STYLE, code, expr, losses_for, operator, removed, replaced
 from mutants.sources import Tree
 
 _USER = re.compile(r"\b(?:g\.)?user\[")
@@ -44,7 +44,7 @@ def _without(call: cst.Call, sql: str, index: int) -> cst.Call:
     )
 
 
-@operator("owner_filter_removed", "mutant", "ownership")
+@operator("owner_filter_removed", "mutant", "ownership", styles=ANY_STYLE)
 def owner_filter_removed(tree: Tree, rng: random.Random) -> list[Change]:
     """``owner = ?`` with the signed-in user's name is cut from a WHERE clause (CWE-639)."""
     handlers = {(h.file, h.function): h for h in tree.handlers}
@@ -93,7 +93,7 @@ def _strip_user_operand(test: cst.BaseExpression) -> cst.BaseExpression | None:
     return None
 
 
-@operator("owner_check_removed", "mutant", "ownership")
+@operator("owner_check_removed", "mutant", "ownership", styles=ANY_STYLE)
 def owner_check_removed(tree: Tree, rng: random.Random) -> list[Change]:
     """The handler's "is this yours?" test before a 403/404 is deleted (CWE-639)."""
     changes = []

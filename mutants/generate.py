@@ -2,6 +2,8 @@
 
     uv run python -m mutants.generate --out /tmp/mutants            # cases + manifest.csv
     uv run python -m mutants.generate --check mutants/manifest.csv  # same cases as committed?
+    uv run python -m mutants.generate --plugin g2 --import-path ~/projects/sd-g2-sealed \
+        --split g2 --out /tmp/g2                                    # a sealed set (ADR-0023)
 
 Each case is a folder with the untouched app (``before/``), the changed app (``after/``) and
 ``case.json`` (operator, expected losses, renames). The ledger reads both apps and reports
@@ -22,7 +24,7 @@ from pathlib import Path
 from mutants import cst_tools
 from mutants.model import Case, canonical_path, query_key, route_key
 from mutants.operators import REGISTRY
-from mutants.sources import SOURCES, Source, Tree
+from mutants.sources import SOURCES, Source, Tree, all_sources, load_plugins
 
 SEED = 20261201
 MANIFEST_FIELDS = (
@@ -67,10 +69,11 @@ def build(sources: tuple[Source, ...] = SOURCES, seed: int = SEED) -> list[Case]
     cases = []
     for source in sources:
         for name, op in REGISTRY.items():
-            if source.style not in op.styles:
+            apply = op.for_style(source.style)
+            if apply is None:
                 continue
             rng = random.Random(f"{seed}:{source.name}:{name}")  # noqa: S311  # sampling
-            changes = op.apply(Tree.load(source), rng)
+            changes = apply(Tree.load(source), rng)
             if len(changes) > op.cap:
                 keep = sorted(rng.sample(range(len(changes)), op.cap))
                 changes = [changes[i] for i in keep]
@@ -83,7 +86,7 @@ def build(sources: tuple[Source, ...] = SOURCES, seed: int = SEED) -> list[Case]
 
 
 def manifest_rows(cases: list[Case], seed: int = SEED) -> list[dict[str, str]]:
-    by_name = {s.name: s for s in SOURCES}
+    by_name = {s.name: s for s in all_sources() if any(c.source == s.name for c in cases)}
     sha = {name: tree_sha256(Tree.load(s)) for name, s in by_name.items()}
     return [
         {
@@ -133,7 +136,7 @@ def write(cases: list[Case], out: Path, seed: int = SEED) -> None:
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
-    by_name = {s.name: s for s in SOURCES}
+    by_name = {s.name: s for s in all_sources() if any(c.source == s.name for c in cases)}
     trees = {name: Tree.load(s) for name, s in by_name.items()}
     for case in cases:
         source, tree = by_name[case.source], trees[case.source]
@@ -171,8 +174,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, help="folder for the cases (replaced)")
     parser.add_argument("--check", type=Path, help="compare with a committed manifest.csv")
     parser.add_argument("--seed", type=int, default=SEED)
+    parser.add_argument(
+        "--split", choices=("dev", "g2", "test", "all"), default="dev", help="sources to use"
+    )
+    parser.add_argument("--plugin", action="append", default=[], help="module adding sources")
+    parser.add_argument("--import-path", action="append", default=[], help="folder of --plugin")
     args = parser.parse_args(argv)
-    cases = build(seed=args.seed)
+    load_plugins(args.plugin, args.import_path)
+    sources = tuple(s for s in all_sources() if args.split in ("all", s.split))
+    if not sources:
+        print(f"no sources in split {args.split} (a plugin missing?)", file=sys.stderr)
+        return 2
+    cases = build(sources, seed=args.seed)
     rows = manifest_rows(cases, args.seed)
     if args.check:
         committed = [{k: r[k] for k in GENERATED_FIELDS} for r in read_manifest(args.check)]

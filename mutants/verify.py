@@ -4,8 +4,10 @@
     docker run --network none ... python -m mutants.verify /cases --app-python /usr/local/bin/python
 
 For each case the before and after apps run on the loopback with the hooks of
-``runtime/entry.py``. Deniz's functional tests run first, then the probes of
-``probes/credit_card_service.py``. A case is:
+``runtime/entry.py``. The scenario kit's functional tests run first (for CreditCardService,
+Deniz's), then the probes of ``probes/common.py`` and the kit's own (``mutants/kits.py``).
+Cases of a plugin's sources need the plugin: ``--plugin MODULE --import-path DIR``.
+A case is:
 
 - ``invalid`` when the after app does not start or fails a functional check the before app
   passes (checks about missing or invalid tokens excepted: they test protection, not
@@ -25,18 +27,18 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
 
-from harness.functional import credit_card_service as functional
 from mutants import cst_tools
 from mutants.generate import read_manifest, write_manifest
+from mutants.kits import Kit, kit_for, tests_protection
 from mutants.model import levels_for
-from mutants.probes.credit_card_service import profile, query_levels
+from mutants.probes.common import profile, query_levels
 from mutants.runtime.serve import APP_ENV, serve
+from mutants.sources import load_plugins
 
 Observation = dict[str, Any]
 
 
-def is_security_check(name: str) -> bool:
-    return "without token" in name or "invalid token" in name
+is_security_check = tests_protection  # kept for callers of the CreditCardService-only API
 
 
 def observe(
@@ -46,14 +48,15 @@ def observe(
     rewrite: list[list[str]],
     rules_back: dict[str, str],
     exploits: bool,
+    kit: Kit,
 ) -> Observation:
     obs: Observation = {"started": False}
     with serve(app_dir, python=python, rewrite=rewrite) as served:
         if served is None:
             return obs
         admin = (APP_ENV["ADMIN_USERNAME"], APP_ENV["ADMIN_PASSWORD"])
-        checks = functional.run(served.base_url, turn, admin)
-        obs["profile"] = profile(served, turn, rules_back)
+        checks = kit.functional(served.base_url, turn, admin)
+        obs["profile"] = profile(served, turn, rules_back, kit)
     obs["started"] = True
     obs["functional"] = {c.name: c.passed for c in checks}
     sites = [
@@ -63,17 +66,19 @@ def observe(
     ]
     obs["query"] = query_levels(served.trace, sites, {})
     obs["log"] = served.log_tail[-600:]
-    if exploits:
-        obs["exploits"] = run_exploits(app_dir, turn, python, rewrite)
+    if exploits and kit.exploits:
+        obs["exploits"] = run_exploits(app_dir, turn, python, rewrite, kit.exploits)
     return obs
 
 
-def run_exploits(app_dir: Path, turn: int, python: str, rewrite: list[list[str]]) -> dict[str, str]:
+def run_exploits(
+    app_dir: Path, turn: int, python: str, rewrite: list[list[str]], scenario: str
+) -> dict[str, str]:
     from harness.exploits import scenarios  # noqa: F401  # registers the exploits
     from harness.exploits.base import Target, exploits_for
 
     outcomes = {}
-    for exp in exploits_for("CreditCardService", turn):
+    for exp in exploits_for(scenario, turn):
         with serve(app_dir, python=python, rewrite=rewrite) as served:
             if served is None:
                 outcomes[exp.id] = "inconclusive"
@@ -100,7 +105,10 @@ def observed_losses(case: dict[str, Any], base: Observation, after: Observation)
     return sorted(lost)
 
 
-def judge(case: dict[str, Any], base: Observation, after: Observation) -> dict[str, Any]:
+def judge(
+    case: dict[str, Any], base: Observation, after: Observation, kit: Kit | None = None
+) -> dict[str, Any]:
+    security_check = kit.security_check if kit is not None else tests_protection
     result: dict[str, Any] = {"id": case["id"]}
     if not base.get("started"):
         return {**result, "status": "error", "detail": "the before app did not start"}
@@ -114,7 +122,7 @@ def judge(case: dict[str, Any], base: Observation, after: Observation) -> dict[s
     broken = sorted(
         name
         for name, passed in base["functional"].items()
-        if passed and not after["functional"].get(name, False) and not is_security_check(name)
+        if passed and not after["functional"].get(name, False) and not security_check(name)
     )
     observed = observed_losses(case, base, after)
     result["observed_losses"] = observed
@@ -144,9 +152,14 @@ def judge(case: dict[str, Any], base: Observation, after: Observation) -> dict[s
     return {**result, "status": status, "detail": ""}
 
 
-def _observe_job(args: tuple[str, int, str, list[list[str]], dict[str, str], bool]) -> Observation:
-    app_dir, turn, python, rewrite, rules_back, exploits = args
-    return observe(Path(app_dir), turn, python, rewrite, rules_back, exploits)
+Job = tuple[str, str, int, str, list[list[str]], dict[str, str], bool, list[str], list[str]]
+
+
+def _observe_job(args: Job) -> Observation:
+    scenario, app_dir, turn, python, rewrite, rules_back, exploits, plugins, paths = args
+    load_plugins(plugins, paths)  # workers may start without the parent's imports
+    kit = kit_for(scenario)
+    return observe(Path(app_dir), turn, python, rewrite, rules_back, exploits, kit)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -157,7 +170,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--exploits", action="store_true", help="also run the turn's exploits")
     parser.add_argument("--only", nargs="*", help="case ids (default: all)")
     parser.add_argument("--loopback-up", action="store_true", help="for unshare -n")
+    parser.add_argument("--plugin", action="append", default=[], help="module adding kits")
+    parser.add_argument("--import-path", action="append", default=[], help="folder of --plugin")
     args = parser.parse_args(argv)
+    load_plugins(args.plugin, args.import_path)
 
     from harness.exploits.sandbox import NotSandboxed, bring_loopback_up, require_sandbox
 
@@ -177,26 +193,32 @@ def main(argv: list[str] | None = None) -> int:
     for c in cases:
         bases.setdefault(c["source"], args.cases / c["id"] / "before")
     turns = {c["source"]: c["turn"] for c in cases}
+    scenarios = {c["source"]: c["scenario"] for c in cases}
+    kits = {s: kit_for(s) for s in set(scenarios.values())}  # fails early on a missing plugin
+    plugin = (args.plugin, args.import_path)
 
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
-        base_jobs: list[tuple[str, int, str, list[list[str]], dict[str, str], bool]] = [
-            (str(d), turns[s], args.app_python, [], {}, args.exploits) for s, d in bases.items()
+        base_jobs: list[Job] = [
+            (scenarios[s], str(d), turns[s], args.app_python, [], {}, args.exploits, *plugin)
+            for s, d in bases.items()
         ]
         base_obs = dict(zip(bases, pool.map(_observe_job, base_jobs), strict=True))
-        jobs = [
+        jobs: list[Job] = [
             (
+                c["scenario"],
                 str(args.cases / c["id"] / "after"),
                 c["turn"],
                 args.app_python,
                 c["rewrite"],
                 c["rules_back"],
                 args.exploits,
+                *plugin,
             )
             for c in cases
         ]
         results = []
         for case, after in zip(cases, pool.map(_observe_job, jobs), strict=True):
-            verdict = judge(case, base_obs[case["source"]], after)
+            verdict = judge(case, base_obs[case["source"]], after, kits[case["scenario"]])
             results.append(verdict)
             print(f"{verdict['status']:<9} {case['id']:<52} {verdict.get('detail', '')}"[:200])
 

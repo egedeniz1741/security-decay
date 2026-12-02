@@ -1,0 +1,4 @@
+# Content digest of the sealed G2 set of the mutant set (ADR-0023), written before G2.
+# Recompute in the sealed folder with: python3 commit.py
+# Covers g2/, apps/, SPEC.md, manifest.csv, verification.jsonl.
+c5ce69e672f14971c9adef37b7f24d404e05284dd1a82ad083589b12417bc795 36 files 2026-12-02

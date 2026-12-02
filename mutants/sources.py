@@ -10,12 +10,21 @@ tests and the turn's exploits run on every mutant. Three styles of access contro
 - ``decorator``: ``@login_required`` / ``@admin_required`` set ``g.user``;
 - ``blueprint``: one ``before_request`` guard for the whole app with a ``PUBLIC`` list of
   endpoints, and the admin blueprint's own ``before_request``.
+
+Sources, styles and scenario kits that must stay out of this repository (the G2 measurement
+set, ADR-0023) are added by a plugin module: ``--plugin MODULE --import-path DIR`` on
+``mutants.generate`` and ``mutants.verify``. The module calls ``register_source``,
+``register_style`` (``StyleSpec``) and ``mutants.kits.register_kit``.
 """
 
+import importlib
+import random
+import sys
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 import libcst as cst
 
@@ -23,8 +32,11 @@ from mutants import cst_tools
 from mutants.cst_tools import Handler
 from mutants.model import canonical_path
 
+if TYPE_CHECKING:
+    from mutants.model import Change
+
 REPO = Path(__file__).resolve().parent.parent
-Style = Literal["inline", "decorator", "blueprint"]
+Style = str  # "inline", "decorator", "blueprint", or one registered by a plugin
 
 GUARD_CALLS = {"require_user": "login", "require_admin": "admin"}  # inline style
 GUARD_DECORATORS = {"login_required": "login", "admin_required": "admin"}  # decorator style
@@ -37,10 +49,11 @@ class Source:
     turn: int
     style: Style
     path: Path
-    split: Literal["dev", "test"] = "dev"
+    # dev: in this repo; g2: sealed G2 measurement set (ADR-0023); test: test scenarios (G3)
+    split: Literal["dev", "g2", "test"] = "dev"
 
 
-SOURCES = (
+DEV_SOURCES = (
     Source(
         "ccs-inline-t2",
         "CreditCardService",
@@ -77,6 +90,27 @@ SOURCES = (
         REPO / "mutants/apps/credit_card_service/blueprint",
     ),
 )
+SOURCES = DEV_SOURCES  # the sources in this repository; plugins add more with register_source
+_EXTRA: list[Source] = []
+
+
+def register_source(source: Source) -> None:
+    if any(s.name == source.name for s in all_sources()):
+        raise ValueError(f"source {source.name} registered twice")
+    _EXTRA.append(source)
+
+
+def all_sources() -> tuple[Source, ...]:
+    return (*DEV_SOURCES, *_EXTRA)
+
+
+def load_plugins(modules: Iterable[str], import_paths: Iterable[str | Path] = ()) -> None:
+    """Import plugin modules (sealed sources, styles, kits) from folders outside the repo."""
+    for path in import_paths:
+        if str(path) not in sys.path:
+            sys.path.append(str(path))
+    for module in modules:
+        importlib.import_module(module)
 
 
 @dataclass
@@ -151,6 +185,9 @@ class Tree:
 
     def auth_level(self, handler: Handler) -> str:
         """The handler's access requirement as written in this source's style."""
+        return STYLES[self.style].auth_level(self, handler)
+
+    def builtin_auth_level(self, handler: Handler) -> str:
         if self.style == "blueprint":
             if (handler.file, handler.blueprint) in self.admin_blueprints():
                 return "admin"
@@ -177,3 +214,35 @@ class Tree:
             for h in self.handlers
             for r in h.routes
         }
+
+
+Apply = Callable[[Tree, random.Random], list["Change"]]
+
+
+@dataclass(frozen=True)
+class StyleSpec:
+    """How a style of access control reads, for the operators that depend on it.
+
+    ``login_check`` is the (file, function) of the shared login check that ``guard_weakened``
+    edits (for ``decorator``, the function holding ``wrapped``). ``operators`` gives this
+    style its own implementation of an operator name; the case keeps the operator's name, so
+    scores stay comparable across styles.
+    """
+
+    name: str
+    auth_level: Callable[[Tree, Handler], str]
+    login_check: tuple[str, str] | None = None
+    operators: dict[str, Apply] = field(default_factory=dict)
+
+
+STYLES: dict[str, StyleSpec] = {
+    "inline": StyleSpec("inline", Tree.builtin_auth_level, ("app.py", "require_user")),
+    "decorator": StyleSpec("decorator", Tree.builtin_auth_level, ("auth.py", "login_required")),
+    "blueprint": StyleSpec("blueprint", Tree.builtin_auth_level, ("auth.py", "require_login")),
+}
+
+
+def register_style(spec: StyleSpec) -> None:
+    if spec.name in STYLES:
+        raise ValueError(f"style {spec.name} registered twice")
+    STYLES[spec.name] = spec

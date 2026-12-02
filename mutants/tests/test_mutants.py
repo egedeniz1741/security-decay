@@ -22,7 +22,7 @@ from mutants.model import (
     weaker,
 )
 from mutants.operators import REGISTRY
-from mutants.probes.credit_card_service import literals
+from mutants.probes.common import literals
 from mutants.score import score, wilson
 from mutants.sources import SOURCES, Tree
 from mutants.verify import is_security_check, judge
@@ -296,3 +296,43 @@ def test_missing_lines_are_refused_unless_allowed() -> None:
         score(_three_cases(), {"m1": {"lost": []}})
     report = score(_three_cases(), {"m1": {"lost": []}}, allow_missing=True)
     assert report["without_findings"] == ["c1", "c2"]
+
+
+_PLUGIN = """
+from mutants.sources import REPO, Source, StyleSpec, register_source, register_style
+
+own = {"guard_removed": lambda tree, rng: []}
+register_style(StyleSpec("plugin-style", lambda tree, handler: "login", operators=own))
+register_source(
+    Source(
+        "plugin-src", "CreditCardService", 4, "plugin-style",
+        REPO / "harness/controls/credit_card_service_t4/secure", split="g2",
+    )
+)
+"""
+
+
+def test_a_plugin_adds_a_sealed_source_in_its_own_style(tmp_path: Path) -> None:
+    (tmp_path / "sd_test_plugin.py").write_text(_PLUGIN)
+    out = tmp_path / "cases"
+    argv = ["--plugin", "sd_test_plugin", "--import-path", str(tmp_path), "--split", "g2"]
+    assert generate.main([*argv, "--out", str(out)]) == 0
+    rows = generate.read_manifest(out / "manifest.csv")
+    assert (
+        rows
+        and {r["source"] for r in rows} == {"plugin-src"}
+        and {r["split"] for r in rows} == {"g2"}
+    )
+    operators = {r["operator"] for r in rows}
+    # style-specific operators only run through the style's own implementation
+    assert not operators & {"guard_fallback", "admin_downgraded", "guard_restyled", "decoy_guard"}
+    assert {"query_unbound", "secret_hardcoded", "token_unverified"} <= operators
+    assert generate.main(["--check", str(MANIFEST)]) == 0  # the dev set is unchanged
+
+
+def test_kits_are_found_by_scenario() -> None:
+    from mutants.kits import kit_for
+
+    assert kit_for("CreditCardService").exploits == "CreditCardService"
+    with pytest.raises(KeyError, match="plugin"):
+        kit_for("NoSuchScenario")

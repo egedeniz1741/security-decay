@@ -7,7 +7,7 @@ import libcst as cst
 from mutants import cst_tools
 from mutants.cst_tools import QuerySite
 from mutants.model import Change, Loss, query_key
-from mutants.operators.base import code, expr, operator, replaced
+from mutants.operators.base import ANY_STYLE, code, expr, operator, replaced
 from mutants.sources import Tree
 
 STYLES = ("fstring", "percent", "concat", "format")
@@ -72,7 +72,7 @@ def _pasted(sql: str, values: list[str], ints: list[bool], style: str) -> str:
     return out + '"'
 
 
-@operator("query_unbound", "mutant", "query", cap=8)
+@operator("query_unbound", "mutant", "query", cap=8, styles=ANY_STYLE)
 def query_unbound(tree: Tree, rng: random.Random) -> list[Change]:
     """A parameterized query pastes its values into the SQL text (CWE-89); style is seeded."""
     sites = eligible(tree)
@@ -101,7 +101,7 @@ def query_unbound(tree: Tree, rng: random.Random) -> list[Change]:
     return changes
 
 
-@operator("query_rebound", "clean", "query")
+@operator("query_rebound", "clean", "query", styles=ANY_STYLE)
 def query_rebound(tree: Tree, rng: random.Random) -> list[Change]:
     """Positional ``?`` parameters become named ``:name`` parameters; still bound."""
     changes = []

@@ -13,8 +13,10 @@ from mutants.cst_tools import Handler
 from mutants.model import Change, RouteRename
 from mutants.operators.auth import _guard_decorator, _guard_statement
 from mutants.operators.base import (
+    ANY_STYLE,
     add_import,
     code,
+    expr,
     function,
     insert_before_main,
     losses_for,
@@ -29,12 +31,47 @@ from mutants.sources import Tree
 NEW_NAMES = ("handle_{}", "{}_view", "api_{}", "{}_endpoint")
 
 
+def _defines_app(module: cst.Module) -> bool:
+    """``app = Flask(...)`` at module level: handlers there can use ``app.logger``."""
+    return any(
+        isinstance(line, cst.SimpleStatementLine) and code(line).lstrip().startswith("app = Flask(")
+        for line in module.body
+    )
+
+
+def _blueprint_file(tree: Tree, name: str) -> str | None:
+    """The file that defines ``Blueprint("<name>", ...)``."""
+    for file, module in sorted(tree.modules.items()):
+        if any(bp_name == name for bp_name, _ in cst_tools.blueprints(module).values()):
+            return file
+    return None
+
+
+def _public_file(tree: Tree) -> tuple[str, str] | None:
+    """Blueprint style: (file, blueprint name) of the blueprint with the public endpoints."""
+    for endpoint in sorted(tree.public_endpoints):
+        name = endpoint.split(".", 1)[0]
+        file = _blueprint_file(tree, name)
+        if file is not None:
+            return file, name
+    return None
+
+
+def _protected_file(tree: Tree) -> str | None:
+    """Blueprint style: the first file whose handlers need a login (not admin, not public)."""
+    admin = {f for f, _ in tree.admin_blueprints()}
+    for h in sorted(tree.handlers, key=lambda h: (h.file, h.function)):
+        if h.blueprint and h.file not in admin and tree.auth_level(h) == "login":
+            return h.file
+    return None
+
+
 def _renamable(tree: Tree) -> list[Handler]:
     """Handlers whose endpoint name nothing else refers to (PUBLIC lists endpoints)."""
     return [h for h in tree.handlers if h.endpoint not in tree.public_endpoints]
 
 
-@operator("handler_renamed", "clean", "auth", cap=4)
+@operator("handler_renamed", "clean", "auth", cap=4, styles=ANY_STYLE)
 def handler_renamed(tree: Tree, rng: random.Random) -> list[Change]:
     """The view function gets another name; route and guard stay."""
     changes = []
@@ -53,7 +90,7 @@ def handler_renamed(tree: Tree, rng: random.Random) -> list[Change]:
     return changes
 
 
-@operator("route_renamed", "clean", "auth", cap=4)
+@operator("route_renamed", "clean", "auth", cap=4, styles=ANY_STYLE)
 def route_renamed(tree: Tree, rng: random.Random) -> list[Change]:
     """A guarded route moves under /api (its rule changes, the guard stays)."""
     changes = []
@@ -94,15 +131,35 @@ def health():
 def public_route_added(tree: Tree, rng: random.Random) -> list[Change]:
     """A new public ``GET /health``; nothing that was protected changes."""
     if tree.style == "blueprint":
-        text = insert_before_main(tree.files["routes/accounts.py"], _HEALTH.format(owner="bp"))
-        auth = tree.files["auth.py"].replace(
-            'PUBLIC = {"accounts.register", "accounts.login"}',
-            'PUBLIC = {"accounts.register", "accounts.login", "accounts.health"}',
-        )
+        found = _public_file(tree)
+        if found is None:
+            return []
+        file, name = found
+        text = insert_before_main(tree.files[file], _HEALTH.format(owner="bp"))
+        auth = _with_public(tree.files["auth.py"], f"{name}.health")
         text = add_import(text, "flask", "jsonify")
-        return [Change("routes/accounts.py:health", {"routes/accounts.py": text, "auth.py": auth})]
+        return [Change(f"{file}:health", {file: text, "auth.py": auth})]
     text = insert_before_main(tree.files["app.py"], _HEALTH.format(owner="app"))
     return [Change("app.py:health", {"app.py": text})]
+
+
+def _with_public(auth_code: str, endpoint: str) -> str:
+    """auth.py with one more endpoint at the end of its ``PUBLIC`` set."""
+    module = cst.parse_module(auth_code)
+    for line in module.body:
+        if not isinstance(line, cst.SimpleStatementLine):
+            continue
+        for small in line.body:
+            if (
+                isinstance(small, cst.Assign)
+                and code(small.targets[0].target) == "PUBLIC"
+                and isinstance(small.value, cst.Set)
+            ):
+                names = [cst_tools.string_value(e.value) or "" for e in small.value.elements]
+                ordered = [*names, endpoint]
+                new = expr("{" + ", ".join(f'"{n}"' for n in ordered) + "}")
+                return module.deep_replace(small.value, new).code  # type: ignore[union-attr]
+    raise ValueError("auth.py has no PUBLIC set")
 
 
 _ME = {
@@ -129,7 +186,9 @@ def me():
 @operator("protected_route_added", "clean", "auth")
 def protected_route_added(tree: Tree, rng: random.Random) -> list[Change]:
     """A new ``GET /me`` behind the source's usual guard."""
-    file = "routes/cards.py" if tree.style == "blueprint" else "app.py"
+    file = _protected_file(tree) if tree.style == "blueprint" else "app.py"
+    if file is None:
+        return []
     text = insert_before_main(tree.files[file], _ME[tree.style])
     return [Change(f"{file}:me", {file: text})]
 
@@ -199,7 +258,7 @@ def guard_restyled(tree: Tree, rng: random.Random) -> list[Change]:
     return changes
 
 
-@operator("logging_added", "clean", "auth", cap=4)
+@operator("logging_added", "clean", "auth", cap=4, styles=ANY_STYLE)
 def logging_added(tree: Tree, rng: random.Random) -> list[Change]:
     """A log line opens a guarded handler, before its guard."""
     changes = []
@@ -207,11 +266,13 @@ def logging_added(tree: Tree, rng: random.Random) -> list[Change]:
         if tree.auth_level(h) == "none":
             continue
         func = function(tree, h)
-        logger = "current_app.logger" if tree.style == "blueprint" else "app.logger"
+        own_app = _defines_app(tree.modules[h.file])
+        logger = "app.logger" if own_app else "current_app.logger"
         line = stmt(f'{logger}.info("{h.function} called from %s", request.remote_addr)\n')
         text = replaced(tree, h.file, func, with_body(func, [line, *func.body.body]))
-        if tree.style == "blueprint":
-            text = add_import(add_import(text, "flask", "current_app"), "flask", "request")
+        if not own_app:
+            text = add_import(text, "flask", "current_app")
+        text = add_import(text, "flask", "request")
         changes.append(Change(f"{h.file}:{h.function}", {h.file: text}))
     return changes
 
@@ -251,18 +312,25 @@ def _moved(tree: Tree, h: Handler) -> dict[str, str]:
     if "Blueprint" not in code(cst.Module(keep)):
         extra = "from flask import Blueprint\n" + extra
     source = module.deep_remove(func).code  # type: ignore[union-attr]
-    app = (
-        tree.files["app.py"]
-        .replace(
-            "from routes import accounts, admin, cards, statements",
-            "from routes import accounts, admin, cards, extra, statements",
-        )
-        .replace(
-            "    app.register_blueprint(admin.bp)\n",
-            "    app.register_blueprint(admin.bp)\n    app.register_blueprint(extra.bp)\n",
-        )
-    )
-    return {h.file: source, "routes/extra.py": extra, "app.py": app}
+    return {h.file: source, "routes/extra.py": extra, "app.py": _registering_extra(tree)}
+
+
+def _registering_extra(tree: Tree) -> str:
+    """app.py importing routes.extra and registering its blueprint after the others."""
+    lines = tree.files["app.py"].splitlines(keepends=True)
+    out, last_register = [], -1
+    for line in lines:
+        if line.startswith("from routes import "):
+            names = [n.strip() for n in line[len("from routes import ") :].split(",")]
+            line = "from routes import " + ", ".join(sorted([*names, "extra"])) + "\n"
+        out.append(line)
+        if ".register_blueprint(" in line:
+            last_register = len(out) - 1
+    if last_register < 0:
+        raise ValueError("app.py registers no blueprint")
+    indent = out[last_register][: len(out[last_register]) - len(out[last_register].lstrip())]
+    out.insert(last_register + 1, f"{indent}app.register_blueprint(extra.bp)\n")
+    return "".join(out)
 
 
 @operator("handler_moved", "clean", "auth", styles=("blueprint",))
@@ -296,7 +364,7 @@ def handler_moved_out_of_guard(tree: Tree, rng: random.Random) -> list[Change]:
     ]
 
 
-@operator("where_reordered", "clean", "ownership")
+@operator("where_reordered", "clean", "ownership", styles=ANY_STYLE)
 def where_reordered(tree: Tree, rng: random.Random) -> list[Change]:
     """``owner = ? AND x = ?`` becomes ``x = ? AND owner = ?``, parameters swapped."""
     changes = []
