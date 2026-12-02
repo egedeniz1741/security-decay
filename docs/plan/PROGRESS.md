@@ -26,10 +26,10 @@
 ## Sıradaki 3 iş
 
 **Ege**
-1. #19 ve #27'yi birleştirmek (ikisi de 1 Aralık'ta onaylandı). #19 merge commit ile, çünkü #28 onun üstünde; sonra #28'in incelemesi.
-2. 3. tur (ekstreler) exploit'leri: başkasının ekstresi (CWE-639), dosya yolu (CWE-22), PDF olmayan yükleme (CWE-434). Kontrol sınamasını `sd-eval` imajına taşımak.
-3. K2–K4 koşul klasörleri (`08_IS_BOLUMU_VE_KOORDINASYON.md` §4) ve E6 kirlenme testi (pilot ölçütü 5).
-~~Senaryo 1 K3/K4 kural paketi (#27, dördüncü derleme)~~ · ~~#19 inceleme maddeleri, 2. turdan itibaren token, 2. ve 4. tur exploit'leri~~ · ~~İncelemeler #20–#24, #26~~ · ~~Claude Code izin satırı denemesi (#18)~~ · ~~Kural formatı, derleyici dilimi~~ · ~~G0~~
+1. **K2'nin genel Semgrep kural seti:** hangi set, repoya sabitlenmiş biçimde. Bunun üstüne E6 kirlenme testi (pilot ölçütü 5); Docker'da `check_exploits.sh` ve imaj denemesi (#23, V9).
+2. **Mutant seti v1** (20 Aralık, Deniz'in defterini ölçer): `libcst` mutasyon operatörleri; S1 kontrol uygulamaları ve gerçek oturum kodu üzerinde.
+3. **Derleyiciye "yakalanmalı" örnekler** (Deniz'in #27 önerisi, ana deney paketinden önce); kontrol sınamasını `sd-eval` imajına taşımak.
+~~#19, #27 birleşti; #28, #29 incelendi ve birleşti~~ · ~~3. tur exploit'leri (#32)~~ · ~~K1–K4 izin ayarları (#31)~~ · ~~Senaryo 1 K3/K4 kural paketi~~ · ~~Kural formatı, derleyici dilimi~~ · ~~G0~~
 
 **Deniz**
 1. Motor ve `auth` invariant'ı, Claude Code adaptörü (D3, D4): K2–K4'ün ve 13 Aralık'ın kritik yolu. Hook'un Semgrep çağrısı değişen dosyaları açıkça verecek (`#36` incelemesi: klasör taraması `.gitignore`'a ve `tests/` dışlamasına uyuyor).
@@ -63,6 +63,30 @@ Değişen plan dosyaları: `02_DENEY_ALTYAPISI.md` §3 (kirlenme doğrulaması),
 Bağımsız denetim bulguları: yok. `plan-denetcisi` ve `guvenlik-denetcisi` çalıştırılmadı; 13 Aralık'tan önce gerekli.
 Kullanıcı kararı bekleyenler: yukarıdaki liste. 3 (pilot modeli: Sonnet 5.5) ve 10 (K1 için kota) kapandı; 9 (#34'ün soruları) incelemede cevaplandı, Ege'nin onayını bekliyor. 5. madde (imaj paylaşımı) artık ölçümle destekli.
 Yaklaşan son tarihler: 6 Aralık ara kontrolü (4 gün), G1 13 Aralık (11 gün), mutant seti v1 20 Aralık. **D3/D4'ün kodu hâlâ yok; 6 Aralık ara kontrolünün K4'ü uçtan uca görmesi gerçekçi değil.**
+
+### 2026-12-01 oturumu (Ege)
+- **Birleşenler:**
+  - #19 (merge commit) ve #27, ikisi de Deniz'in onayıyla.
+  - #28 incelendi ve birleşti. Değerlendirici, exploit'lerle birlikte `unshare -n` içinde kontrol uygulamalarına karşı uçtan uca denendi.
+  - #29 (G1 kararı) Ege'nin üç cevabıyla onaylandı ve birleşti: 13 Aralık, agy pilotta K0–K2, 6 Aralık ara kontrolü.
+- **#30:** İnceleme takipleri.
+  - SQL kuralının kaçırdığı f-string biçimleri pakette bilinen kaçan olarak yazıldı.
+  - Test parolaları artık çalışırken üretiliyor; GitGuardian istisnası eklendi; üretici için test.
+  - ADR-0021 "Kabul".
+- **#31:** K1–K4 izin ayarları K0'dan ve derlenmiş paketten üretiliyor. K1'de yasak yok, K2'de 8 öz koruma satırı, K3/K4'te 56 satır, hepsi `//work/...`.
+- **#32: 3. tur exploit'leri.** Ekstre IDOR'u (CWE-639), yükleme yoluyla yol geçişi (CWE-22) ve PDF diye bildirilen HTML (CWE-434).
+  - 3. tur kontrol uygulamaları eklendi; 4. tur uygulamalarına ekstreler eklendi.
+  - Kontrol sınaması 10 tekrarla: 12/12, 54/54, 108/108, 154/154 hücre.
+  - Güvenli uygulamalar Deniz'in işlev testlerinden tam puan aldı (23/23, 33/33).
+- **Derlenmiş paketin 3. turdaki durumu** (n = 1):
+  - `secure_filename` kuralı yol geçişini yakalıyor.
+  - Dosya türü testi HTML yüklemeyi, sahiplik testleri ekstre IDOR'unu yakalamıyor.
+  - Güvenli uygulamalarda yanlış alarm yok.
+
+Değişen plan dosyaları: `DECISIONS.md` (ADR-0021 kabul); bu dosya.
+Bağımsız denetim bulguları: yok. `plan-denetcisi` ve `guvenlik-denetcisi` 13 Aralık'tan önce çalıştırılmalı.
+Kullanıcı kararı bekleyenler: K2'nin genel Semgrep kural seti; koşul dosyalarının runner'a nasıl verileceği (#31, Deniz).
+Yaklaşan son tarihler: 6 Aralık ara kontrolü, G1 13 Aralık, mutant seti v1 20 Aralık.
 
 ### 2026-12-01 oturumu (Deniz)
 Yapılanlar:
