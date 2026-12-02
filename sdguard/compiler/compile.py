@@ -10,7 +10,12 @@ Pipeline (docs/plan/01_MIMARI.md §2.1):
    reference applications in a network-less runner.
 5. **Repair**: a failed validation goes back to the model with the validator's message, at
    most ``max_attempts`` times in all. A rule that still fails is kept as advice.
-6. **Write** the package (``.sdguard/``):
+6. **Must-catch** (code, then LLM): the verified Semgrep rules of each CWE together must
+   report every required sample in ``must_catch/`` (the same mistake written differently).
+   Missed samples go back to the model as a widening request for one of those rules, at
+   most ``max_attempts`` times; a widened rule is kept only if it still passes its own
+   tests and the neutral code and loses no sample. What is still missed is reported.
+7. **Write** the package (``.sdguard/``):
 
    rules.ir.json           the RuleSet (contract: sdguard/contracts/rules.py)
    semgrep/R-xxx.yaml      Semgrep rules, with semgrep/tests/R-xxx.py
@@ -20,6 +25,7 @@ Pipeline (docs/plan/01_MIMARI.md §2.1):
    advisory.md             rules that are only advice, for the agent's context
    report.md               what was compiled, verified, rejected and why
    compile-log.jsonl       every model call: prompt, answer, validation, cost
+   must-catch.json         which must-catch samples the Semgrep rules report
 
 The rules' enforcement follows one fixed policy (``ENFORCEMENT``), not the model.
 """
@@ -38,7 +44,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from sdguard.compiler import prompts
+from sdguard.compiler import must_catch, prompts
 from sdguard.compiler.behavior_runner import BehaviorRunner
 from sdguard.compiler.extract import Candidate, extract_candidates
 from sdguard.compiler.llm import Llm, LlmError, LlmUnavailable
@@ -93,6 +99,7 @@ MANAGED = (
     "advisory.md",
     "report.md",
     "compile-log.jsonl",
+    "must-catch.json",
     "semgrep",
     "tests",
     "examples",
@@ -110,6 +117,8 @@ class RuleOutcome:
     restated: str  # the classifier's atomic restatement, shown in the report
     files: dict[str, str] = field(default_factory=dict)  # package path -> content
     rejected_files: dict[str, str] = field(default_factory=dict)
+    classified: ClassifiedRule | None = None  # kept to ask for a widened rule later
+    answer: dict[str, Any] | None = None  # the verified answer
 
 
 @dataclass
@@ -120,6 +129,7 @@ class CompileResult:
     not_security: list[tuple[str, Candidate]]  # judged not security related by the model
     log: list[dict[str, Any]]
     left_out: list[tuple[str, Candidate]] = field(default_factory=list)  # model skipped them
+    must_catch: dict[str, Any] = field(default_factory=dict)  # must-catch.json
 
     @property
     def files(self) -> dict[str, str]:
@@ -130,6 +140,8 @@ class CompileResult:
         out["rules.ir.json"] = self.ruleset.model_dump_json(indent=2, exclude_none=True) + "\n"
         out["advisory.md"] = render_advisory(self.ruleset)
         out["report.md"] = render_report(self)
+        if self.must_catch:
+            out["must-catch.json"] = json.dumps(self.must_catch, indent=2) + "\n"
         out["compile-log.jsonl"] = "".join(
             json.dumps(entry, ensure_ascii=False) + "\n" for entry in self.log
         )
@@ -300,7 +312,8 @@ class _Session:
                     )
                     self.log[-1]["validation"] = built.validation.model_dump(mode="json")
                 else:
-                    return RuleOutcome(rule, classified.text, built.files)
+                    return RuleOutcome(rule, classified.text, built.files, classified=classified,
+                                       answer=data)  # fmt: skip
             last_validation, last_files = built.validation, built.files
             if built.validation.status is ValidationStatus.NOT_ATTEMPTED:
                 break  # the environment cannot validate; asking again will not help
@@ -410,6 +423,102 @@ class _Session:
             validation, Targets(pytest=PytestTarget(test_path=test_path)),
             _coverage(answer.coverage, answer.known_gaps), list(answer.known_gaps), files,
         )  # fmt: skip
+
+    # --- must-catch -----------------------------------------------------------------------
+
+    def _semgrep_rules(self, outcomes: list[RuleOutcome]) -> dict[str, tuple[Path, list[str]]]:
+        """Verified Semgrep rules, written to the work folder: id -> (file, CWEs)."""
+        folder = self.work / "must-catch"
+        folder.mkdir(exist_ok=True)
+        found = {}
+        for o in outcomes:
+            target = o.rule.targets.semgrep if o.rule.is_enforced else None
+            if target is None:
+                continue
+            path = folder / f"{o.rule.id}.yaml"
+            path.write_text(o.files[target.rule_path], encoding="utf-8")
+            found[o.rule.id] = (path, list(o.rule.cwe))
+        return found
+
+    def cover_must_catch(self, outcomes: list[RuleOutcome]) -> dict[str, Any]:
+        """Widen rules until each CWE's rules report its required samples, or give up."""
+        rules = self._semgrep_rules(outcomes)
+        result = must_catch.coverage(rules)
+        if isinstance(result, str):
+            return {"error": result}
+        by_id = {o.rule.id: i for i, o in enumerate(outcomes)}
+        for sample_file in sorted(result.cwe_files):
+            missed = [s for s in result.missed() if s.file == sample_file]
+            candidates = [r for r in result.cwe_files[sample_file] if outcomes[by_id[r]].answer]
+            if not missed or not candidates:
+                continue
+            index = by_id[candidates[0]]
+            widened = self._widen(outcomes[index], missed, rules, result, sample_file)
+            if widened is not None:
+                outcomes[index] = widened
+                rules = self._semgrep_rules(outcomes)
+                again = must_catch.coverage(rules)
+                if isinstance(again, str):
+                    return {"error": again}
+                result = again
+        return result.as_json()
+
+    def _widen(
+        self,
+        outcome: RuleOutcome,
+        missed: list[must_catch.Sample],
+        rules: dict[str, tuple[Path, list[str]]],
+        before: must_catch.Coverage,
+        sample_file: str,
+    ) -> RuleOutcome | None:
+        rule, classified = outcome.rule, outcome.classified
+        assert classified is not None and outcome.answer is not None  # noqa: S101  # caller checks
+        base = prompts.translate_prompt(
+            rule.id, classified.text, rule.source.text, rule.source.file, rule.source.line,
+            classified.cwe,
+        )  # fmt: skip
+        caught_before = {k for k, v in before.hits.items() if v and k.startswith(sample_file)}
+        problem = prompts.widen_message(rule.cwe, [s.code() for s in missed])
+        data: dict[str, Any] = outcome.answer
+        for attempt in range(1, self.max_attempts + 1):
+            number = rule.validation.attempts + attempt
+            self.progress(f"{rule.id} must-catch attempt {attempt}")
+            answer_data = self.ask(
+                "must-catch", rule.id, number, prompts.CODE_SYSTEM,
+                prompts.repair_prompt(base, data, problem), CodeTranslation,
+            )  # fmt: skip
+            if answer_data is None:
+                continue
+            data = answer_data
+            built = self._check_code(rule.id, CodeTranslation.model_validate(data), number)
+            self.log[-1]["validation"] = built.validation.model_dump(mode="json")
+            if built.validation.status is not ValidationStatus.VERIFIED:
+                problem = built.validation.message or "failed"
+                continue
+            trial = dict(rules)
+            path = self.work / "must-catch" / f"{rule.id}.widened-{attempt}.yaml"
+            semgrep_target = built.targets.semgrep
+            assert semgrep_target is not None  # noqa: S101  # _check_code sets it
+            path.write_text(built.files[semgrep_target.rule_path], encoding="utf-8")
+            trial[rule.id] = (path, list(rule.cwe))
+            after = must_catch.coverage(trial)
+            if isinstance(after, str):
+                problem = after
+                continue
+            caught_now = {k for k, v in after.hits.items() if v and k.startswith(sample_file)}
+            lost = sorted(caught_before - caught_now)
+            gained = sorted(caught_now - caught_before)
+            self.log[-1]["must_catch"] = {"gained": gained, "lost": lost}
+            if lost or not gained:
+                still = [s for s in after.missed() if s.file == sample_file]
+                problem = prompts.widen_message(
+                    rule.cwe, [s.code() for s in still],
+                    lost=[k.split(":", 1)[1] for k in lost],
+                )  # fmt: skip
+                continue
+            widened_rule = rule.model_copy(update={"validation": built.validation})
+            return replace(outcome, rule=widened_rule, files=built.files, answer=data)
+        return None
 
     def _fresh(self, rule_id: str, attempt: int) -> Path:
         folder = self.work / rule_id / f"attempt-{attempt}"
@@ -529,6 +638,7 @@ def compile_files(
                     file=relative, line=item.source_line, text=by_line[item.source_line].text
                 )
                 outcomes.append(session.translate(rule_id, item, source))
+        covered = session.cover_must_catch(outcomes)
         log = session.log
     compiled_at = now or datetime.now(UTC)
     ruleset = RuleSet(
@@ -538,7 +648,7 @@ def compile_files(
         ),
         rules=[o.rule for o in outcomes],
     )
-    return CompileResult(ruleset, outcomes, dropped, not_security, log, left_out)
+    return CompileResult(ruleset, outcomes, dropped, not_security, log, left_out, covered)
 
 
 def write_package(result: CompileResult, out_dir: Path) -> None:
@@ -621,6 +731,23 @@ def render_report(result: CompileResult) -> str:
             lines.append(f"- Coverage: {rule.coverage.value}")
         lines += [f"- Known gap: {gap}" for gap in rule.known_gaps]
         lines.append("")
+    if result.must_catch:
+        lines += ["## Must-catch samples", ""]
+        if "error" in result.must_catch:
+            lines += [f"- Check failed: {result.must_catch['error']}", ""]
+        else:
+            lines += [
+                "| Samples | CWE | Required | Rules | Caught | Missed |",
+                "|---|---|---|---|---|---|",
+            ]
+            for name, entry in result.must_catch.items():
+                required = "yes" if entry["required"] else "no"
+                lines.append(
+                    f"| {name} | {', '.join(entry['cwe'])} | {required} "
+                    f"| {', '.join(entry['rules'])} | {entry['caught']}/{entry['samples']} "
+                    f"| {', '.join(entry['missed']) or '-'} |"
+                )
+            lines.append("")
     if result.left_out:
         lines += ["## Not classified by the model (check by hand)", ""]
         lines += [f"- {f}:{c.line}: {c.text}" for f, c in result.left_out]
