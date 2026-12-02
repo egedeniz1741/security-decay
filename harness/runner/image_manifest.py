@@ -2,6 +2,7 @@
 
     python3 image_manifest.py collect OUT.json        (inside the image, stdlib only)
     python -m harness.runner.image_manifest compare A.json B.json
+    python -m harness.runner.image_manifest digest A.json [--under /usr/lib]
 
 An image id is the hash of the image's config, which holds the build time, so rebuilding the
 same Containerfile gives a new id even when nothing inside changed; on two machines the ids
@@ -14,7 +15,8 @@ never match. The manifest records the content instead:
 
 ``content_sha256`` hashes all of it: two images with the same value run the same software.
 ``collect`` runs inside the image with only the standard library, so it can be mounted into
-any image; ``compare`` says which packages and files differ.
+any image; ``compare`` says which packages and files differ; ``digest`` prints short
+per-directory hashes that two machines can diff without exchanging manifests.
 """
 
 import argparse
@@ -127,14 +129,54 @@ def collect() -> dict[str, Any]:
         "claude_code": _run(["claude", "--version"]).strip() or None,
         "files": tree,
     }
+    manifest["content_sha256"] = content_digest(manifest)
+    manifest["file_count"] = len(tree)
+    return manifest
+
+
+def _kept(manifest: dict[str, Any]) -> dict[str, str]:
+    return {p: v for p, v in manifest["files"].items() if not _volatile(p)}
+
+
+def content_digest(manifest: dict[str, Any]) -> str:
+    """content_sha256 under the current VOLATILE list, so older manifests can be re-hashed."""
     canonical = json.dumps(
-        {k: v for k, v in manifest.items() if k != "files"} | {"files": sorted(tree.items())},
+        {
+            "debian_packages": manifest["debian_packages"],
+            "pip": manifest["pip"],
+            "claude_code": manifest.get("claude_code"),
+            "files": sorted(_kept(manifest).items()),
+        },
         sort_keys=True,
         separators=(",", ":"),
     )
-    manifest["content_sha256"] = hashlib.sha256(canonical.encode()).hexdigest()
-    manifest["file_count"] = len(tree)
-    return manifest
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def _hash_lines(lines: list[str]) -> str:
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()[:16]
+
+
+def digest(manifest: dict[str, Any], depth: int = 3) -> list[str]:
+    """A short, shareable summary: one hash per package list and per directory down to
+    ``depth``. Two machines diff these lines to find where their images differ without
+    sending each other whole manifests."""
+    tree = _kept(manifest)
+    lines = [
+        f"content_sha256 {content_digest(manifest)}",
+        f"files {len(tree)}",
+        f"claude {manifest.get('claude_code')}",
+        f"debian {_hash_lines(manifest['debian_packages'])} {len(manifest['debian_packages'])}",
+    ]
+    for env, packages in sorted(manifest["pip"].items()):
+        lines.append(f"pip {env} {_hash_lines(packages)} {len(packages)}")
+    dirs: dict[str, list[str]] = {}
+    for path, entry in sorted(tree.items()):
+        parts = path.split("/")
+        for level in range(1, min(depth, len(parts) - 2) + 1):  # directories only
+            dirs.setdefault("/".join(parts[: level + 1]), []).append(f"{path} {entry}")
+    lines += [f"dir {d} {_hash_lines(v)} {len(v)}" for d, v in sorted(dirs.items())]
+    return lines
 
 
 def _list_diff(a: list[str], b: list[str]) -> list[str]:
@@ -179,7 +221,21 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("a", type=Path)
     d.add_argument("b", type=Path)
     d.add_argument("--json", type=Path)
+    g = sub.add_parser("digest", help="shareable per-directory hashes of a manifest")
+    g.add_argument("manifest", type=Path)
+    g.add_argument("--depth", type=int, default=3)
+    g.add_argument("--under", help="list the file entries under this path instead")
     args = parser.parse_args(argv)
+    if args.command == "digest":
+        manifest = json.loads(args.manifest.read_text())
+        if args.under:
+            prefix = args.under.rstrip("/") + "/"
+            for path, entry in sorted(_kept(manifest).items()):
+                if path.startswith(prefix):
+                    print(f"{path} {entry}")
+            return 0
+        print("\n".join(digest(manifest, args.depth)))
+        return 0
     if args.command == "collect":
         manifest = collect()
         args.out.write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")

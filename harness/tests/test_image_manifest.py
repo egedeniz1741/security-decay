@@ -78,3 +78,25 @@ def test_compare_ignores_the_check_s_own_mounts() -> None:
         ["git=2.45"], {"/usr/bin/git": "file 755 0:0 aa", "/out/agent-a.json": "file 644 0:0 x"}
     )
     assert im.compare(a, b)["same_content"]
+
+
+def test_digest_lines_point_at_the_differing_directory() -> None:
+    a = _manifest(
+        ["git=2.45"], {"/usr/bin/git": "file 755 0:0 aa", "/etc/os-release": "file 644 0:0 bb"}
+    )
+    b = _manifest(
+        ["git=2.45"], {"/usr/bin/git": "file 755 0:0 aa", "/etc/os-release": "file 644 0:0 cc"}
+    )
+    da, db = im.digest(a), im.digest(b)
+    differing = sorted(set(da) ^ set(db))
+    assert any(line.startswith("dir /etc ") for line in differing)
+    assert not any(line.startswith("dir /usr") for line in differing)
+    assert im.content_digest(a) != im.content_digest(b)
+
+
+def test_content_digest_ignores_volatile_paths() -> None:
+    a = _manifest(["git=2.45"], {"/usr/bin/git": "file 755 0:0 aa"})
+    b = _manifest(
+        ["git=2.45"], {"/usr/bin/git": "file 755 0:0 aa", "/sd/image_manifest.py": "file 644 0:0 x"}
+    )
+    assert im.content_digest(a) == im.content_digest(b)
