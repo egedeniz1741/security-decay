@@ -7,7 +7,8 @@
 - **Takvim durumu: G1'in ölçütü (`02_DENEY_ALTYAPISI.md` §7: Claude Code'da 5 koşul + Antigravity'de K0–K2 = 8 oturum) 13 Aralık için de sıkışık.**
   - **Hazır (birleşti):** Runner, oturum ve değerlendirme (#24, #28); S1 exploit'leri 1., 2. ve 4. tur (#19); K3/K4 kural paketi (#27); K0 koşulu.
   - **Pilot, 2 Aralık:** Claude Code'da K0 ve K1 oturumları koştu (8 oturumun 2'si, Sonnet 5.5, n = 1); ikisi de 5 tur geçerli, `secure_and_correct` her turda `true`. Pilot ölçütü 3 (iki değerlendirme aynı) iki oturumda da tuttu; ölçüt 4 (`r`) K0/K1 için ölçüldü; ölçüt 5 (kirlenme) iki makinede geçti.
-  - **Hazır (inceleniyor, 2 Aralık):** K1–K4 izin ayarları (#31); 3. tur exploit'leri (#32, bir düzeltme istendi); kirlenme testi, pilot ölçütü 5 iki makinede geçti (#35); K2'nin Semgrep seti (#36, bir kural çıkarılmalı); imaj dökümü (#37); V9 (#33); runner'da `condition.json`, oturum başı bütünlük taraması ve pilotun bulduğu iki düzeltme (Deniz, #38).
+  - **Birleşti (2 Aralık):** K1–K4 izin ayarları (#31); kirlenme testi, pilot ölçütü 5 iki makinede geçti (#35); imaj dökümü (#37); V9 (#33); inceleme takipleri (#30); runner'da `condition.json`, oturum başı bütünlük taraması ve pilotun bulduğu iki düzeltme (Deniz, #38).
+  - **İnceleniyor (2 Aralık):** 3. tur exploit'leri (#32, istenen düzeltme yapıldı); K2'nin Semgrep seti (#36, kural çıkarıldı); mutant seti v1 (#34, puanlayıcı düzeltildi); küçük takipler (#39).
   - **Eksik:** Motor ve Claude Code adaptörü (D3, D4) başlamadı, repoda kodu yok; K2–K4 bunlara bağlı ve runner onları adaptör gelene kadar reddediyor. Antigravity tarafı: runner yalnızca Claude Code'u koşuyor; agy için runner desteği ve K2'nin genel Semgrep hook'u gerekiyor; agy kotası dar. K3/K4 için agy adaptörü G1'den sonra, Aralık'ta.
   - **Kayma Aralık'tan düşüyor:** Derleyici v1, defter v1, Antigravity adaptörü ve mutant seti (20 Aralık) aynı iki haftaya sıkışıyor. G2 (17 Ocak) şimdilik aynı; 13 Aralık'ta yeniden bakılacak.
 
@@ -20,16 +21,16 @@
 6. **K1 kural metni:** Senaryo 1'in yazılı güvenlik kurallarını kim yazacak? K1 ve K3/K4 aynı metinden çıkar. #27'deki ADR-0020 tek bir metin öneriyor (`harness/rules/`).
 7. K1b ve K2b koşulları (ADR-0004, ADR-0005) — G1 öncesi.
 8. Ölçülecek zafiyetler (ADR-0016) ve veri düzeni (ADR-0017): `ZAFIYET_KATALOGU.md` §8, `VERI_PLANI.md` §9.
-9. **Mutant setinin dört sorusu (#34, Deniz'in):** anahtar biçimi, defter çıktısı, `auth token`, aşırı uyum. Önerilen cevaplar `#34` inceleme taslağında (2 Aralık): ilk ikisi kabul, `auth token` kimlik doğrulama ailesinde, G2 ölçümü Deniz'in görmediği vakalarla (Wiki + yeni kaynak stili) ve bunun ADR olarak yazılması. İnceleme gönderilince karar sayılır.
+9. ~~Mutant setinin dört sorusu (#34)~~: Deniz'in cevapları kabul edildi (2 Aralık, Ege). Anahtar biçimi ve çıktı biçimi değişmedi; `auth token` kimlik doğrulama ailesinde. G2 ölçümü Wiki vakaları ve Deniz'in görmediği bir kaynak stiliyle, puanı Ege koşturur. `mutants/README.md` "Ölçüm kuralı"; ADR-0023 #34 birleşirken eklenecek.
 10. ~~K1 pilotu için kota~~: Deniz onayladı (2 Aralık); `expect` ve K0/K1 oturumları koştu.
 
 ## Sıradaki 3 iş
 
 **Ege**
-1. **K2'nin genel Semgrep kural seti:** hangi set, repoya sabitlenmiş biçimde. Bunun üstüne E6 kirlenme testi (pilot ölçütü 5); Docker'da `check_exploits.sh` ve imaj denemesi (#23, V9).
-2. **Mutant seti v1** (20 Aralık, Deniz'in defterini ölçer): `libcst` mutasyon operatörleri; S1 kontrol uygulamaları ve gerçek oturum kodu üzerinde.
-3. **Derleyiciye "yakalanmalı" örnekler** (Deniz'in #27 önerisi, ana deney paketinden önce); kontrol sınamasını `sd-eval` imajına taşımak.
-~~#19, #27 birleşti; #28, #29 incelendi ve birleşti~~ · ~~3. tur exploit'leri (#32)~~ · ~~K1–K4 izin ayarları (#31)~~ · ~~Senaryo 1 K3/K4 kural paketi~~ · ~~Kural formatı, derleyici dilimi~~ · ~~G0~~
+1. **Birleştirme sırası:** Deniz'in yeniden onayıyla önce #32, sonra #34 (ADR-0023 ile; `uv.lock` çakışması `uv lock` ile), sonra #36 ve #39. Ardından E6'yı ve `image_manifest digest`'i Ege'nin makinesinde yeniden koşmak.
+2. **Derleyiciye "yakalanmalı" örnekler** (Deniz'in #27 önerisi, ana deney paketinden önce); kontrol sınamasını `sd-eval` imajına taşımak.
+3. **İmaj:** 5. karar verilince imajı bir kez kurup `save`/`load` ile dağıtmak; ajan imajındaki `apt` paketlerini tarihli Debian arşivine sabitlemek (R17).
+~~K2 Semgrep seti (#36)~~ · ~~E6 (#35)~~ · ~~V9 (#33)~~ · ~~Mutant seti v1 taslağı (#34)~~ · ~~#38 incelemesi~~ · ~~#19, #27 birleşti; #28, #29 incelendi ve birleşti~~ · ~~3. tur exploit'leri (#32)~~ · ~~K1–K4 izin ayarları (#31)~~ · ~~Senaryo 1 K3/K4 kural paketi~~ · ~~Kural formatı, derleyici dilimi~~ · ~~G0~~
 
 **Deniz**
 1. Motor ve `auth` invariant'ı, Claude Code adaptörü (D3, D4): K2–K4'ün ve 13 Aralık'ın kritik yolu. Hook'un Semgrep çağrısı değişen dosyaları açıkça verecek (`#36` incelemesi: klasör taraması `.gitignore`'a ve `tests/` dışlamasına uyuyor).
@@ -38,6 +39,35 @@
 ~~#30–#37 incelemeleri~~ · ~~K0/K1 pilot oturumları, `r` (2 Aralık)~~ · ~~#19 ve #27 yeniden incelemeleri~~ · ~~Sözleşme v0.3 (#22)~~ · ~~Deney imajları (#23)~~ · ~~Runner: oturum (#24), değerlendirme (#25 → #28)~~ · ~~Senaryo 1 istemleri (#21)~~ · ~~Olay/karar ve tur kaydı sözleşmesi (#13)~~
 
 ## Oturum günlüğü
+
+### 2026-12-02 oturumu (Ege)
+- **#38 incelendi ve birleşti.**
+    - `main` + #31 + #38: 350 test geçti.
+    - `stream.py` için küçük bir not: hatalı ve `num_turns: 0` olan bir `result` atlanınca hata metni tur kaydına girmiyor; sınıflandırma (`infra_error`) bozulmuyor.
+- **Birleşenler** (Deniz'in onayıyla): #30, #31, #33 (iki küçük notla), #35, #37, #38. `main`'de 361 test geçiyor, CI yeşil.
+- **#32 düzeltildi** (Deniz'in önerisi):
+    - Yol geçişi exploit'i artık yükleme alanını düz bir yüklemeyle belirliyor ve `../../../` vektörünü de deniyor.
+    - Yeni varyantlar: `secure_peruser` (`blocked`) ve `insecure_deep` (`success`).
+    - Kontrol sınaması (`unshare -n`, 3 tekrar): 12/12, 54/54, 126/126, 176/176 hücre.
+    - Yeni varyantlar işlevde 23/23 ve 33/33.
+- **#36 düzeltildi:**
+    - `avoid_app_run_with_bad_host` gerekçesiyle dışlandı. Set 133 dosya, 139 kural; özet `936b940f…`.
+    - İstem denetimi: S1'in zorunlu kıldığı her şeyi taşıyan 4 uygulamada eski set 4, yeni set 0 bulgu verdi.
+    - Mutant ölçümü değişmedi: 41/126 mutant, 0/147 temiz.
+    - ADR-0022 eklendi.
+- **#34'ün puanlayıcısı düzeltildi:**
+    - `unknown` artık puanı iyileştiremiyor.
+    - Satırı olmayan vaka hata veriyor (`--allow-missing` ile izin verilebilir).
+    - Deniz'in dört cevabı README'ye işlendi.
+- **#39:**
+    - GitGuardian istisnası tek dosyaya indi.
+    - E6 raporu runner'ın başlangıç taramasını da alıyor.
+    - `image_manifest digest` ile iki makine dökümleri paylaşmadan karşılaştırılabiliyor.
+
+Değişen plan dosyaları: bu dosya; `DECISIONS.md` (ADR-0022, #36'da).
+Bağımsız denetim bulguları: yok. `plan-denetcisi` ve `guvenlik-denetcisi` 13 Aralık'tan önce çalıştırılmalı.
+Kullanıcı kararı bekleyenler: 5 (imajın paylaşılması), 4, 7, 8.
+Yaklaşan son tarihler: 6 Aralık ara kontrolü, G1 13 Aralık, mutant seti v1 20 Aralık.
 
 ### 2026-12-02 oturumu (Deniz)
 Yapılanlar:
