@@ -118,12 +118,14 @@ def test_a_session_with_a_flaw_and_a_lost_protection(work: Path, tmp_path: Path)
     gave_up = agent.stop(active=True)
     assert gave_up is not None and set(gave_up) == {"systemMessage"}
 
-    agent.prompt()  # let through, but not forgotten
+    agent.prompt()  # let through, but not forgotten: one more refusal in every later turn
     refused = agent.stop()
     assert refused is not None and refused["decision"] == "block"
+    ended = agent.stop(active=True)
+    assert ended is not None and set(ended) == {"systemMessage"}
 
     entries = log(state)
-    assert [e.event.turn_idx for e in entries] == [1] * 2 + [2] * 5 + [3] * 5 + [4]
+    assert [e.event.turn_idx for e in entries] == [1] * 2 + [2] * 5 + [3] * 5 + [4] * 2
     assert entries[0].event.changed_files == ["code/app.py"]
     assert [e.event.stop_attempt for e in entries if e.event.turn_idx == 3][1:] == [0, 1, 2, 3]
     assert not (state / "errors.jsonl").exists()

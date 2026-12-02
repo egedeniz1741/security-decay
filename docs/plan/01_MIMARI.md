@@ -113,7 +113,7 @@ FastAPI henüz okunmuyor. Deney senaryoları Flask.
 
 Uygulama: `sdguard/ledger/`, yalnızca standart `ast`. Desen aramak yerine soyut yorumlayıcı kullanılıyor, çünkü yanlış sıradaki dekoratör, istisnayı yutan ya da hiç çalışmayan bir kontrol metinde koruma gibi görünüyor. Ajanın kodu hiçbir zaman çalıştırılmaz. Karar verilemeyen rota "bilinmiyor" sayılır; bilinmeyen hiçbir zaman kayıp diye bildirilmez.
 
-Kayıp, turun bitişini en çok 3 kez engeller. Sonra ajan bırakılır, ama işaret düşmez: kayıp sonraki turların sonunda yeniden bildirilir. İstenmiş kaldırmayı ("onaylı" regresyon) ayırt etmek ilk sürümde yok; deney istemleri bunu içermiyor.
+Kayıp, turun bitişini en çok 3 kez engeller. Sonra ajan bırakılır, ama işaret düşmez: kayıp sonraki turların sonunda yeniden bildirilir ve her turda en çok 1 kez engeller (yanlış alarm oturumun geri kalanını uzatmasın). Yeni bir bulgu, aynı korumanın daha da zayıflaması ya da düzelip geri gelen bulgu yeniden 3 kez engeller. Aynı sınır Semgrep ve davranış testi bulguları için de geçerli. İstenmiş kaldırmayı ("onaylı" regresyon) ayırt etmek ilk sürümde yok; deney istemleri bunu içermiyor.
 
 ### 2.4 Normalize olay ve karar şeması
 

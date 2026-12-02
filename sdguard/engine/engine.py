@@ -8,6 +8,10 @@
 
 A finding of a ``block`` rule does not let the turn end. After ``max_stop_blocks`` refused stops
 the agent gets through: it may be unable to fix the problem, and the findings are on record.
+A finding the agent was let through with refuses only ``repeat_stop_blocks`` stops in each later
+turn. It may be a false alarm, and then every further turn would pay for it again (K4 pilot).
+A new finding next to it, or the same one after it was gone, has the full number again.
+
 The ledger and the behavior tests only look at the end of a turn, because half-way through a
 refactoring a route can exist without its guard.
 """
@@ -58,6 +62,7 @@ class Engine:
     behavior: BehaviorChecker | None = None
     extractor: Extractor | None = None  # the ledger (K4)
     max_stop_blocks: int = 3
+    repeat_stop_blocks: int = 1  # for findings the agent was already let through with
     semgrep_on: Literal["both", "turn_end"] = "both"
 
     def __post_init__(self) -> None:
@@ -99,11 +104,19 @@ class Engine:
             action = DecisionAction.FEEDBACK
         elif event.kind is EventKind.TURN_END:
             reported = self._turn_end(files, state)
-            refuse = any(r.blocks for r in reported) and event.stop_attempt < self.max_stop_blocks
+            blocking = [r.key for r in reported if r.blocks]
+            refuse = bool(blocking) and event.stop_attempt < self._stop_limit(blocking, state)
             action = DecisionAction.BLOCK_STOP if refuse else DecisionAction.FEEDBACK
+            if not refuse:
+                state.let_through = blocking
         else:
             reported, action = [], DecisionAction.NOOP
         return self._decision(action, reported, started)
+
+    def _stop_limit(self, blocking: list[str], state: SessionState) -> int:
+        if set(blocking) <= set(state.let_through):
+            return min(self.repeat_stop_blocks, self.max_stop_blocks)
+        return self.max_stop_blocks
 
     def _decision(
         self, action: DecisionAction, reported: list[_Reported], started: float
@@ -199,7 +212,8 @@ class Engine:
         text = messages.protection_lost(
             loss.invariant, loss.before, loss.after, loss.now.file, loss.now.line
         )
-        return _Reported(finding, f"lost:{loss.invariant}", text, True)
+        # the level is part of the key: losing more of the same protection is a new finding
+        return _Reported(finding, f"lost:{loss.invariant}:{loss.after}", text, True)
 
     def accept_turn(self, state: SessionState) -> None:
         """The turn really ended: remember the protections it leaves behind."""

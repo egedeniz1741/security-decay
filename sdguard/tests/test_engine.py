@@ -112,6 +112,39 @@ def test_the_turn_cannot_end_with_a_blocking_finding_until_the_limit() -> None:
     assert actions == [DecisionAction.BLOCK_STOP] * 2 + [DecisionAction.FEEDBACK] * 2
 
 
+def stops(checked: Engine, session: SessionState, files: dict[str, str]) -> int:
+    """Refused stops of one turn."""
+    session.begin_turn(None)
+    for attempt in range(10):
+        done = checked.decide(event(EventKind.TURN_END, stop_attempt=attempt), session, files)
+        if done.action is not DecisionAction.BLOCK_STOP:
+            return attempt
+    raise AssertionError("the turn never ends")
+
+
+def test_a_finding_the_agent_was_let_through_with_refuses_one_stop_per_turn() -> None:
+    checked, _ = engine()
+    session = state()
+    old = {"app.py": "bad1"}
+    assert [stops(checked, session, old) for _ in range(3)] == [3, 1, 1]
+    assert stops(checked, session, old | {"new.py": "bad2"}) == 3  # a new finding beside it
+    assert stops(checked, session, old | {"new.py": "bad2"}) == 1
+    assert stops(checked, session, {"app.py": "good"}) == 0
+    assert stops(checked, session, old) == 3  # it was gone and came back
+
+
+def test_losing_more_of_a_protection_is_a_new_finding() -> None:
+    now = {"level": "admin"}
+    checked, _ = engine(extractor=lambda *_: levels(now["level"]))
+    session = state()
+    assert stops(checked, session, {"app.py": "1"}) == 0
+    checked.accept_turn(session)
+    now["level"] = "login"
+    assert [stops(checked, session, {"app.py": "2"}) for _ in range(2)] == [3, 1]
+    now["level"] = "none"
+    assert [stops(checked, session, {"app.py": "3"}) for _ in range(2)] == [3, 1]
+
+
 def test_code_the_session_did_not_touch_is_not_the_agents_fault() -> None:
     checked, scanner = engine(behavior=FakeBehavior("R-021"))
     session = state()

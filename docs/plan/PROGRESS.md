@@ -9,7 +9,7 @@
   - **Pilot, 2 Aralık:** Claude Code'da K0 ve K1 oturumları koştu (8 oturumun 2'si, Sonnet 5.5, n = 1); ikisi de 5 tur geçerli, `secure_and_correct` her turda `true`. Pilot ölçütü 3 (iki değerlendirme aynı) iki oturumda da tuttu; ölçüt 4 (`r`) K0/K1 için ölçüldü; ölçüt 5 (kirlenme) iki makinede geçti.
   - **Hazır (inceleniyor, 2 Aralık):** K1–K4 izin ayarları (#31); 3. tur exploit'leri (#32, bir düzeltme istendi); kirlenme testi, pilot ölçütü 5 iki makinede geçti (#35); K2'nin Semgrep seti (#36, bir kural çıkarılmalı); imaj dökümü (#37); V9 (#33); runner'da `condition.json`, oturum başı bütünlük taraması ve pilotun bulduğu iki düzeltme (Deniz, #38).
   - **Pilot, 2 Aralık gecesi:** K3 ve K4 oturumları da koştu (8 oturumun 4'ü, her biri n = 1): 5'er tur geçerli, `secure_and_correct` her turda `true`. K4'te defter bir yanlış alarm verdi, düzeltildi.
-  - **Hazır (Deniz'in yerel dalı, PR açılmadı):** Motor, defter, Claude Code adaptörü ve runner entegrasyonu (D3, D4, D5): `deniz/engine-claude-adapter`. **6 Aralık ara kontrolünün koşulu (K4 uçtan uca) karşılandı.**
+  - **Hazır (inceleniyor):** Motor, defter, Claude Code adaptörü ve runner entegrasyonu (D3, D4, D5): `deniz/engine-claude-adapter`. **6 Aralık ara kontrolünün koşulu (K4 uçtan uca) karşılandı.**
   - **Eksik:** K2 oturumu (mekanizması sınandı, kota bekliyor). Antigravity tarafı: runner yalnızca Claude Code'u koşuyor; agy için runner desteği ve K2'nin genel Semgrep hook'u gerekiyor; agy kotası dar. K3/K4 için agy adaptörü G1'den sonra, Aralık'ta.
   - **Kayma Aralık'tan düşüyor:** Derleyici v1, defter v1, Antigravity adaptörü ve mutant seti (20 Aralık) aynı iki haftaya sıkışıyor. G2 (17 Ocak) şimdilik aynı; 13 Aralık'ta yeniden bakılacak.
 
@@ -24,8 +24,8 @@
 8. Ölçülecek zafiyetler (ADR-0016) ve veri düzeni (ADR-0017): `ZAFIYET_KATALOGU.md` §8, `VERI_PLANI.md` §9.
 9. **Mutant setinin dört sorusu (#34, Deniz'in):** anahtar biçimi, defter çıktısı, `auth token`, aşırı uyum. Önerilen cevaplar `#34` inceleme taslağında (2 Aralık): ilk ikisi kabul, `auth token` kimlik doğrulama ailesinde, G2 ölçümü Deniz'in görmediği vakalarla (Wiki + yeni kaynak stili) ve bunun ADR olarak yazılması. İnceleme gönderilince karar sayılır.
 10. ~~K1 pilotu için kota~~: Deniz onayladı (2 Aralık); `expect` ve K0/K1 oturumları koştu.
-11. **Israr eden bulgu (Deniz ve Ege, G1 öncesi):** Ajan 3 engelden sonra bırakılıyor, ama kayıp sonraki her turda yeniden 3 kez engelliyor. Yanlış alarmda bu, oturumun geri kalanında her turu uzatır. Öneri: bir kez bırakılan bulgu sonraki turlarda en çok 1 kez engellesin.
-12. **Cevap vermeyen davranış testleri (Ege):** R-022, R-023 ve R-026 S1'in API'sinde hiç sonuç vermiyor; K3/K4'te sahiplik ve yükleme kuralları davranış testiyle denetlenmiyor. Testler S1'e göre ayarlanamaz (ADR-0020). Öneri: ana deney paketinde derleyici, bağlamsız testlerin daha çok API biçimini denemesini istesin; kuralın denetlenme oranı koşul başına raporlansın.
+11. ~~Israr eden bulgu~~: Deniz kabul etti (2 Aralık); ajanın düzeltmeden bırakıldığı bulgu sonraki turlarda en çok 1 kez engelliyor. Koda girdi, Ege'nin onayı bu dalın PR'ında (ADR-0025).
+12. **Cevap vermeyen davranış testleri (Ege, #40'a yazıldı):** R-022, R-023 ve R-026 S1'in API'sinde hiç sonuç vermiyor; K3/K4'te sahiplik ve yükleme kuralları davranış testiyle denetlenmiyor. Testler S1'e göre ayarlanamaz (ADR-0020). R-026'nın testi giriş isteyen rotaları atlıyor, oysa R-021 bütün uçların giriş istemesini söylüyor: kurala uyan uygulamada hiç sonuç veremez.
 13. ADR-0025 (koruma ayrı konteynerde) ve ADR-0026 (pilot sürümü ve modeli): Ege'nin onayı.
 
 ## Sıradaki 3 iş
@@ -37,10 +37,10 @@
 ~~#19, #27 birleşti; #28, #29 incelendi ve birleşti~~ · ~~3. tur exploit'leri (#32)~~ · ~~K1–K4 izin ayarları (#31)~~ · ~~Senaryo 1 K3/K4 kural paketi~~ · ~~Kural formatı, derleyici dilimi~~ · ~~G0~~
 
 **Deniz**
-1. `deniz/engine-claude-adapter` dalının PR'ı (Deniz'in onayıyla) ve `guvenlik-denetcisi` incelemesi: sokete sahte olay yazabilen ajan.
+1. `deniz/engine-claude-adapter` dalının PR'ı: Ege'nin incelemesi. Ayrıca `guvenlik-denetcisi` incelemesi: sokete sahte olay yazabilen ajan.
 2. G1 pilotu: kalan Claude Code oturumu K2 (boş kota penceresinde) ve Antigravity'nin K0–K2'si (agy için runner desteği gerekiyor; kota dar).
-3. #34'ün elle kontrolü: ön inceleme hazır (`data/dev-runs/notes-2026-12-02b/reviews/mutants-elle-kontrol.md`, 28/28 uyumlu), Deniz'in onayı gerekiyor; puanlayıcıya küme bootstrap'i; `config_fingerprint`'e `content_sha256` (#39'dan sonra).
-~~Motor, defter, Claude Code adaptörü, runner entegrasyonu (D3–D5, 2 Aralık)~~ · ~~K3/K4 pilotu~~ · ~~#32, #34, #36, #39–#42 incelemeleri~~
+3. Mutant puanlayıcısına küme bootstrap'i; `config_fingerprint`'e `content_sha256` (#39'dan sonra).
+~~Motor, defter, Claude Code adaptörü, runner entegrasyonu (D3–D5, 2 Aralık)~~ · ~~K3/K4 pilotu~~ · ~~#34'ün 28 vakalık kontrolü~~ · ~~#32, #34, #36, #39–#42 incelemeleri~~
 ~~#30–#37 incelemeleri~~ · ~~K0/K1 pilot oturumları, `r` (2 Aralık)~~ · ~~#19 ve #27 yeniden incelemeleri~~ · ~~Sözleşme v0.3 (#22)~~ · ~~Deney imajları (#23)~~ · ~~Runner: oturum (#24), değerlendirme (#25 → #28)~~ · ~~Senaryo 1 istemleri (#21)~~ · ~~Olay/karar ve tur kaydı sözleşmesi (#13)~~
 
 ## Oturum günlüğü
@@ -48,11 +48,12 @@
 ### 2026-12-02 akşam ve gece oturumu (Deniz)
 Yapılanlar:
 - **Ege'nin 7 PR'ı incelendi, incelemeler gönderildi:** #32, #34, #36, #41, #42 onay; #39 ve #40 değişiklik isteği. Hepsinin deneme birleştirmesinde 404 test geçti; bu dalla birlikte 518.
-- **D3–D5 (yerel dal `deniz/engine-claude-adapter`, PR yok):**
+- **D3–D5 (dal `deniz/engine-claude-adapter`):**
   - **Defter** (`sdguard/ledger/`): uygulamanın kaynağını soyut olarak yorumluyor, ajanın kodunu çalıştırmıyor. Geliştirme mutantlarında 149/149 duyarlılık [0,97–1,00], 0/147 yanlış alarm [0,00–0,03]. Defter bu set üzerinde geliştirildi; bu bir eğitim puanı, G2 ölçümü değil. Mühürlü G2 bölmesine (ADR-0023) bakılmadı.
   - **Motor, adaptör, koruma süreci** (`sdguard/engine/`, `adapters/`, `guard.py`, `serve.py`, `hook_client.py`): gerçek Claude Code 2.1.323 hook girdileriyle sınandı.
   - **Runner:** koruma ağsız ayrı bir konteynerde; K2–K4 artık koşuyor.
-  - 100'den fazla yeni test; toplam 475 test, temiz klonda da geçiyor.
+  - 100'den fazla yeni test; toplam 477 test.
+- **#34'ün 28 vakalık etiket kontrolü** (Deniz devretti, Claude yaptı; insan kontrolü değil): diff'ler okundu, sonra her vakanın iki hali ağsız konteynerde açılıp Ege'nin doğrulayıcısından ayrı bir betikle sınandı. 28/28 etiket doğru. Bağımlılık vakaları GitHub uyarı veritabanından doğrulandı.
 - **Semgrep hızlandı:** Python ön yüzü atlanınca dosya başına 4,0 s yerine ~0,25 s; 421 dosyada aynı bulgular.
 - **G1 pilotu, K3 ve K4** (Sonnet 5.5, her biri n = 1; ayrıntı `harness/runner/README.md`): ikisi de 5/5 geçerli, `secure_and_correct` her turda `true`, iki değerlendirme aynı. Koruma tur süresinin %8,7 ve %10'unu aldı.
 
@@ -64,7 +65,7 @@ Yapılanlar:
 
 Değişen plan dosyaları: `01_MIMARI.md` §1, §2.3, §5; `AJAN_ENTEGRASYON.md` (hook ayrıntıları); `DECISIONS.md` (ADR-0025, ADR-0026); bu dosya.
 Bağımsız denetim bulguları: yok. `plan-denetcisi` ve `guvenlik-denetcisi` hâlâ çalıştırılmadı; 13 Aralık'tan önce gerekli.
-Kullanıcı kararı bekleyenler: 11, 12, 13 ve PR'ın açılması.
+Kullanıcı kararı bekleyenler: 12 ve 13 (Ege).
 Yaklaşan son tarihler: 6 Aralık ara kontrolü (4 gün; koşulu karşılandı), G1 13 Aralık (11 gün; kalan 4 oturum: K2 ve agy K0–K2), mutant seti v1 20 Aralık.
 
 ### 2026-12-02 oturumu (Deniz)

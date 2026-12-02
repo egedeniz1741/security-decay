@@ -33,6 +33,9 @@ class SessionState(BaseModel):
     turn_start: dict[str, str] = Field(default_factory=dict)
     last: dict[str, str] = Field(default_factory=dict)  # files at the last hook call
     told: list[str] = Field(default_factory=list)  # findings the agent heard of in this turn
+    let_through: list[str] = Field(
+        default_factory=list
+    )  # blocking findings the last turn ended with
     marks: dict[str, Mark] = Field(default_factory=dict)
     owned: list[str] = Field(default_factory=list)  # tables whose rows belong to users
 
