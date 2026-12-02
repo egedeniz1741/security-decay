@@ -30,3 +30,16 @@
 
 1. **Runner (Deniz):** `config_fingerprint` imaj kimliği yerine (ya da yanında) içerik özetini (`content_sha256`) taşısın. Böylece iki makinedeki turlar aynı yazılımı koştuysa aynı parmak izini alır, içerik kayarsa kayıtta hemen görünür. Döküm almak birkaç saniye sürüyor; oturum başına bir kez yeter.
 2. **Ana deneyden önce (Ege):** Ajan imajının apt kaynağı tarihli bir Debian arşivine sabitlensin (snapshot.debian.org) ya da paket sürümleri yazılsın. Ondan sonra bu kontrol G3 öncesi bir kez daha koşulsun, farklı bir günde.
+
+## İki makineyi karşılaştırmak
+
+Deniz'in imajları (rootless podman, 22 Kasım'da kurulmuş) içerikte Ege'ninkilerden farklı çıktı: dosya sayıları 7544 / 7546 ve 5831 / 5836 (#37 incelemesi). Bütün dökümleri paylaşmadan farkı bulmak için:
+
+```bash
+uv run python -m harness.runner.image_manifest digest <döküm.json> > digest.txt                 # herkes kendi dökümünde
+diff digest-ege.txt digest-deniz.txt                                                              # farklı satırlar: farklı klasörler
+uv run python -m harness.runner.image_manifest digest <döküm.json> --under /farklı/klasör         # o klasörün dosya satırları
+```
+
+- `digest` her paket listesi için ve 3 seviyeye kadar her klasör için kısa bir özet basar. Ayrıca `content_sha256`'yı güncel dışlama listesiyle yeniden hesaplar; böylece eski dökümler de karşılaştırılabilir.
+- Dosya satırlarında yalnızca yazılımın kendi dosyalarının özetleri var. Bu dosyalarda sır yok.
