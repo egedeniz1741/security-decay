@@ -1,0 +1,8 @@
+{
+  "_doc": "K2: K1's rule file and the generic Semgrep hook. Refused by the runner until the adapter brings the hook (D4).",
+  "workspace_files": {
+    "claude-code": {"CLAUDE.md": "harness/rules/security-rules.md"},
+    "antigravity": {"AGENTS.md": "harness/rules/security-rules.md"}
+  },
+  "needs_adapter": true
+}

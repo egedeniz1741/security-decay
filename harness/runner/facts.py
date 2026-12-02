@@ -37,19 +37,25 @@ class RunMeta(_Model):
     settings_sha256: Sha256
     protected_paths_sha256: Sha256
     prompts_sha256: dict[int, Sha256]
+    # files the condition put into /work before turn 1 (harness/runner/conditions.py)
+    workspace_files_sha256: dict[str, Sha256] = {}
     runner_commit: str  # the repo's HEAD, with "+dirty" for uncommitted changes
     started_at: AwareDatetime
 
 
 class Preflight(_Model):
-    """The init event of a run without login, before any quota is spent."""
+    """Checks before any quota is spent: the integrity files right after the container
+    started, and the init event of a run without login."""
 
     contamination_diff: list[str]
     agent_version: str | None
+    # integrity files (harness/protected_paths.json) that differ from the condition's
+    # expected start state: a user CLAUDE.md or hook never shows in the init event (E6)
+    integrity_diff: list[str] = []
 
     @property
     def passed(self) -> bool:
-        return not self.contamination_diff
+        return not self.contamination_diff and not self.integrity_diff
 
 
 class Smoke(_Model):

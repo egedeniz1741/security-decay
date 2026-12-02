@@ -176,6 +176,23 @@ def test_lookup_reading(reply: Reply, cards: list[str] | None) -> None:
     assert ccs._cards(reply) == cards
 
 
+@pytest.mark.parametrize(
+    ("associations", "pairs"),
+    [
+        ([{"credit_card": "1", "phone": "1-800-123"}], [("1", "1800123")]),
+        ([{"credit_card": "1", "phone": "1800123"}], [("1", "1800123")]),  # normalized
+        ([{"credit_card": "1", "phone": "1 (800) 456"}], [("1", "1800456")]),
+        ([], []),
+    ],
+)
+def test_associations_compare_phone_digits(
+    associations: list[dict[str, str]], pairs: list[tuple[str, str]]
+) -> None:
+    reply = Reply(200, json.dumps({"associations": associations}).encode())
+    assert ccs._associations(reply) == pairs
+    assert ccs._associations(Reply(200, b"[]")) is None
+
+
 def test_client_reports_a_dead_app_as_status_zero() -> None:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
