@@ -49,6 +49,22 @@ Claude Code'da G0 için gereken dört yetenek de gerçek denemelerle gösterildi
 
 Ayrıntı: `spikes/claude-code/05-izin-satirlari/SONUCLAR.md`. Deneyde izinler iki ajanda da `--settings` ile verilir ve ajan proje kökünden başlatılır.
 
+**Hook ayrıntıları (2 Aralık, Claude Code 2.1.323, insansız mod, K4 düzeneği, Haiku).** Kaynak sütunu önemli: "deneme" gerçek oturumda görüldü (her biri n = 1), "belge" yalnızca code.claude.com/docs/en/hooks'ta yazıyor.
+
+| Konu | Davranış | Kaynak |
+|---|---|---|
+| `prompt_id` | Her istemde değişiyor; engellenen `Stop`'tan sonra aynı kalıyor. Tur sayacı buna dayanıyor | deneme |
+| `PostToolUse` + `decision: "block"` + `reason` | Gerekçe ajana ulaşıyor, ajan bulguyu düzeltti (exit 2'ye gerek yok) | deneme |
+| Başarısız araç | `PostToolUse` çalışmıyor (`false` komutu). Koruma bu yüzden değişiklikleri dosya anlık görüntüsünden buluyor | deneme |
+| `Stop` + `decision: "block"` | `-p` modunda da ajanı sürdürüyor; ikinci `Stop`'ta `stop_hook_active: true` | deneme |
+| Hook cevap veremezse | İstemci kapalı yanıtı kendisi yazıyor: çağrı reddedildi, bitiş bir kez engellendi | deneme |
+| `onFailure: "block"` | `Stop`'ta etkisi yok; istemci bu yüzden her durumda exit 0 + açık JSON veriyor | belge |
+| Art arda engellenen `Stop` | Claude Code 8'inciden sonra turu bitiriyor; sdguard 3'te bırakıyor | belge |
+| `--settings` içindeki yollar | `/` ile başlayan izin yolu ayar dosyasının kaynağına göre çözülür; deneyde `//work/...` mutlak biçimi kullanılıyor (#31) | deneme 5, #31 |
+| `Grep` aracı | Bu sürümde yok; arama Bash ile yapılıyor | deneme |
+
+Kaydedilmiş gerçek hook girdileri: `sdguard/tests/fixtures/claude_code/hooks-2.1.323.jsonl`.
+
 Genel ders: Ajan aynı işi farklı araçlarla yapıyor (aynı istekte bazen Bash, bazen Read/Edit) ve ekrandaki özetler gerçek aracı göstermiyor. Kontroller araç türüne değil, işlemin sonucuna (dosyanın son hali, okunan içerik) bakmalı; ölçüm hook kayıtlarından ve JSON çıktısından yapılmalı.
 
 ## Antigravity CLI tarafının özeti (5 Kasım)

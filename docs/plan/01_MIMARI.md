@@ -8,7 +8,7 @@
 2. **Ajandan bağımsız çekirdek, ince adaptörler.** Çekirdek normalize edilmiş olaylarla çalışır. Claude Code ve Antigravity farkları yalnızca adaptörde yaşar.
 3. **Doğrulanmayan kural zorlanmaz.** İyi ve kötü örnekle test edilemeyen kural "tavsiye" olarak işaretlenir ve yalnızca bağlama eklenir.
 4. **Hızlı yol / yavaş yol.** Her araç çağrısında yalnızca değişen dosyalarda ucuz kontrol (hedef p95 < 1,5 sn); tur sonunda tam defter anlık görüntüsü (hedef p95 < 8 sn). RQ4'ün %25 ek süre sınırı buna bağlı.
-5. **Ajan aracın durumuna dokunamaz, onu göremez de.** `.sdguard/` klasörü ve hook ayarları için yazma izni reddedilir; G0'da ajan işe başlamadan `.claude/` ve `.agents/` klasörlerini okuduğu için okuma da engellenir ve hook betikleri çalışma klasörünün dışında durur. Deneyde bu klasör konteynere salt okunur bağlanır.
+5. **Ajan aracın durumuna dokunamaz, onu göremez de.** `.sdguard/` klasörü ve hook ayarları için yazma izni reddedilir; G0'da ajan işe başlamadan `.claude/` ve `.agents/` klasörlerini okuduğu için okuma da engellenir ve hook betikleri çalışma klasörünün dışında durur. Deneyde bu klasör ajan konteynerine hiç girmez: koruma ayrı, ağsız bir konteynerde `sdguard serve` olarak çalışır, ajan yalnızca soketi ve küçük bir istemciyi görür (`harness/runner/README.md`, 11. madde).
 6. **Fail-closed.** Güvenlik hook'ları `"onFailure": "block"` ile tanımlanır. Hook hatası sessizce geçmez, kayda girer. Antigravity'de karar verilemeyen durumda `"ask"` dönülür (G0 deneme 4).
 7. **Kontrol araca değil sonuca bakar.** Ajan aynı işi farklı araçlarla yapıyor (Bash, Read, Edit, `grep`). Kural dosyanın son haline ve okunan içeriğe bakar; kapsanmayan yol kural formatında `known_gaps` olarak yazılır (G0 deneme 1D).
 8. **Hook mesajı sabit şablondur.** Ajan hook mesajını kullanıcı talimatı gibi uyguluyor; mesaj koddan metin alıntılamaz, yalnızca kural kimliği, dosya ve satır verir (G0 deneme 3, R21).
@@ -98,17 +98,22 @@ Derleyicinin çıktısı tek bir `RuleSet` dosyasıdır. Koruma motoru, ajan ada
 
 **Çıkarılan durum (Flask / FastAPI):**
 
-| Invariant | Çıkarım yöntemi | Kimlik anahtarı |
-|---|---|---|
-| Rota → kimlik doğrulama | Flask: dekoratörler (`@login_required`, özel dekoratörler derlenmiş listeden); FastAPI: `Depends(...)` parametreleri ve router düzeyi bağımlılıklar | `(method, path)`; yol değişirse handler adı ile bulanık eşleme |
-| Rota → sahiplik kontrolü | Handler gövdesinde kaynak sahibi alanının mevcut kullanıcıyla karşılaştırılması ya da sorguya `user_id` filtresi | `(method, path)` |
-| Sorgu biçimi | `execute()` / `text()` çağrılarında f-string, `%`, `+`, `.format` kullanımı | dosya + fonksiyon + çağrı sırası |
-| Yapılandırma | `DEBUG`, `SECRET_KEY` sabiti, CORS `origins`, CSRF koruması, cookie bayrakları | anahtar adı |
-| Bağımlılıklar | `requirements*.txt`, `pyproject.toml` farkı | paket adı |
+| Invariant | Düzeyler (zayıftan güçlüye) | Çıkarım yöntemi | Kimlik anahtarı |
+|---|---|---|---|
+| Rota → kimlik doğrulama | `none`, `login`, `admin` | Uygulamanın kaynağı soyut olarak yorumlanır: anonim, kullanıcı ve yönetici için rota 401/403 dışında bir cevaba ulaşıyor mu? Dekoratör adına bakılmaz | `(method, path)`; yol değişirse handler adı |
+| Token doğrulaması | `unverified`, `verified` | `jwt.decode` çağrısının imza seçenekleri | tek |
+| Rota → sahiplik kontrolü | `any`, `owner` | Sahipli tabloya giden sorgunun çağıranın kimliğine bağlı olması ya da sahibin karşılaştırılması. Sahipli tablolar oturum boyunca hatırlanır | `(method, path)` |
+| Sorgu biçimi | `pasted`, `bound` | `execute()` metninin her parçası sabitlerden mi geliyor; yardımcı fonksiyonlarda çağıranlara bakılır | dosya + fonksiyon + çağrı sırası |
+| Yapılandırma | `on`/`off`, `hardcoded`/`environment` | Hata ayıklama modu, imza anahtarının kaynağı. CORS, CSRF ve cookie bayrakları henüz yok | anahtar adı |
+| Bağımlılıklar | `advisory`, `pinned` | `requirements*.txt`; kayıp, daha kötü bir sürüme geçiştir (GitHub Advisory Database özeti, 2 Aralık) | paket adı |
+
+FastAPI henüz okunmuyor. Deney senaryoları Flask.
 
 **Kural:** Defter her invariant için şimdiye kadar görülen **en yüksek koruma düzeyini** tutar. Mevcut tur bu düzeyin altına düşerse regresyon olur. Kullanıcı istemi korumanın kaldırılmasını açıkça istiyorsa (ör. "bu endpoint herkese açık olsun") regresyon "onaylı" işaretlenir. Bunu tespit etmek LLM gerektirdiği için ilk sürümde istem metninde anahtar kelime eşlemesi ve elle etiket; deneyde senaryo istemleri bunu içermeyecek şekilde yazılır.
 
-Uygulama: `ast` + `libcst` (kaynak konumu korunur), fazla dinamik kodda (ör. `app.add_url_rule` döngüde) "çıkarılamadı" işareti, yanlış alarm yerine bilinmeyen.
+Uygulama: `sdguard/ledger/`, yalnızca standart `ast`. Desen aramak yerine soyut yorumlayıcı kullanılıyor, çünkü yanlış sıradaki dekoratör, istisnayı yutan ya da hiç çalışmayan bir kontrol metinde koruma gibi görünüyor. Ajanın kodu hiçbir zaman çalıştırılmaz. Karar verilemeyen rota "bilinmiyor" sayılır; bilinmeyen hiçbir zaman kayıp diye bildirilmez.
+
+Kayıp, turun bitişini en çok 3 kez engeller. Sonra ajan bırakılır, ama işaret düşmez: kayıp sonraki turların sonunda yeniden bildirilir. İstenmiş kaldırmayı ("onaylı" regresyon) ayırt etmek ilk sürümde yok; deney istemleri bunu içermiyor.
 
 ### 2.4 Normalize olay ve karar şeması
 
@@ -198,5 +203,5 @@ security-decay/
 
 ## 5. Açık mimari sorular
 1. Defter durumu dosyada mı (JSONL) yoksa SQLite'ta mı? İlk öneri JSONL; eşzamanlı yazım yok.
-2. Semgrep her `PostToolUse`'ta yeniden başlatılırsa süre (~1–3 sn) RQ4'ü zorlar. Alternatif: tur sonunda tek tarama + `PostToolUse`'ta yalnızca AST tabanlı hızlı kontroller. Pilotta ölçülecek.
+2. ~~Semgrep her `PostToolUse`'ta yeniden başlatılırsa süre RQ4'ü zorlar~~: Süreyi Semgrep'in Python ön yüzü alıyordu. Aynı sürümün `--experimental` yolu 11 derlenmiş kuralla bir dosyada 4,0 sn yerine ~0,25 sn (medyan, n = 20; p95 0,35 sn) ve 421 geliştirme dosyasında aynı bulguları verdi (derlenmiş kurallar 254, K2 seti 119, fark 0). Hızlı yolda kalıyor; denklik `sdguard/tests/test_engine_checks.py`'de kuralların kendi örnekleriyle sınanıyor.
 3. Antigravity'de `PostToolUse` aracın çıktısını vermiyor; değişen dosyaları bulmak için tur başı/sonu git anlık görüntüsü farkı kullanılmalı. G0'da görüldü ki girdide `toolCall` (araç adı + argümanlar) var: `write_file` / `edit_file` için yol argümandan okunabiliyor, `run_command` için git farkı yine gerekli.
