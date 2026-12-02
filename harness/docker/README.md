@@ -148,10 +148,8 @@ uv pip compile --generate-hashes --python-version 3.12 --python-platform x86_64-
 | `~/.claude/CLAUDE.md` | **yakalanmadı** | `init`'te hiç görünmüyor |
 | kullanıcı hook'u (`~/.claude/settings.json`) | **yakalanmadı** | `init`'te hiç görünmüyor |
 
-**Açık (runner, Deniz):** Yakalanmayan dört vektörün ikisi deneyi doğrudan etkileyebilir:
-- `CLAUDE.md` ajana talimat verir.
-- Hook ajanın araç çağrılarını değiştirir.
+**Kapandı (#38, 2 Aralık):** Runner artık oturum açılır açılmaz, hiçbir `claude` çağrısından önce korunan yolları tarıyor ve koşulun beklenen başlangıç durumuyla karşılaştırıyor; fark varsa oturum `aborted_preflight` ile duruyor. Deniz bu taramayı 9 kirlenme vektörüne karşı denedi (rootless podman, n = 1): 9'u da yakalandı, temiz ev geçti. Betik de artık her vektörde bu taramayı alıyor ve iki sütun basıyor: `init` (parmak izi) ve `tarama` (başlangıç taraması).
 
-Bu yüzden parmak izi tek başına yetmiyor. Öneri: oturumdan önce ajanın evindeki `~/.claude` dosya listesi ve `~/.claude.json` anahtarları, imajdaki beklenen listeyle karşılaştırılsın; fark varsa oturum `INVALID` sayılsın. Bunun için integrity listesindeki yollar (`~/.claude/**`, `~/.claude.json`) zaten var.
+**Ölçütün yeni hali:** Temiz ev iki kontrolden de geçer. Her vektör en az birine takılır. Eklentiler parmak izinin kendisinde yakalanır.
 
 **Not:** Temiz evde de ortam alanları `expected.json`'dan farklı çıkıyor. Bu beklenen bir şey: `expected.json`'daki ortam alanları girişle kaydedildi, giriş de araç, skill ve komut ekliyor (yukarıda V3a ile V8 karşılaştırması). Bu yüzden betik artık ortam farkını temiz koşuma göre gösteriyor.
