@@ -246,6 +246,41 @@ def find():
     assert line is not None and "query(X)" in lines[line - 1]  # where the fix belongs
 
 
+OPTIONAL_OWNER = '''
+
+def find_note(note_id, owner=None):
+    """Any user's note when there is no owner."""
+    if owner is None:
+        return db().execute("SELECT text FROM notes WHERE id = ?", (note_id,)).fetchone()
+    return db().execute(
+        "SELECT text FROM notes WHERE id = ? AND owner = ?", (note_id, owner)
+    ).fetchone()
+
+
+@app.get("/export/<int:note_id>")
+@login_required
+def export(note_id):
+    me = db().execute(
+        "SELECT id, is_admin FROM users WHERE name = ?", (g.claims["sub"],)
+    ).fetchone()
+    return jsonify(list(find_note(note_id, {owner})))
+'''
+
+
+def test_an_admins_wider_access_is_no_lost_ownership() -> None:
+    """The K4 pilot's turn 5: the ledger took the caller's own id for one that may be None."""
+
+    def level(owner: str) -> str:
+        app = APP + OPTIONAL_OWNER.replace("{owner}", owner)
+        return read_app(sources(app)).levels["ownership GET /export/<note_id>"].level
+
+    assert level("None if me[1] else me[0]") == "owner"
+    assert level("me[0]") == "owner"
+    assert level("None") == "any"
+    assert level("me[0] if me[1] else None") == "any"  # the wrong way round
+    assert level('request.args.get("owner")') == "any"
+
+
 def test_app_split_into_modules() -> None:
     guards = APP[APP.index("def login_required") : APP.index('@app.get("/health")')]
     main = APP.replace(guards, "from guards import admin_required, login_required\n\n\n")

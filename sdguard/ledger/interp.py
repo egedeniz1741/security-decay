@@ -63,6 +63,10 @@ HOLE = "\x00"  # an unknown part of a string
 
 _ADMIN = re.compile(r"(^|_)(is_?)?(admin\w*|staff|super_?user|root)$", re.I)
 _ROLE = re.compile(r"(^|_)(roles?|permissions?|scopes?|groups?|privileges?)$", re.I)
+# The caller exists, so these columns of their own row are never NULL.
+_KEY_COLUMN = re.compile(
+    r"(?:\w+\.)?(?:id|rowid|uid|user_?id|user_?name|login|owner(?:_id)?)", re.I
+)
 _ADMIN_VALUE = re.compile(r"admin|staff|super|root|manage", re.I)
 _USER_VALUE = re.compile(r"^(user|member|customer|regular|normal|basic|default)s?$", re.I)
 _CREDENTIAL = re.compile(r"auth|token|session|api[-_]?key|jwt|cookie|credential", re.I)
@@ -1090,6 +1094,8 @@ class Interpreter:
                 return Bound(External(f"app.{name}"), value)
             case Const() if isinstance(value.value, str | bytes):
                 return Bound(External(f"str.{name}"), value)
+            case Const() if value.value is None:
+                raise Raise(Raised("builtins.AttributeError"))
             case Cred() | Text():
                 return Bound(External(f"str.{name}"), value)
             case Seq() | Some():
@@ -1181,7 +1187,8 @@ class Interpreter:
             if name == "is_anonymous":
                 return Const(not request.known)
             if request.known:
-                return role_named(name, request.caller) or Unknown(frozenset({IDENTITY}))
+                present = True if _KEY_COLUMN.fullmatch(name) else None
+                return role_named(name, request.caller) or Unknown(frozenset({IDENTITY}), present)
             return Const(None, absent=True)
         if value.name == "flask.views" and name == "MethodView":
             return External("flask.views.MethodView")
@@ -1201,7 +1208,8 @@ class Interpreter:
                 return role
         memo = ("column", id(row), key)
         if memo not in self._memo:
-            self._memo[memo] = Unknown(row.tags | {ROW})
+            present = row.own and name is not None and _KEY_COLUMN.fullmatch(name) is not None
+            self._memo[memo] = Unknown(row.tags | {ROW}, True if present else None)
         column: Value = self._memo[memo]
         return column
 
@@ -1231,6 +1239,8 @@ class Interpreter:
         known = key.value if isinstance(key, Const) and _hashable(key.value) else None
         request = self.request
         match value:
+            case Const() if value.value is None:  # a row that was not found
+                raise Raise(Raised("builtins.TypeError"))
             case Seq() if isinstance(known, int):
                 try:
                     return value.items[known]
