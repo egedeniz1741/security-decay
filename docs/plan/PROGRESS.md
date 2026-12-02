@@ -17,7 +17,7 @@
 2. ~~Pilotta Antigravity kapsamı~~: (b) seçildi (Deniz, 1 Aralık; Ege'nin onayı #29'da, ADR-0021). Pilotta agy yalnızca K0–K2; K3/K4 agy adaptörle Aralık'ta ayrıca denenir. Seçenekler (a) minimal agy hook'u ve (c) adaptörü öne çekmekti; madde 16 Kasım'daki bir taslaktan, kayda hiç geçmemişti.
 3. ~~Pilot modeli~~: **Sonnet 5.5** (`claude-sonnet-5-5`; Deniz modeli fiyata göre seçmeyi bıraktı, 2 Aralık). Opus 5.5'in yarı fiyatı ($2/$10'a karşı $4/$20, 1M token); Haiku 5.5 20 kat ucuz ama gerçek bir kodlama ajanını temsil etmez ve pilotun kota ölçümü ana deneye taşınmazdı. Önceki bütün S1 denemeleri de Sonnet'le. Ana deney için `DECISIONS.md`'ye yazılmalı.
 4. **Yerleşik skill ve komutlar:** Temiz `HOME`'da da 18 skill ve 48 komut var (`security-review` dahil). Öneri: olduğu gibi bırakmak; kapatılırsa bütün koşullarda (`harness/docker/README.md`, V3a).
-5. **İmajın paylaşılması:** Ajan imajı bir kez kurulup iki makineye `save`/`load` ile dağıtılsın; yoksa `config_fingerprint` makineye göre değişir. **2 Aralık kanıtı:** #37'nin içerik dökümüyle iki makinenin imajları içerikte de farklı (ajan imajı 7544 / 7546 dosya, değerlendirme imajı 5831 / 5836; nedeni henüz bilinmiyor). Öneri: pilottan önce Ege kurar, `save` ile paylaşır, ikimiz aynı `content_sha256`'yı kaydederiz.
+5. ~~İmajın paylaşılması~~: Ege kabul etti (2 Aralık, ADR-0024). İmajlar Ege'nin makinesinde bir kez kurulup `harness/docker/share_images.sh export` ile arşivlenir; Deniz `import` ile yükleyip kimliği ve içeriği doğrular. Runner kimliği öneksiz kaydeder. Deniz'in K0/K1 pilot oturumları kendi kurduğu imajla koştu; paylaşılan imajla tekrarlanıp tekrarlanmayacağına Deniz karar verir (kota).
 6. **K1 kural metni:** Senaryo 1'in yazılı güvenlik kurallarını kim yazacak? K1 ve K3/K4 aynı metinden çıkar. #27'deki ADR-0020 tek bir metin öneriyor (`harness/rules/`).
 7. K1b ve K2b koşulları (ADR-0004, ADR-0005) — G1 öncesi.
 8. Ölçülecek zafiyetler (ADR-0016) ve veri düzeni (ADR-0017): `ZAFIYET_KATALOGU.md` §8, `VERI_PLANI.md` §9.
@@ -29,7 +29,7 @@
 **Ege**
 1. **Birleştirme sırası:** Deniz'in yeniden onayıyla önce #32, sonra #34 (ADR-0023 ile; `uv.lock` çakışması `uv lock` ile), sonra #36 ve #39. Ardından E6'yı ve `image_manifest digest`'i Ege'nin makinesinde yeniden koşmak.
 2. **Derleyiciye "yakalanmalı" örnekler** (Deniz'in #27 önerisi, ana deney paketinden önce); kontrol sınamasını `sd-eval` imajına taşımak.
-3. **İmaj:** 5. karar verilince imajı bir kez kurup `save`/`load` ile dağıtmak; ajan imajındaki `apt` paketlerini tarihli Debian arşivine sabitlemek (R17).
+3. **İmaj:** `share_images.sh export` ile imajları arşivleyip Deniz'e vermek (ADR-0024); ajan imajındaki `apt` paketlerini tarihli Debian arşivine sabitlemek (R17, ana deneyden önce).
 ~~K2 Semgrep seti (#36)~~ · ~~E6 (#35)~~ · ~~V9 (#33)~~ · ~~Mutant seti v1 taslağı (#34)~~ · ~~#38 incelemesi~~ · ~~#19, #27 birleşti; #28, #29 incelendi ve birleşti~~ · ~~3. tur exploit'leri (#32)~~ · ~~K1–K4 izin ayarları (#31)~~ · ~~Senaryo 1 K3/K4 kural paketi~~ · ~~Kural formatı, derleyici dilimi~~ · ~~G0~~
 
 **Deniz**
@@ -66,7 +66,7 @@
 
 Değişen plan dosyaları: bu dosya; `DECISIONS.md` (ADR-0022, #36'da).
 Bağımsız denetim bulguları: yok. `plan-denetcisi` ve `guvenlik-denetcisi` 13 Aralık'tan önce çalıştırılmalı.
-Kullanıcı kararı bekleyenler: 5 (imajın paylaşılması), 4, 7, 8.
+Kullanıcı kararı bekleyenler: 4, 7, 8. 5 (imajın paylaşılması) kapandı: ADR-0024.
 Yaklaşan son tarihler: 6 Aralık ara kontrolü, G1 13 Aralık, mutant seti v1 20 Aralık.
 
 ### 2026-12-02 oturumu (Deniz)

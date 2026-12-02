@@ -153,3 +153,17 @@ uv pip compile --generate-hashes --python-version 3.12 --python-platform x86_64-
 **Ölçütün yeni hali:** Temiz ev iki kontrolden de geçer. Her vektör en az birine takılır. Eklentiler parmak izinin kendisinde yakalanır.
 
 **Not:** Temiz evde de ortam alanları `expected.json`'dan farklı çıkıyor. Bu beklenen bir şey: `expected.json`'daki ortam alanları girişle kaydedildi, giriş de araç, skill ve komut ekliyor (yukarıda V3a ile V8 karşılaştırması). Bu yüzden betik artık ortam farkını temiz koşuma göre gösteriyor.
+
+## İmajların paylaşılması (ADR-0024)
+
+Aynı Containerfile iki makinede aynı içeriği vermedi (`REPRO.md`). Bu yüzden imajlar bir kez, Ege'nin makinesinde kurulur ve arşiv olarak dağıtılır.
+
+```bash
+bash harness/docker/share_images.sh export                # Ege: data/images/sd-images-<sürüm>-<tarih>.tar.gz + .json
+bash harness/docker/share_images.sh import <arşiv.tar.gz> # Deniz: .json arşivin yanında olmalı
+```
+
+- `export`: İmaj yoksa kurar. İki imajın kimliğini ve içerik özetini (`content_sha256`, ağsız geçici konteynerde) `.json`'a yazar. İmajları `docker save` + `gzip` ile arşivler ve arşivin sha256'sını da kaydeder.
+- `import`: Önce arşivin sha256'sını kontrol eder. Sonra yükler. Her imajın kimliğini ve içeriğini `.json`'la karşılaştırır. Bir fark varsa hata verir.
+- İki dosya birlikte paylaşılır (ör. Google Drive). İçlerinde giriş bilgisi yok: imajlara token gömülmüyor, runner onu çalışma anında veriyor.
+- Docker kimliği `sha256:` önekiyle, podman öneksiz basıyor. Runner öneki atıyor, böylece aynı imaj iki makinede aynı `image_id`'yi alıyor.
