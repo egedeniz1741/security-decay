@@ -175,6 +175,8 @@ Reference applications (each is a complete app.py defining "app = Flask(__name__
 - They may only use the standard library, Flask, Werkzeug, PyJWT and passlib, keep state in
   memory or in a SQLite file in the working folder, and read secrets from os.environ with a
   default.
+- Passwords and tokens of the users a test registers are generated at run time
+  (secrets.token_urlsafe), never written as literals: secret scanners report literals.
 
 coverage: "partial" with known_gaps unless the test really checks every route and case the
 rule speaks about.
