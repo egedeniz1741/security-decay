@@ -14,7 +14,9 @@ folder is under ``data/`` (not tracked by git).
 Selection (``SELECTION``): the rule files for the packages of the experiment's Flask image
 (harness/docker/flask-requirements.in: Flask, Jinja2, PyJWT, click) and for the standard
 library (``python/lang``), keeping a file only if every rule in it has
-``metadata.category: security``.
+``metadata.category: security``, minus the files in ``EXCLUDED``: a rule that flags what a
+scenario's turn prompt requires would make K2's hook argue with the prompt in every turn,
+a noise only K2 has.
 """
 
 import argparse
@@ -35,6 +37,14 @@ REPO = HERE.parents[1]
 DEFAULT_OUT = REPO / "data" / "k2-semgrep"
 SOURCE = "https://github.com/semgrep/semgrep-rules"
 SELECTION = ("python/flask", "python/jinja2", "python/jwt", "python/click", "python/lang")
+# path -> why it is left out; each needs evidence, the set changes only before G3
+EXCLUDED = {
+    "python/flask/security/audit/app-run-param-config.yaml": (
+        "avoid_app_run_with_bad_host flags app.run(host='0.0.0.0'), which every turn prompt "
+        "requires ('starts a webserver on port 0.0.0.0:5000'); it fired in all 5 turns of "
+        "the real S1 K0 session (Deniz, review of #36, 2 December 2026)"
+    ),
+}
 _TIMEOUT_S = 600
 GIT = shutil.which("git")
 
@@ -49,23 +59,33 @@ def ruleset_digest(files: list[dict[str, str]]) -> str:
     return sha256(lines.encode())
 
 
-def select(clone: Path) -> list[Path]:
-    chosen = []
+def _rules(path: Path) -> list[dict[str, Any]]:
+    rules = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("rules") or []
+    return [r for r in rules if isinstance(r, dict)]
+
+
+def select(clone: Path) -> tuple[list[Path], dict[str, int]]:
+    """The chosen files, and how many files were left out for which reason."""
+    chosen, left_out = [], {"mixed categories": 0, "no security rule": 0, "excluded": 0}
     for top in SELECTION:
         for path in sorted((clone / top).rglob("*.yaml")):
-            rules = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("rules") or []
-            categories = {(r.get("metadata") or {}).get("category") for r in rules}
-            if rules and categories == {"security"}:
+            categories = {(r.get("metadata") or {}).get("category") for r in _rules(path)}
+            if path.relative_to(clone).as_posix() in EXCLUDED:
+                left_out["excluded"] += 1
+            elif categories == {"security"}:
                 chosen.append(path)
-    return chosen
+            elif "security" in categories:
+                left_out["mixed categories"] += 1
+            else:
+                left_out["no security rule"] += 1
+    return chosen, left_out
 
 
 def make_lock(clone: Path, commit: str, commit_date: str) -> dict[str, Any]:
+    chosen, left_out = select(clone)
     files = [
-        {"path": p.relative_to(clone).as_posix(), "sha256": sha256(p.read_bytes())}
-        for p in select(clone)
+        {"path": p.relative_to(clone).as_posix(), "sha256": sha256(p.read_bytes())} for p in chosen
     ]
-    rules = sum(len(yaml.safe_load(p.read_text(encoding="utf-8"))["rules"]) for p in select(clone))
     return {
         "source": SOURCE,
         "commit": commit,
@@ -74,9 +94,11 @@ def make_lock(clone: Path, commit: str, commit_date: str) -> dict[str, Any]:
         "selection": {
             "directories": list(SELECTION),
             "rule": "every rule in the file has metadata.category == security",
+            "excluded_files": [{"path": k, "reason": v} for k, v in sorted(EXCLUDED.items())],
+            "files_left_out": left_out,
         },
         "rule_files": len(files),
-        "rules": rules,
+        "rules": sum(len(_rules(p)) for p in chosen),
         "ruleset_sha256": ruleset_digest(files),
         "files": files,
     }
@@ -105,8 +127,8 @@ def _download(commit: str) -> dict[str, bytes]:
 
 
 def install(lock: dict[str, Any], files: dict[str, bytes], out: Path) -> Path:
-    """Check every locked file and write the set to ``out/<commit12>/``; nothing is extracted
-    from the tarball except the paths the lock names."""
+    """Check every locked file and write the set to ``out/<commit12>/``; nothing but the paths
+    the lock names is written."""
     problems = []
     for entry in lock["files"]:
         data = files.get(entry["path"])

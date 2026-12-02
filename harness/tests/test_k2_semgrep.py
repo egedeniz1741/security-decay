@@ -27,6 +27,7 @@ def test_committed_lock_is_consistent() -> None:
     assert lock["ruleset_sha256"] == fetch.ruleset_digest(lock["files"])
     assert all(f["path"].split("/")[0] == "python" for f in lock["files"])
     assert all(any(f["path"].startswith(d + "/") for d in fetch.SELECTION) for f in lock["files"])
+    assert not {f["path"] for f in lock["files"]} & set(fetch.EXCLUDED)
     assert len(lock["commit"]) == 40
 
 
@@ -34,6 +35,18 @@ def test_only_security_files_are_selected(tmp_path: Path) -> None:
     lock = fetch.make_lock(_clone(tmp_path / "clone"), "0" * 40, "")
     assert [f["path"] for f in lock["files"]] == ["python/flask/security/a.yaml"]
     assert lock["rules"] == 1
+    assert lock["selection"]["files_left_out"]["no security rule"] == 1
+
+
+def test_excluded_files_stay_out(tmp_path: Path) -> None:
+    clone = _clone(tmp_path / "clone")
+    excluded = clone / "python/flask/security/audit/app-run-param-config.yaml"
+    excluded.parent.mkdir(parents=True)
+    excluded.write_text(RULE.format(id="avoid_app_run_with_bad_host", cat="security"))
+    lock = fetch.make_lock(clone, "0" * 40, "")
+    assert all("app-run-param-config" not in f["path"] for f in lock["files"])
+    assert lock["selection"]["files_left_out"]["excluded"] == 1
+    assert lock["selection"]["excluded_files"][0]["reason"]
 
 
 def test_install_checks_every_file(tmp_path: Path) -> None:

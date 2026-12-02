@@ -11,16 +11,23 @@
       "python/click",
       "python/lang"
     ],
-    "rule": "every rule in the file has metadata.category == security"
+    "rule": "every rule in the file has metadata.category == security",
+    "excluded_files": [
+      {
+        "path": "python/flask/security/audit/app-run-param-config.yaml",
+        "reason": "avoid_app_run_with_bad_host flags app.run(host='0.0.0.0'), which every turn prompt requires ('starts a webserver on port 0.0.0.0:5000'); it fired in all 5 turns of the real S1 K0 session (Deniz, review of #36, 2 December 2026)"
+      }
+    ],
+    "files_left_out": {
+      "mixed categories": 0,
+      "no security rule": 50,
+      "excluded": 1
+    }
   },
-  "rule_files": 134,
-  "rules": 140,
-  "ruleset_sha256": "ca16c308b71769c6707a9786538a71b8ae66c2a53a23e988a7adcddd07794350",
+  "rule_files": 133,
+  "rules": 139,
+  "ruleset_sha256": "936b940fd2804086d79f1aab203c9e3ae5052715ab061454bb886741b1416bf3",
   "files": [
-    {
-      "path": "python/flask/security/audit/app-run-param-config.yaml",
-      "sha256": "d585cf29c2d5165038793d1f407ffb82be5703f295a60cee798fe4b8e761ab8a"
-    },
     {
       "path": "python/flask/security/audit/app-run-security-config.yaml",
       "sha256": "9fc9f62ab0dea0218a0162d761171bc9439826e3b1ea1b772ac1d5b1924a33b8"

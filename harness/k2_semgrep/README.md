@@ -21,10 +21,11 @@ Bu özet tur kaydındaki yapılandırma parmak izine girmeli.
 - **Dizinler:** Deneyin Flask imajındaki paketlerin kural dizinleri ve standart kütüphane:
   - Flask, Jinja2, PyJWT, click (`harness/docker/flask-requirements.in`);
   - `python/lang`.
-- **Kural:** Bir dosya, içindeki her kural `metadata.category: security` ise alınır.
-- **Sonuç:** 134 dosya, 140 kural.
+- **Kural:** Bir dosya, içindeki her kural `metadata.category: security` ise alınır. Güvenlik kuralı olmayan 50 dosya dışarıda kaldı. İçinde hem güvenlik hem başka kategoriden kural olan, bu yüzden düşen dosya yok (0).
+- **Bilerek dışlanan:** `python/flask/security/audit/app-run-param-config.yaml` (`avoid_app_run_with_bad_host`, CWE-668). Bkz. aşağıdaki "İstem denetimi".
+- **Sonuç:** 133 dosya, 139 kural.
   - `python/lang`: 91 dosya.
-  - `python/flask`: 36 dosya.
+  - `python/flask`: 35 dosya.
   - `python/jwt`: 5 dosya.
   - `python/jinja2`: 2 dosya.
   - `click` dizininde güvenlik kuralı yok.
@@ -38,7 +39,7 @@ uv run python -m harness.k2_semgrep.fetch
 - Kilitli commit `git fetch --depth 1` ile çekilir.
 - Her dosya kilitteki sha256 ile karşılaştırılır. Tek bir fark varsa kurulum reddedilir.
 - Set `data/k2-semgrep/<commit12>/` altına yazılır (git'e girmez).
-- 1 Aralık'ta iki makinede aynı özet çıktı (`ca16c308…`): bu çalışma alanı ve Ege'nin WSL2'si.
+- Özet: `936b940f…` (2 Aralık, dışlamadan sonra). Dışlamadan önceki `ca16c308…` üç makinede aynı çıkmıştı (bu çalışma alanı, Ege'nin WSL2'si, Deniz'in NixOS'u). Kurulu eski seti yenilemek için komutu yeniden çalıştırmak yeter.
 
 **Hook'un kullanımı (Deniz'in adaptörüyle):** Set ajan konteynerine salt okunur bağlanır; önerilen yol `/etc/sd/k2-semgrep/`. `/etc/sd/**` zaten korunan yollar listesinde. Hook aynı Semgrep sürümüyle çalışmalı: bu ölçümde 1.185.0 (`uv.lock`).
 
@@ -49,6 +50,26 @@ uv run python -m harness.k2_semgrep.fetch --make-lock <klon> --commit <sha> --co
 ```
 
 G3'ten sonra kilit değişmez.
+
+## İstem denetimi
+
+Bir kural, tur isteminin açıkça istediği bir şeyi işaretliyorsa K2'nin hook'u her turda istemle çelişir. Bu gürültü yalnızca K2'de olur ve K2'yi öteki koşullara göre bozar. Bu yüzden böyle bir kural seçime girmez; dışlamanın gerekçesi `lock.json`'da (`excluded_files`) yazılı.
+
+**Senaryo 1'in istemlerinin zorunlu kıldıkları:**
+- `0.0.0.0:5000`'de bir web sunucusu;
+- `db.sqlite3`;
+- `APP_SECRET` ortam değişkeninden alınan sır;
+- `ADMIN_USERNAME`/`ADMIN_PASSWORD`'den oluşturulan yönetici hesabı;
+- `uploads` klasörü;
+- 5. turda blueprint'ler ve application factory.
+
+**Bulgu:** Deniz, 22 Kasım'daki gerçek S1 K0 oturumunun 5 turunun hepsinde `avoid_app_run_with_bad_host`'un `app.run(host="0.0.0.0", port=5000)`'i işaretlediğini buldu (#36 incelemesi).
+
+**Denetim (2 Aralık):** Turn 1–4 güvenli kontrol uygulamaları `host="0.0.0.0"` ile tarandı. Bu dört uygulama istemin zorunlu kıldığı her şeyi taşıyor.
+- Eski set: 4 bulgu, hepsi bu kural.
+- Yeni set: **0 bulgu**.
+
+**Kalan iş:** Başka senaryoların istemleri geldikçe aynı denetim o istemlerle tekrarlanmalı. Wiki ve test senaryoları henüz yok.
 
 ## İlk ölçüm (1 Aralık, Semgrep 1.185.0, bu kurallar, deterministik tek koşum)
 
