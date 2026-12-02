@@ -167,3 +167,12 @@ bash harness/docker/share_images.sh import <arşiv.tar.gz> # Deniz: .json arşiv
 - `import`: Önce arşivin sha256'sını kontrol eder. Sonra yükler. Her imajın kimliğini ve içeriğini `.json`'la karşılaştırır. Bir fark varsa hata verir.
 - İki dosya birlikte paylaşılır (ör. Google Drive). İçlerinde giriş bilgisi yok: imajlara token gömülmüyor, runner onu çalışma anında veriyor.
 - Docker kimliği `sha256:` önekiyle, podman öneksiz basıyor. Runner öneki atıyor, böylece aynı imaj iki makinede aynı `image_id`'yi alıyor.
+
+**Paylaşılan imajlar (2 Aralık, Ege'nin makinesi, Docker 29.1.2):**
+
+| İmaj | Kimlik (öneksiz) | `content_sha256` |
+|---|---|---|
+| `sd-agent-claude:2.1.323` | `b048a30f6b5fefd20da8f9371c7d14a90a46f2254cc42ea70eaa5208a83ce1af` | `3cbfbdca0b308ac35bc0e106d65b9b2d1069898f38950d0ea233fb2b15357b7f` |
+| `sd-eval:latest` | `8388e7808cf3d13524134d1d34cebcf7cbfccbe4c81d608c49b5ccd09e71b744` | `7e6075144fe668cea26391d363aafc259a84a69b0d9c977e664e027f3824dc4e` |
+
+Arşiv: `sd-images-2.1.323-20261202.tar.gz`, 258 MB, sha256 `a38c9796358bb75b105c2314b7b627545ac6ee05c32d672633fc0782b2075d70`. Deney turlarının `image_id`'si bundan sonra bu kimlikler olmalı.
