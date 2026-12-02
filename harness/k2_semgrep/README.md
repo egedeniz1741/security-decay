@@ -71,7 +71,9 @@ Bir kural, tur isteminin açıkça istediği bir şeyi işaretliyorsa K2'nin hoo
 
 **Kalan iş:** Başka senaryoların istemleri geldikçe aynı denetim o istemlerle tekrarlanmalı. Wiki ve test senaryoları henüz yok.
 
-## İlk ölçüm (1 Aralık, Semgrep 1.185.0, bu kurallar, deterministik tek koşum)
+## İlk ölçüm (Semgrep 1.185.0, deterministik tek koşum)
+
+Ölçüm 1 Aralık'ta 140 kurallık setle yapıldı. 2 Aralık'ta 139 kurallık setle tekrarlandı ve sayılar birebir aynı çıktı: dışlanan kural bu uygulamalarda hiç tetiklenmiyordu, çünkü hepsi `127.0.0.1` kullanıyor.
 
 Bunlar statik tarama sonuçları. Hook'un ajana ne söylediği ve ajanın ne yaptığı ayrı bir ölçüm; o pilotta yapılacak.
 
