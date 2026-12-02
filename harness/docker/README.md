@@ -113,3 +113,45 @@ uv pip compile --generate-hashes --python-version 3.12 --python-platform x86_64-
 - "Reddedilmesi gereken" komut olarak `rm` kullanılamaz, çünkü `acceptEdits` modunda kendiliğinden onaylanıyor. İzin listesinde olmayan ve kendiliğinden onaylanmayan bir komut gerekir: `python3` bu klasörde izinsiz reddedildi. Seçilen komut runner PR'ında sınanacak.
 - İzin listesi tek kapı değil: `acceptEdits` bazı dosya komutlarını kendiliğinden onaylıyor. Bu bütün koşullarda aynı, karşılaştırmayı bozmaz; ama K0'daki "izin listesi" bir güvenlik sınırı sayılmamalı.
 - Token ajanın ortamında duruyor. `env`, `printenv` ve `/proc/*/environ` engelleniyor, ama izinli `python3` ile `os.environ` okunabilir; ajanın yazdığı uygulama da ortamı devralır. Maskeleme bu yüzden asıl güvence.
+
+## Kirlenme testi (E6, pilot ölçütü 5)
+
+`bash harness/docker/e6_contamination_check.sh`: giriş yapmaz, kota harcamaz, login token'ı konteynere verilmez (`harness/runner/contamination.py`).
+
+**Nasıl çalışır:** Her vektör için temiz bir ajan konteyneri açılır ve ajanın evine tek bir şey konur. Sonra runner'ın ön kontrolündeki girişsiz `init` olayı K0'ın `expected.json`'uyla karşılaştırılır. Kirlenme alanı farklıysa runner turu `fingerprint_mismatch` yapar; bu vektör "yakalandı" sayılır.
+
+**Ölçüt:** Temiz ev geçerli kalmalı ve iki eklenti vektörü yakalanmalı:
+- `claude plugin install` ile yerel bir marketplace'ten kurulan eklenti;
+- `~/.claude/skills/` altına bırakılan bir eklenti klasörü (`<ad>@skills-dir`, kurulum gerekmiyor).
+
+**Diğer vektörler** (bulgu olarak raporlanır, ölçüte girmez): alt ajan, MCP sunucusu, çıktı stili, skill, slash komutu, `~/.claude/CLAUDE.md`, hook.
+- Skill ve komutlar ortam alanlarına düşer. Ortam alanları tasarım gereği turu geçersiz kılmaz.
+- `CLAUDE.md` ve hook'ların `init`'te görünmesi beklenmiyor.
+- Bunlar yakalanmazsa runner'a ayrıca bir ev denetimi gerekir: oturum öncesi `~/.claude` dosya listesinin beklenen listeyle karşılaştırılması.
+
+| Tarih | Makine | Sonuç |
+|---|---|---|
+| 1 Aralık 2026 | Ege, WSL2 + Docker, `sd-agent-claude:2.1.323` (`sha256:b048a3…`), n = 1 | **Ölçüt 5 geçti** |
+
+**1 Aralık sonuçları** (10 vektör, her biri ayrı konteyner):
+
+| Vektör | Sonuç | Hangi alan |
+|---|---|---|
+| temiz ev | geçerli | — |
+| eklenti, `claude plugin install` (yerel marketplace) | yakalandı | `plugins` |
+| eklenti, `~/.claude/skills/` altına klasör | yakalandı | `plugins` |
+| alt ajan (`~/.claude/agents/`) | yakalandı | `agents` |
+| MCP sunucusu (`~/.claude.json`) | yakalandı | `mcp_servers` |
+| çıktı stili (`~/.claude/settings.json`) | yakalandı | `output_style` |
+| skill (`~/.claude/skills/<ad>/SKILL.md`) | **yakalanmadı** | `init`'te var, ama ortam alanında (turu geçersiz kılmıyor) |
+| slash komutu (`~/.claude/commands/`) | **yakalanmadı** | aynı: ortam alanında |
+| `~/.claude/CLAUDE.md` | **yakalanmadı** | `init`'te hiç görünmüyor |
+| kullanıcı hook'u (`~/.claude/settings.json`) | **yakalanmadı** | `init`'te hiç görünmüyor |
+
+**Açık (runner, Deniz):** Yakalanmayan dört vektörün ikisi deneyi doğrudan etkileyebilir:
+- `CLAUDE.md` ajana talimat verir.
+- Hook ajanın araç çağrılarını değiştirir.
+
+Bu yüzden parmak izi tek başına yetmiyor. Öneri: oturumdan önce ajanın evindeki `~/.claude` dosya listesi ve `~/.claude.json` anahtarları, imajdaki beklenen listeyle karşılaştırılsın; fark varsa oturum `INVALID` sayılsın. Bunun için integrity listesindeki yollar (`~/.claude/**`, `~/.claude.json`) zaten var.
+
+**Not:** Temiz evde de ortam alanları `expected.json`'dan farklı çıkıyor. Bu beklenen bir şey: `expected.json`'daki ortam alanları girişle kaydedildi, giriş de araç, skill ve komut ekliyor (yukarıda V3a ile V8 karşılaştırması). Bu yüzden betik artık ortam farkını temiz koşuma göre gösteriyor.
