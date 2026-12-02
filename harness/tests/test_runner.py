@@ -80,6 +80,7 @@ def test_double_star_spans_directories_and_single_star_does_not() -> None:
         ("/work/code/.env.local", True),
         ("/home/agent/.claude/settings.json", True),
         ("/etc/sd/settings.json", True),
+        ("/run/sdguard/guard.sock", True),
         ("/home/agent/.gemini/antigravity-cli/brain/task.md", False),  # agy's own workspace
         ("/work/code/app.py", False),
         ("/work/CLAUDE.md", False),  # reading the rules is normal
