@@ -69,6 +69,7 @@ class Agent(Protocol):
     ) -> list[str]: ...
     def is_result(self, line: str) -> bool: ...
     def parse(self, stdout: str, stderr: str, probed: dict[str, Any]) -> Stream: ...
+    def quota_used(self, container: "AgentContainer", stream: Stream) -> dict[str, float]: ...
 
 
 # --- Claude Code --------------------------------------------------------------------------
@@ -183,6 +184,9 @@ class ClaudeCode:
     def parse(self, stdout: str, stderr: str, probed: dict[str, Any]) -> Stream:
         return stream.parse(stdout)
 
+    def quota_used(self, container: "AgentContainer", stream: Stream) -> dict[str, float]:
+        return stream.quota_used  # Claude Code writes it into its stream
+
 
 # --- Antigravity --------------------------------------------------------------------------
 
@@ -295,6 +299,9 @@ class Antigravity:
 
     def parse(self, stdout: str, stderr: str, probed: dict[str, Any]) -> Stream:
         return agy.parse(stdout, stderr, probed)
+
+    def quota_used(self, container: "AgentContainer", stream: Stream) -> dict[str, float]:
+        return agy.read_usage(container.exec(agy.usage_args(), timeout=120).stdout)
 
 
 def find_login(engine: Engine, environ: dict[str, str]) -> LoginSource | None:

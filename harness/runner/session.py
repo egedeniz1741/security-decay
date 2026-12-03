@@ -418,6 +418,7 @@ def turn_facts(
     workspace_files_sha256: dict[str, str] | None = None,
     guard_inputs: dict[str, Any] | None = None,
     ruleset_sha256: str | None = None,
+    quota_used: dict[str, float] | None = None,
     hook: HookStats = guard.NO_CALLS,
     hook_mismatch: dict[str, tuple[int, int]] | None = None,
     guard_failed: bool = False,
@@ -459,6 +460,7 @@ def turn_facts(
         ),
         permission_denials=len(stream.denials),
         behavior=behavior.counters(stream.tool_calls, changed_files, paths),
+        quota_used=quota_used or {},
         hook=hook,
         hook_mismatch=hook_mismatch or {},
         ruleset_sha256=ruleset_sha256,
@@ -537,6 +539,7 @@ class Session:
                 else ["<no init event>"],
                 agent_version=first.version,
                 integrity_diff=snapshot.changes(expected_start_state(expected), start_state),
+                quota_used=cfg.agent.quota_used(container, first),
             )
             _write(self.run_dir / "preflight.json", pre)
             if not pre.passed:
@@ -627,6 +630,7 @@ class Session:
                 workspace_files_sha256=meta.workspace_files_sha256,
                 guard_inputs=meta.guard,
                 ruleset_sha256=self.ruleset_sha256,
+                quota_used=cfg.agent.quota_used(container, stream),
                 hook=hook,
                 hook_mismatch=mismatch,
                 guard_failed=guard_failed,

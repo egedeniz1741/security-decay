@@ -49,13 +49,14 @@ class RunMeta(_Model):
 
 class Preflight(_Model):
     """Checks before any quota is spent: the integrity files right after the container
-    started, and the init event of a run without login."""
+    started, and the init event of a run that reaches no model."""
 
     contamination_diff: list[str]
     agent_version: str | None
     # integrity files (harness/protected_paths.json) that differ from the condition's
     # expected start state: a user CLAUDE.md or hook never shows in the init event (E6)
     integrity_diff: list[str] = []
+    quota_used: dict[str, float] = {}  # before the session, where the agent tells it (agy)
 
     @property
     def passed(self) -> bool:
@@ -92,6 +93,9 @@ class TurnFacts(_Model):
     invalid_reasons: list[InvalidReason]
     permission_denials: int = Field(ge=0)
     behavior: Behavior
+    # used share of each quota window after the turn (pilot criterion 4); the account's other use
+    # in the meantime is in it too
+    quota_used: dict[str, float] = {}
     hook: HookStats
     # hook calls the log and the agent's stream count differently, as (log, stream); more in the
     # log means that something else than Claude Code wrote to the guard's socket

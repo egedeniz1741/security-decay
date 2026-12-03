@@ -160,6 +160,19 @@ def test_the_fingerprint_belongs_to_agent_model_and_binary() -> None:
     assert len({*prints}) == 3 and fingerprint() == prints[0]
 
 
+def test_the_quota_agy_reports() -> None:
+    """``agy --print=/usage``, 4 December 2026; it calls no model."""
+    bucket = {
+        "id": "gemini-weekly", "window": "weekly", "remaining_fraction": 0.9277,
+        "reset_time": "2026-12-10T23:09:56Z",
+    }  # fmt: skip
+    answer = {"status": "SUCCESS", "num_turns": 0, "command": {"name": "usage", "data": {
+        "groups": [{"name": "Gemini Models", "buckets": [bucket]}]}}}  # fmt: skip
+    assert agy.read_usage(json.dumps(answer)) == {"gemini-weekly": 0.0723}
+    for broken in ("", "{}", "[]", '{"command": null}', '{"command": {"data": {"groups": [1]}}}'):
+        assert agy.read_usage(broken) == {}
+
+
 # --- secrets ------------------------------------------------------------------------------
 
 

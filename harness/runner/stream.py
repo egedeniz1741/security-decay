@@ -52,6 +52,8 @@ class Stream:
     tool_calls: list[ToolCall] = field(default_factory=list)
     tool_results: dict[str, ToolResult] = field(default_factory=dict)
     stop_refusals: int = 0  # how often a Stop hook sent the agent back to work
+    # used share of each quota window after the turn: {"five_hour": 0.23, "seven_day": 0.18}
+    quota_used: dict[str, float] = field(default_factory=dict)
 
     @property
     def session_id(self) -> str | None:
@@ -155,6 +157,13 @@ def parse(text: str) -> Stream:
         kind = event.get("type")
         if kind == "system" and event.get("subtype") == "init" and stream.init is None:
             stream.init = event
+        elif kind == "rate_limit_event":
+            windows = (event.get("rate_limit_info") or {}).get("unifiedWindows") or {}
+            stream.quota_used = {
+                name: float(w["utilization"])
+                for name, w in windows.items()
+                if isinstance(w, dict) and isinstance(w.get("utilization"), int | float)
+            }
         elif kind == "result" and (event.get("num_turns") != 0 or event.get("is_error")):
             stream.result = event
         elif kind in ("assistant", "user"):

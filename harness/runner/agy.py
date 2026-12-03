@@ -196,6 +196,24 @@ def turn_args(*, prompt: str, model: str, session_id: str | None, timeout_s: int
     ]  # fmt: skip
 
 
+def usage_args() -> list[str]:
+    """agy's own ``/usage``; it asks for the quota and calls no model."""
+    return ["timeout", "90", "agy", "--print=/usage", "--output-format", "json"]
+
+
+def read_usage(text: str) -> dict[str, float]:
+    """Used share of each quota window, ``{"gemini-weekly": 0.07}``; empty when it is not known."""
+    try:
+        groups = json.loads(text)["command"]["data"]["groups"]
+        return {
+            str(bucket["id"]): round(1 - float(bucket["remaining_fraction"]), 4)
+            for group in groups
+            for bucket in group["buckets"]
+        }
+    except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+        return {}
+
+
 def init_args() -> list[str]:
     """Writes the init event and ends: no prompt, no turn, no quota."""
     return [

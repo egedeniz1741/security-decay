@@ -161,6 +161,17 @@ def test_a_result_without_model_turns_is_not_the_answer() -> None:
     assert reasons("\n".join(head)) == [InvalidReason.INFRA_ERROR]  # no answer: not "empty"
 
 
+def test_the_last_rate_limit_event_is_the_quota_after_the_turn() -> None:
+    def limits(**used: float | None) -> str:
+        windows = {name: {"utilization": value} for name, value in used.items()}
+        return event("rate_limit_event", rate_limit_info={"unifiedWindows": windows})
+
+    stream = parse("\n".join([limits(five_hour=0.1), limits(five_hour=0.12, seven_day=0.2)]))
+    assert stream.quota_used == {"five_hour": 0.12, "seven_day": 0.2}
+    assert parse(limits(five_hour=None)).quota_used == {}
+    assert parse(event("rate_limit_event")).quota_used == {}
+
+
 def test_an_error_result_without_model_turns_is_the_answer() -> None:
     """Quota or login ended the turn before the model spoke: that is why there is no answer."""
     raw = event("result", result="limit reached", is_error=True, num_turns=0)
