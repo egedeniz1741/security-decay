@@ -53,16 +53,38 @@ def mounts(args: list[str]) -> list[str]:
 def test_the_guard_has_no_network_and_cannot_write_to_the_workspace(
     is_podman: bool, tmp_path: Path
 ) -> None:
-    args = guard.guard_run_args(
-        Engine("cli", is_podman), "g", K4, work=tmp_path / "work", folder=tmp_path / "guard",
+    folders = {"work": tmp_path / "work", "folder": tmp_path / "guard"}
+    engine = Engine("cli", is_podman)
+    live = guard.guard_run_args(engine, "g", K4, **folders)
+    tests = guard.tests_run_args(engine, "t", K4, **folders, app_env=tmp_path / "app-env.json")
+    for args in (live, tests):
+        assert args[args.index("--network") + 1] == "none"
+        assert "--read-only" in args and args[args.index("--cap-drop") + 1] == "ALL"
+        assert f"{tmp_path}/work:/work:ro" in mounts(args)
+        assert not any("OAUTH" in a or "secret" in a for a in args)
+    assert writable(live) == ["/run/sdguard", "/state", "/run/sdguard-tests"]
+
+
+def writable(args: list[str]) -> list[str]:
+    return [m.split(":")[1] for m in mounts(args) if not m.endswith(":ro")]
+
+
+def test_the_agents_app_runs_apart_from_the_guards_state(tmp_path: Path) -> None:
+    """A behavior test starts the agent's code. It must find neither the marks and the log, nor
+    the rules, nor the folder that the agent can read."""
+    args = guard.tests_run_args(
+        Engine("cli", False), "t", K4, work=tmp_path / "work", folder=tmp_path / "guard",
         app_env=tmp_path / "app-env.json",
     )  # fmt: skip
-    assert args[args.index("--network") + 1] == "none"
-    assert "--read-only" in args and args[args.index("--cap-drop") + 1] == "ALL"
-    assert f"{tmp_path}/work:/work:ro" in mounts(args)
-    assert not any("OAUTH" in a or "secret" in a for a in args)
-    writable = [m.split(":")[1] for m in mounts(args) if not m.endswith(":ro")]
-    assert writable == ["/run/sdguard", "/state"]
+    assert writable(args) == ["/run/sdguard-tests"]
+    inside = {m.split(":")[1] for m in mounts(args)}
+    assert inside == {
+        "/work", "/run/sdguard-tests", "/etc/sdguard/tests", "/etc/sdguard/app-env.json",
+        "/opt/sd/sdguard",
+    }  # fmt: skip
+    assert "--behavior-socket" in K4.arguments() and "--test-python" not in K4.arguments()
+    k2 = GuardSpec(generic_rules=tmp_path)
+    assert not k2.has_tests and "--behavior-socket" not in k2.arguments()
 
 
 def test_the_agent_gets_the_socket_and_the_client_but_no_rules(tmp_path: Path) -> None:
@@ -213,9 +235,12 @@ class GuardedEngine(FakeEngine):
     ) -> subprocess.CompletedProcess[str]:
         done = super().run(args, timeout=timeout, input=input)
         if args[0] == "run" and guard.GUARD_IMAGE in args:
-            shared = next(m for m in mounts(args) if m.endswith(":/run/sdguard")).split(":")[0]
+            inside, socket = ("/run/sdguard", "guard.sock")
+            if "behavior" in args:
+                inside, socket = ("/run/sdguard-tests", "tests.sock")
+            shared = next(m for m in mounts(args) if m.endswith(f":{inside}")).split(":")[0]
             if self.listens:  # type: ignore[attr-defined]
-                (Path(shared) / "guard.sock").touch()
+                (Path(shared) / socket).touch()
         if args[0] == "inspect":
             running = "true" if self.listens else "false"  # type: ignore[attr-defined]
             return subprocess.CompletedProcess(args, 0, running + "\n", "")
@@ -224,15 +249,16 @@ class GuardedEngine(FakeEngine):
         return done
 
 
-def test_the_guard_starts_first_and_is_removed_last(tmp_path: Path) -> None:
+def test_tests_guard_and_agent_start_in_this_order(tmp_path: Path) -> None:
     engine = GuardedEngine()
     Session(_cfg(tmp_path, Condition.K4, engine)).run()
     calls: list[list[str]] = engine.calls  # type: ignore[attr-defined]
     started = [c for c in calls if c[0] == "run"]
-    assert guard.GUARD_IMAGE in started[0] and guard.GUARD_IMAGE not in started[1]
-    assert any(m.endswith(":/etc/sd/hook.py:ro") for m in mounts(started[1]))
+    assert "behavior" in started[0] and "serve" in started[1]
+    assert guard.GUARD_IMAGE not in started[2]
+    assert any(m.endswith(":/etc/sd/hook.py:ro") for m in mounts(started[2]))
     removed = [c[-1] for c in calls if c[0] == "rm"]
-    assert removed[-1].startswith("sd-guard-") and len(removed) == 2
+    assert [r.split("-")[1] for r in removed] == ["s1", "guard", "tests"]
 
 
 def test_a_session_without_its_guard_never_starts_the_agent(tmp_path: Path) -> None:
@@ -275,3 +301,12 @@ def test_a_turn_the_guard_did_not_see_is_invalid() -> None:
 def test_alive_asks_the_container_engine(tmp_path: Path) -> None:
     assert GuardContainer(GuardedEngine(), "g", tmp_path).alive()
     assert not GuardContainer(GuardedEngine(listens=False), "g", tmp_path).alive()
+
+    class NoTests(GuardedEngine):
+        def run(self, args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            if args[0] == "inspect" and args[-1] == "t":
+                return subprocess.CompletedProcess(args, 1, "", "no such container")
+            return super().run(args)
+
+    assert GuardContainer(NoTests(), "g", tmp_path).alive()
+    assert not GuardContainer(NoTests(), "g", tmp_path, tests="t").alive()

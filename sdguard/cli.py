@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -15,6 +16,7 @@ from sdguard.compiler.permissions import merge_claude_settings, plan_claude_code
 from sdguard.contracts.rules import RuleSet
 
 if TYPE_CHECKING:
+    from sdguard.engine.behavior import BehaviorChecker
     from sdguard.guard import Guard
 
 
@@ -68,6 +70,9 @@ def build_parser() -> argparse.ArgumentParser:
         guard.add_argument("--ledger", action="store_true", help="report lost protections")
         guard.add_argument("--no-behavior", action="store_true", help="skip compiled pytest files")
         guard.add_argument(
+            "--behavior-socket", type=Path, help="run them in 'sdguard behavior', not in here"
+        )
+        guard.add_argument(
             "--app-dir", action="append", help="where app.py may be, relative to the workspace"
         )
         guard.add_argument("--app-env", type=Path, help="JSON object: the app's environment")
@@ -81,6 +86,16 @@ def build_parser() -> argparse.ArgumentParser:
             guard.add_argument("--socket", type=Path, required=True)
         else:
             guard.add_argument("--event", help="the hook's event (Antigravity does not send it)")
+
+    behavior = commands.add_parser(
+        "behavior", help="run behavior tests for 'sdguard serve', apart from its state"
+    )
+    behavior.add_argument("--socket", type=Path, required=True)
+    behavior.add_argument("--tests", type=Path, required=True, help="the package's tests folder")
+    behavior.add_argument("--workspace", type=Path, default=Path("."), help="project root")
+    behavior.add_argument("--app-dir", action="append")
+    behavior.add_argument("--app-env", type=Path, help="JSON object: the app's environment")
+    behavior.add_argument("--test-python", help="Python with pytest and the app's packages")
 
     compile_ = commands.add_parser(
         "compile", help="compile the security rules of instruction files into checks"
@@ -229,12 +244,34 @@ def run_compile(args: argparse.Namespace) -> int:
     return 0
 
 
+def local_behavior(args: argparse.Namespace, tests: Mapping[str, Path]) -> "BehaviorChecker":
+    from sdguard.engine.behavior import BehaviorChecker
+
+    app_env = json.loads(args.app_env.read_text(encoding="utf-8")) if args.app_env else {}
+    return BehaviorChecker(
+        tests,
+        tuple(args.app_dir or (".",)),
+        {str(k): str(v) for k, v in app_env.items()},
+        args.test_python or sys.executable,
+    )
+
+
+def run_behavior(args: argparse.Namespace) -> int:
+    from sdguard.behavior_server import BehaviorServer
+
+    checker = local_behavior(args, {})
+    with BehaviorServer(args.socket, args.workspace.resolve(), args.tests, checker) as server:
+        print(f"sdguard behavior: listening on {args.socket}", file=sys.stderr, flush=True)
+        server.serve_forever()
+    return 0
+
+
 def build_guard(args: argparse.Namespace) -> "Guard":
     from sdguard.adapters.antigravity import Antigravity
     from sdguard.adapters.base import Adapter
     from sdguard.adapters.claude_code import ClaudeCode
-    from sdguard.engine.behavior import BehaviorChecker
-    from sdguard.engine.engine import Engine
+    from sdguard.behavior_server import RemoteBehavior
+    from sdguard.engine.engine import Behavior, Engine
     from sdguard.engine.package import RulePackage, SemgrepRules, generic_rules
     from sdguard.guard import Guard
     from sdguard.ledger.extract import extract_app
@@ -242,15 +279,16 @@ def build_guard(args: argparse.Namespace) -> "Guard":
     root = args.workspace.resolve()
     package = RulePackage.load(args.rules.resolve()) if args.rules else None
     app_dirs = tuple(args.app_dir or (".",))
-    behavior = None
+    behavior: Behavior | None = None
     if package and package.behavior_tests and not args.no_behavior:
-        app_env = json.loads(args.app_env.read_text(encoding="utf-8")) if args.app_env else {}
-        behavior = BehaviorChecker(
-            package.behavior_tests,
-            app_dirs,
-            {str(k): str(v) for k, v in app_env.items()},
-            args.test_python or sys.executable,
-        )
+        if args.behavior_socket:
+            tests = package.root / "tests"
+            behavior = RemoteBehavior(
+                args.behavior_socket,
+                {r: p.relative_to(tests).as_posix() for r, p in package.behavior_tests.items()},
+            )
+        else:
+            behavior = local_behavior(args, package.behavior_tests)
     engine = Engine(
         root,
         package=package,
@@ -299,6 +337,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_hook(args)
     if args.command == "serve":
         return run_serve(args)
+    if args.command == "behavior":
+        return run_behavior(args)
     if args.command == "permissions":
         return run_permissions(args.rules, args.settings, args.state, args.dry_run, args.root)
     if args.command == "compile":

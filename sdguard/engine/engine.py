@@ -20,7 +20,7 @@ import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Protocol
 
 from sdguard.contracts.events import (
     Decision,
@@ -33,7 +33,6 @@ from sdguard.contracts.events import (
 )
 from sdguard.contracts.rules import Enforcement
 from sdguard.engine import messages, tool_guard
-from sdguard.engine.behavior import BehaviorChecker
 from sdguard.engine.package import RulePackage, SemgrepRules
 from sdguard.engine.semgrep_scan import SemgrepFinding, SemgrepScanner
 from sdguard.engine.state import SessionState
@@ -42,6 +41,14 @@ from sdguard.ledger import track
 from sdguard.ledger.levels import Extraction
 
 Extractor = Callable[[Path, Snapshot, frozenset[str]], Extraction]
+
+
+class Behavior(Protocol):
+    """``BehaviorChecker`` here, or ``RemoteBehavior`` in another container."""
+
+    undecided: list[str]
+
+    def violations(self, root: Path, files: Snapshot) -> list[str]: ...
 
 
 @dataclass(frozen=True)
@@ -59,7 +66,7 @@ class Engine:
     root: Path  # the workspace
     package: RulePackage | None = None  # compiled rules (K3, K4)
     generic: SemgrepRules = field(default_factory=SemgrepRules)  # ordinary Semgrep rules (K2)
-    behavior: BehaviorChecker | None = None
+    behavior: Behavior | None = None
     extractor: Extractor | None = None  # the ledger (K4)
     max_stop_blocks: int = 3
     repeat_stop_blocks: int = 1  # for findings the agent was already let through with
