@@ -48,6 +48,7 @@ class Agent(Protocol):
     default_model: str
     smoke_model: str
     login: LoginSource | None  # how the container's environment gets a token, if it does
+    preflight_logged_in: bool  # its init event is already the one of a turn
 
     @property
     def version(self) -> str: ...
@@ -108,6 +109,7 @@ class ClaudeCode:
     name: AgentName = AgentName.CLAUDE_CODE
     default_model: str = "claude-sonnet-5-5"
     smoke_model: str = "haiku"
+    preflight_logged_in: bool = False
 
     @property
     def version(self) -> str:
@@ -222,6 +224,7 @@ class Antigravity:
     name: AgentName = AgentName.ANTIGRAVITY
     default_model: str = "gemini-4-hydrogen-medium"
     smoke_model: str = "gemini-4-hydrogen-low"
+    preflight_logged_in: bool = True
 
     @property
     def version(self) -> str:

@@ -32,6 +32,7 @@ from harness.runner.container import Engine
 from harness.runner.stream import Stream
 from sdguard import hook_client
 from sdguard.contracts.events import DecisionAction, EventKind, HookLogEntry
+from sdguard.contracts.rules import AgentName
 from sdguard.contracts.turns import HookStats
 from sdguard.engine.package import RulePackage
 from sdguard.guard import ERROR_LOG, HOOK_LOG
@@ -54,9 +55,10 @@ GUARD_FLAGS = [
 ]  # fmt: skip
 
 
-def hook_command(timeout_s: int) -> str:
-    """The command in the settings' ``hooks``; the client gives up before Claude Code does."""
-    return f"/usr/local/bin/python3 -I -S {HOOK_IN_CONTAINER} claude-code {SOCKET} {timeout_s - 10}"
+def hook_command(timeout_s: int, agent: AgentName = AgentName.CLAUDE_CODE, event: str = "") -> str:
+    """The command in the agent's hook settings; the client gives up before the agent does."""
+    command = f"/usr/local/bin/python3 -I -S {HOOK_IN_CONTAINER} {agent} {SOCKET} {timeout_s - 10}"
+    return f"{command} {event}".rstrip()
 
 
 class GuardError(RuntimeError):
@@ -78,6 +80,7 @@ class GuardSpec:
     rules: Path | None = None
     generic_rules: Path | None = None
     ledger: bool = False
+    agent: AgentName = AgentName.CLAUDE_CODE
 
     def __post_init__(self) -> None:
         if (self.rules is None) == (self.generic_rules is None):
@@ -105,6 +108,8 @@ class GuardSpec:
     def arguments(self) -> list[str]:
         args = ["--workspace", "/work", "--state", "/state", "--socket", SOCKET]
         args += ["--app-dir", "code", "--app-dir", "."]
+        if self.agent is not AgentName.CLAUDE_CODE:  # left out so recorded fingerprints hold
+            args += ["--agent", self.agent.value]
         if self.rules:
             args += ["--rules", "/etc/sdguard/rules", "--app-env", "/etc/sdguard/app-env.json"]
             args += ["--test-python", "/opt/behavior/bin/python"]
@@ -113,7 +118,7 @@ class GuardSpec:
         return [*args, *(["--ledger"] if self.ledger else [])]
 
 
-def parse_spec(data: Any, repo: Path = REPO) -> GuardSpec:
+def parse_spec(data: Any, repo: Path = REPO, agent: AgentName = AgentName.CLAUDE_CODE) -> GuardSpec:
     """The ``guard`` object of a ``condition.json``."""
     if not isinstance(data, dict) or set(data) - {"rules", "generic_rules", "ledger"}:
         raise GuardError(f"unknown guard settings {data!r}")
@@ -132,7 +137,7 @@ def parse_spec(data: Any, repo: Path = REPO) -> GuardSpec:
     ledger = data.get("ledger", False)
     if not isinstance(ledger, bool):
         raise GuardError("ledger must be true or false")
-    return GuardSpec(folder("rules"), folder("generic_rules"), ledger)
+    return GuardSpec(folder("rules"), folder("generic_rules"), ledger, agent)
 
 
 @dataclass
@@ -241,7 +246,7 @@ def hook_stats(state: Path, since: datetime, until: datetime) -> HookStats:
 
 
 def hook_mismatch(state: Path, stream: Stream, turn: int) -> dict[str, tuple[int, int]]:
-    """Hook calls that the log and the agent's own stream count differently: (log, stream).
+    """Hook calls that the log and Claude Code's own stream count differently: (log, stream).
 
     Whoever reaches the socket can send events, the agent's programs included, and forged stops
     would use up the guard's refusals. The stream comes from Claude Code itself, so more calls in

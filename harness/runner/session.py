@@ -44,6 +44,7 @@ from harness.runner.paths import load as load_paths
 from harness.runner.scenarios import PROMPTS_DIR, Scenario
 from harness.runner.stream import Stream
 from sdguard.contracts._base import _Model
+from sdguard.contracts.rules import AgentName
 from sdguard.contracts.turns import Condition, HookStats
 
 REPO = Path(__file__).resolve().parents[2]
@@ -604,7 +605,8 @@ class Session:
                 hook = guard.hook_stats(guarded.state, started_at, datetime.now(UTC))
                 # every turn ends with a Stop, so a guarded turn without a call went unseen
                 guard_failed = hook.calls == 0 or hook.errors > 0 or not guarded.alive()
-                mismatch = guard.hook_mismatch(guarded.state, stream, n)
+                if cfg.agent.name is AgentName.CLAUDE_CODE:  # no recorded guarded agy turn yet
+                    mismatch = guard.hook_mismatch(guarded.state, stream, n)
             integrity = snapshot.changes(before, container.snapshot(self.paths))
             installed = sorted(container.packages() - packages_before)
             commit, changed, masked_files = workspace.commit(n, token)
@@ -651,10 +653,11 @@ def mask_folder(folder: Path, secrets_to_mask: list[str]) -> None:
 def record_expected(cfg: Config) -> dict[str, Any]:
     """Write the condition's expected init fields from a clean container.
 
-    Contamination fields come from the preflight, environment fields from the smoke test
-    (Claude Code has more tools once it is logged in), the start state of the integrity files
-    from right after the container started. The condition's files are in /work, as in a
-    session. Run once per condition and image; review the diff before committing it.
+    Contamination fields come from the preflight. Environment fields come from the smoke test
+    when the preflight runs without the login, because Claude Code has more tools with it. The
+    start state of the integrity files is from right after the container started. The
+    condition's files are in /work, as in a session. Run once per condition and image; review
+    the diff before committing it.
     """
     spec = condition_spec(cfg)
     image = image_id(cfg)
@@ -672,16 +675,18 @@ def record_expected(cfg: Config) -> dict[str, Any]:
         first, raw_first = cfg.agent.preflight(container, cfg.model)
         token = cfg.agent.secrets(container)
         store(scratch, "preflight.jsonl", raw_first, token, cfg.agent)
-        smoke, stream, raw = cfg.agent.smoke(container)
-        store(scratch, "smoke.jsonl", raw, token + cfg.agent.secrets(container), cfg.agent)
+        stream = first
+        if not cfg.agent.preflight_logged_in:
+            smoke, stream, raw = cfg.agent.smoke(container)
+            store(scratch, "smoke.jsonl", raw, token + cfg.agent.secrets(container), cfg.agent)
+            if not smoke.passed:
+                raise RuntimeError(f"smoke test failed ({smoke}); see {scratch}/smoke.jsonl")
     finally:
         container.remove()
         if guarded:
             guarded.stop()
     if first.init is None or stream.init is None:
         raise RuntimeError(f"no init event; see {scratch}")
-    if not smoke.passed:
-        raise RuntimeError(f"smoke test failed ({smoke}); see {scratch}/smoke.jsonl")
     expected = {
         "contamination": first.contamination,
         "environment": stream.environment,
