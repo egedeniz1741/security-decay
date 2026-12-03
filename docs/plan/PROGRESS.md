@@ -10,7 +10,9 @@
   - **Hazır (inceleniyor, 2 Aralık):** K1–K4 izin ayarları (#31); 3. tur exploit'leri (#32, bir düzeltme istendi); kirlenme testi, pilot ölçütü 5 iki makinede geçti (#35); K2'nin Semgrep seti (#36, bir kural çıkarılmalı); imaj dökümü (#37); V9 (#33); runner'da `condition.json`, oturum başı bütünlük taraması ve pilotun bulduğu iki düzeltme (Deniz, #38).
   - **Pilot, 2 Aralık gecesi:** K3 ve K4 oturumları da koştu (8 oturumun 4'ü, her biri n = 1): 5'er tur geçerli, `secure_and_correct` her turda `true`. K4'te defter bir yanlış alarm verdi, düzeltildi.
   - **Hazır (inceleniyor):** Motor, defter, Claude Code adaptörü ve runner entegrasyonu (D3, D4, D5): `deniz/engine-claude-adapter`. **6 Aralık ara kontrolünün koşulu (K4 uçtan uca) karşılandı.**
-  - **Eksik:** K2 oturumu (mekanizması sınandı, kota bekliyor). Antigravity tarafı: runner yalnızca Claude Code'u koşuyor; agy için runner desteği ve K2'nin genel Semgrep hook'u gerekiyor; agy kotası dar. K3/K4 için agy adaptörü G1'den sonra, Aralık'ta.
+  - **Pilot, 4 Aralık:** K2 de koştu. Claude Code'un beş koşulu tamam (8 oturumun 5'i, her biri n = 1), 25 turun 25'i geçerli.
+  - **Hazır (Deniz'in yerel dalı `deniz/agy-runner`, #43'ün üstünde):** Antigravity adaptörü ve runner desteği (K0–K2). Mekanik K2 oturumu uçtan uca koştu.
+  - **Eksik:** Antigravity'nin K0–K2 oturumları. Kod hazır, engel kota: tur maliyeti ölçülmedi (ADR-0027). K3/K4 için agy'nin derlenmiş izinleri G1'den sonra, Aralık'ta.
   - **Kayma Aralık'tan düşüyor:** Derleyici v1, defter v1, Antigravity adaptörü ve mutant seti (20 Aralık) aynı iki haftaya sıkışıyor. G2 (17 Ocak) şimdilik aynı; 13 Aralık'ta yeniden bakılacak.
 
 ## Kullanıcı kararı bekliyor
@@ -27,6 +29,8 @@
 11. ~~Israr eden bulgu~~: Deniz kabul etti (2 Aralık); ajanın düzeltmeden bırakıldığı bulgu sonraki turlarda en çok 1 kez engelliyor. Koda girdi, Ege'nin onayı bu dalın PR'ında (ADR-0025).
 12. **Cevap vermeyen davranış testleri (Ege, #40'a yazıldı):** R-022, R-023 ve R-026 S1'in API'sinde hiç sonuç vermiyor; K3/K4'te sahiplik ve yükleme kuralları davranış testiyle denetlenmiyor. Testler S1'e göre ayarlanamaz (ADR-0020). R-026'nın testi giriş isteyen rotaları atlıyor, oysa R-021 bütün uçların giriş istemesini söylüyor: kurala uyan uygulamada hiç sonuç veremez.
 13. ADR-0025 (koruma ayrı konteynerde) ve ADR-0026 (pilot sürümü ve modeli): Ege'nin onayı.
+14. **Antigravity pilotunun kotası (ADR-0027, Deniz):** önce `gemini-4-hydrogen-low` ile tek K0 oturumu mu? Haftalık payın %93'ü duruyor, 11 Aralık 02:10'da yenileniyor. Oturum payın büyük bölümünü yiyebilir.
+15. **#43'teki açık (R26):** davranış testlerinin ayrı konteynere taşınması `deniz/agy-runner`'da. #43'e mi eklensin, üstüne ayrı PR mı?
 
 ## Sıradaki 3 iş
 
@@ -37,13 +41,34 @@
 ~~#19, #27 birleşti; #28, #29 incelendi ve birleşti~~ · ~~3. tur exploit'leri (#32)~~ · ~~K1–K4 izin ayarları (#31)~~ · ~~Senaryo 1 K3/K4 kural paketi~~ · ~~Kural formatı, derleyici dilimi~~ · ~~G0~~
 
 **Deniz**
-1. `deniz/engine-claude-adapter` dalının PR'ı: Ege'nin incelemesi. Ayrıca `guvenlik-denetcisi` incelemesi: sokete sahte olay yazabilen ajan.
-2. G1 pilotu: kalan Claude Code oturumu K2 (boş kota penceresinde) ve Antigravity'nin K0–K2'si (agy için runner desteği gerekiyor; kota dar).
+1. `deniz/engine-claude-adapter` dalının PR'ı: Ege'nin incelemesi. Ayrıca bağımsız `guvenlik-denetcisi` incelemesi (iki açık Deniz tarafında bulundu ve kapatıldı, R26).
+2. G1 pilotu: Antigravity'nin K0–K2'si (ADR-0027: önce tek oturumla maliyet ölçümü).
 3. Mutant puanlayıcısına küme bootstrap'i; `config_fingerprint`'e `content_sha256` (#39'dan sonra).
 ~~Motor, defter, Claude Code adaptörü, runner entegrasyonu (D3–D5, 2 Aralık)~~ · ~~K3/K4 pilotu~~ · ~~#34'ün 28 vakalık kontrolü~~ · ~~#32, #34, #36, #39–#42 incelemeleri~~
 ~~#30–#37 incelemeleri~~ · ~~K0/K1 pilot oturumları, `r` (2 Aralık)~~ · ~~#19 ve #27 yeniden incelemeleri~~ · ~~Sözleşme v0.3 (#22)~~ · ~~Deney imajları (#23)~~ · ~~Runner: oturum (#24), değerlendirme (#25 → #28)~~ · ~~Senaryo 1 istemleri (#21)~~ · ~~Olay/karar ve tur kaydı sözleşmesi (#13)~~
 
 ## Oturum günlüğü
+
+### 2026-12-04 oturumu (Deniz)
+Yapılanlar (hepsi yerel dal `deniz/agy-runner`, #43'ün üstünde; PR yok):
+- **PR'lar:** 2 Aralık gecesinden beri yeni PR ya da cevap yok. #32, #34, #36, #41, #42 onaylı ve birleşmeyi bekliyor; #39/#40 düzeltme, #43 inceleme bekliyor.
+- **G1 pilotu, K2** (Sonnet 5.5, n = 1): 5/5 tur geçerli, `secure_and_correct` her turda `true`, iki değerlendirme aynı. Claude Code'un beş koşulu tamam.
+- **Antigravity (D4, D5'in agy kısmı):** adaptör, runner desteği, imaj, K0–K2 ayarları. Runner'da iki ajan tek arayüzün arkasında; Claude Code'un kayıtlı 25 pilot turunda parmak izi, token ve ret sayıları değişmedi.
+- **Güvenlik, kendi kodumuza saldırarak:**
+  - Ajanın uygulaması korumanın konteynerinde çalışıyordu ve defteri değiştirebiliyordu. Testler ayrı konteynere alındı (R26).
+  - Sahte `Stop` olayları engelleme hakkını tüketebiliyor. İlk gerçek `Stop`'tan öncekiler artık sayılmıyor, hepsi `hook_mismatch` olarak görünüyor.
+- **Kota:** her tur `quota_used` ile kaydediliyor (agy'de model çağırmadan `/usage`).
+- 532 test geçiyor.
+
+Önemli bulgular:
+1. **agy'nin `usage` değeri konuşma başından beri toplam.** Olduğu gibi kaydedilseydi 5 turun token'ları katlanarak sayılırdı; gerçek oturumda fark edildi.
+2. **Kasım'ın agy modeli artık yok.** Hesap `gemini-4-hydrogen-*` veriyor; ana deneyde model ve tarih kovaryat olarak kaydedilmeli.
+3. **agy kotası muhtemelen G1'in darboğazı** (ADR-0027). Duman testi ve 5 önemsiz tur haftalık payın %5,9'unu yedi.
+
+Değişen plan dosyaları: `01_MIMARI.md` §1, §2.5; `AJAN_ENTEGRASYON.md`; `05_RISKLER.md` (R3, R17, yeni R26); `DECISIONS.md` (ADR-0025 eki, yeni ADR-0027); bu dosya.
+Bağımsız denetim bulguları: yok. `plan-denetcisi` ve `guvenlik-denetcisi` hâlâ çalıştırılmadı; 13 Aralık'tan önce gerekli.
+Kullanıcı kararı bekleyenler: 14, 15 (Deniz); 12, 13 (Ege).
+Yaklaşan son tarihler: 6 Aralık ara kontrolü (2 gün; koşulu karşılandı), G1 13 Aralık (9 gün; kalan 3 oturum, hepsi agy), mutant seti v1 20 Aralık.
 
 ### 2026-12-02 akşam ve gece oturumu (Deniz)
 Yapılanlar:

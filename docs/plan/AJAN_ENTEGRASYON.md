@@ -82,6 +82,21 @@ Antigravity CLI 1.5.1'de G0 için gereken dört yetenek insansız modda gerçek 
 
 Genel dersler: (1) Ajan `.agents/hooks.json`'u ve hook betiklerini okuyup davranışını ayarlayabiliyor, başka klasörlere de çıkıyor; okuma da mutlak yollu kurallarla engellenmeli. (2) agy kendini güncelliyor ve hook davranışı sürümler arasında değişmiş (changelog 1.4.3, 1.4.7, 1.4.11); binary sha256 ile sabitlenmeli. (3) `agy -p`, `trustedWorkspaces` dışındaki bir klasörün hook'larını da onay sormadan çalıştırdı.
 
+**Ek ayrıntılar (4 Aralık, agy 1.5.1, insansız; "belge" agy'nin kendi yerleşik belgeleri).**
+
+| Konu | Davranış | Kaynak |
+|---|---|---|
+| Olay sırası | `PreInvocation` → `PreToolUse` → araç → `PostToolUse` → `PostInvocation` → … → `PostInvocation` → `Stop` | 3 G0 kaydı (dosya zamanları), 4 Aralık oturumu |
+| Hook dosyasının yeri | `~/.gemini/config/hooks.json` da yükleniyor; `/work` içinde dosya gerekmiyor | deneme, belge |
+| İzinle reddedilen araç | `PreToolUse` var, `PostToolUse` yok | deneme |
+| Kendini güncelleme | Binary'nin klasörü yazılamıyorsa vazgeçiyor; `AGY_CLI_DISABLE_AUTO_UPDATE` işe yaramıyor | deneme, günlük |
+| `init` | Boş stdin ve `--input-format stream-json` ile turdan ve kotadan bağımsız alınıyor; giriş gerekiyor | deneme |
+| `usage` | `--conversation` ile sürdürülen turda konuşmanın toplamı | deneme, 5 tur |
+| `/usage` | `--print=/usage` model çağırmadan kalan haftalık payı veriyor | deneme |
+| `read_file` yasağı | `run_command`'ı kapsamıyor (`ls /etc/sd` çalıştı) | deneme |
+| `AGENTS.md` | Çalışma klasörü git deposu değilken de yükleniyor | deneme (K1'e karşı K0) |
+| Modeller | Hesapta artık yalnızca `gemini-4-hydrogen-{low,medium,high,xhigh}`; Kasım'ın `gemini-3.8-flash-high`'ı listede yok | `agy models` |
+
 ## G0 kararı (11 Kasım) ✅
 
 **Karar: iki ajanla devam (Claude Code + Antigravity CLI).** Dört yetenek iki ajanda da gösterildi; ADR-0011'deki yedek ajana (Codex CLI / Copilot CLI) gerek yok. Karar 8 Kasım yerine 11 Kasım'da yazıya geçti (vize haftası).

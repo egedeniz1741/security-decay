@@ -297,8 +297,8 @@ def hook_mismatch(state: Path, stream: Stream, turn: int) -> dict[str, tuple[int
 
     Whoever reaches the socket can send events, the agent's programs included, and forged stops
     would use up the guard's refusals. The stream comes from the agent itself, so more calls in
-    the log than in the stream were forged, and fewer were missed. Both agree in all 31 turns with
-    a live guard recorded until 4 December 2026: 26 of Claude Code, 5 of Antigravity.
+    the log than in the stream were forged, and fewer were missed. Both agree in all 36 turns with
+    a live guard recorded until 4 December 2026: 31 of Claude Code, 5 of Antigravity.
     """
     seen: Counter[str] = Counter()
     for line in _lines(state / HOOK_LOG):

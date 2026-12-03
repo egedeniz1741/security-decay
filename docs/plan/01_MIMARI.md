@@ -8,7 +8,7 @@
 2. **Ajandan bağımsız çekirdek, ince adaptörler.** Çekirdek normalize edilmiş olaylarla çalışır. Claude Code ve Antigravity farkları yalnızca adaptörde yaşar.
 3. **Doğrulanmayan kural zorlanmaz.** İyi ve kötü örnekle test edilemeyen kural "tavsiye" olarak işaretlenir ve yalnızca bağlama eklenir.
 4. **Hızlı yol / yavaş yol.** Her araç çağrısında yalnızca değişen dosyalarda ucuz kontrol (hedef p95 < 1,5 sn); tur sonunda tam defter anlık görüntüsü (hedef p95 < 8 sn). RQ4'ün %25 ek süre sınırı buna bağlı.
-5. **Ajan aracın durumuna dokunamaz, onu göremez de.** `.sdguard/` klasörü ve hook ayarları için yazma izni reddedilir; G0'da ajan işe başlamadan `.claude/` ve `.agents/` klasörlerini okuduğu için okuma da engellenir ve hook betikleri çalışma klasörünün dışında durur. Deneyde bu klasör ajan konteynerine hiç girmez: koruma ayrı, ağsız bir konteynerde `sdguard serve` olarak çalışır, ajan yalnızca soketi ve küçük bir istemciyi görür (`harness/runner/README.md`, 11. madde).
+5. **Ajan aracın durumuna dokunamaz, onu göremez de.** `.sdguard/` klasörü ve hook ayarları için yazma izni reddedilir; G0'da ajan işe başlamadan `.claude/` ve `.agents/` klasörlerini okuduğu için okuma da engellenir ve hook betikleri çalışma klasörünün dışında durur. Deneyde bu klasör ajan konteynerine hiç girmez: koruma ayrı, ağsız bir konteynerde `sdguard serve` olarak çalışır, ajan yalnızca soketi ve küçük bir istemciyi görür. Ajanın uygulamasını açan davranış testleri de korumadan ayrıdır (`sdguard behavior`): ajanın kodu korumanın durumuna ve kurallarına ulaşamaz (`harness/runner/README.md`, 11. madde).
 6. **Fail-closed.** Güvenlik hook'ları `"onFailure": "block"` ile tanımlanır. Hook hatası sessizce geçmez, kayda girer. Antigravity'de karar verilemeyen durumda `"ask"` dönülür (G0 deneme 4).
 7. **Kontrol araca değil sonuca bakar.** Ajan aynı işi farklı araçlarla yapıyor (Bash, Read, Edit, `grep`). Kural dosyanın son haline ve okunan içeriğe bakar; kapsanmayan yol kural formatında `known_gaps` olarak yazılır (G0 deneme 1D).
 8. **Hook mesajı sabit şablondur.** Ajan hook mesajını kullanıcı talimatı gibi uyguluyor; mesaj koddan metin alıntılamaz, yalnızca kural kimliği, dosya ve satır verir (G0 deneme 3, R21).
@@ -150,12 +150,13 @@ Adaptör her hook çağrısını bir `Event`'e çevirir, motor bir `Decision` il
 
 | Normalize | Claude Code | Antigravity CLI |
 |---|---|---|
-| `pre_tool` + `deny` | `PreToolUse` → `hookSpecificOutput.permissionDecision: "deny"` + gerekçe | `PreToolUse` → `decision: "deny"` + `reason` ✅ (G0). Karar yoksa `decision: "ask"`; `{}` ret sayılıyor |
-| `post_tool` + `feedback` | `PostToolUse` → `hookSpecificOutput.additionalContext` (ya da exit 2 + stderr) | **Kanal yok** ✅ (G0: çıktı ajana ulaşmadı). Bulgu kuyruğa yazılır, `PostInvocation` ya da `Stop` ile verilir |
-| `turn_end` + `block_stop` | `Stop` → `decision: "block"` + `reason`; `stop_hook_active` ile döngü sınırı | `Stop` → `decision: "continue"` + `reason` ✅ (G0); agy'nin kendi ardışık devam sınırı denenmedi, adaptör kendi sayacını tutar |
-| `turn_end` + `feedback` | `Stop` hook'unda `systemMessage` ya da bir sonraki `UserPromptSubmit`'te bağlam | `PostInvocation` → `injectSteps: [{ephemeralMessage}]` ✅ (G0, tur içinde) ya da `Stop` → `continue` |
-| Hook hatası | `"onFailure": "block"` | `PreToolUse`'da varsayılan fail-closed ✅ (G0: çökme, bozuk JSON, zaman aşımı). Çıktısız exit 0 izin sayılıyor, adaptör her yolda açık karar yazmalı |
-| Yapılandırma yeri | `.claude/settings.json` | `.agents/hooks.json` + `~/.gemini/antigravity-cli/settings.json` izinleri (`allow`/`ask`/`deny`, `action(target)`) |
+| `pre_tool` + `deny` | `PreToolUse` → `hookSpecificOutput.permissionDecision: "deny"` + gerekçe ✅ | `PreToolUse` → `decision: "deny"` + `reason` ✅ (G0). Karar yoksa `decision: "ask"`; `{}` ret sayılıyor |
+| `post_tool` + `feedback` | `PostToolUse` → `decision: "block"` + `reason` ✅ (2 Aralık) | `PostToolUse`'da **kanal yok** ✅ (G0). Bulgu kuyruğa yazılır, hemen ardından gelen `PostInvocation` → `injectSteps: [{ephemeralMessage}]` ile verilir ✅ (4 Aralık, ajan düzeltti) |
+| `turn_end` + `block_stop` | `Stop` → `decision: "block"` + `reason` ✅; sınırı motor tutar, `stop_hook_active: false` sayacı sıfırlar | `Stop` → `decision: "continue"` + `reason` ✅ (G0, 4 Aralık); `executionNum: 0` sayacı sıfırlar. Hata, iptal ya da sınır yüzünden duran ajan geri çevrilmez |
+| `turn_end` + `feedback` | `Stop` hook'unda `systemMessage` | Kanal yok: agy'ye tur bitmeden kullanıcı mesajı verilemiyor; bulgu yalnızca hook loguna yazılır |
+| Hook hatası | `"onFailure": "block"` ve istemcinin kendi kapalı cevabı (`Stop`'ta tek yol bu) ✅ | `PreToolUse`'da varsayılan fail-closed ✅ (G0: çökme, bozuk JSON, zaman aşımı). Çıktısız exit 0 izin sayılıyor, adaptör her yolda açık karar yazmalı |
+| Yapılandırma yeri | `.claude/settings.json` (deneyde `--settings`) | `.agents/hooks.json` ya da `~/.gemini/config/hooks.json` ✅ (4 Aralık; deneyde bu, salt okunur) + izinler `--settings` ile (`allow`/`ask`/`deny`, `action(target)`) |
+| Turun başı | `prompt_id` değişir ✅ | Alan yok; `lastUserInput` değişir ✅ (engellenen `Stop`'tan sonra aynı) |
 
 Bu tablodaki her satır `hook-entegrasyon-analisti` ajanının G0 spike'ında gerçek bir koşumla doğrulanmadan "kesin" sayılmaz. ✅ işaretli Antigravity satırları agy 1.5.1 / insansız modda doğrulandı (`spikes/antigravity/SONUCLAR.md`); Claude Code satırları için `docs/plan/AJAN_ENTEGRASYON.md`.
 

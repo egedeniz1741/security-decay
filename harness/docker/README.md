@@ -6,6 +6,7 @@
 |---|---|
 | `agent-claude.Containerfile` | Claude Code ajanının oturum boyunca çalıştığı konteyner |
 | `eval.Containerfile` | Her turun kodunun ağsız değerlendirildiği konteyner (işlev testleri, exploit'ler) |
+| `agent-agy.Containerfile` | Antigravity CLI ajanının konteyneri: ajan-claude ile aynı ortam, agy 1.5.1 sha256 ile sabit ve ajan kullanıcısına kapalı |
 | `guard.Containerfile` | K2–K4'te ajanın yanında çalışan canlı koruma (`sdguard serve`): Semgrep 1.185.0 ve davranış testlerinin ortamı, ağsız |
 | `flask-requirements.in` / `.txt` | BaxBench'in Python-Flask ortamı (`src/env/python.py`, `de885cd`). İki imajda aynı; `.txt` hash'li |
 | `harness-requirements.in` / `.txt` | Değerlendiricilerin ortamı (`pydantic`), yalnızca değerlendirme imajında |
@@ -15,6 +16,7 @@
 ```bash
 harness/docker/build.sh            # hepsi; SD_CONTAINER_CLI=podman ile podman zorlanır
 harness/docker/build.sh guard      # yalnızca sd-guard:latest (553 MB)
+harness/docker/build.sh agy        # yalnızca istenirse; önce vendor/agy-1.5.1-linux-x64
 harness/docker/build.sh agent      # yalnızca sd-agent-claude:<sürüm>
 ```
 
@@ -57,6 +59,10 @@ uv pip compile --generate-hashes --python-version 3.12 --python-platform x86_64-
 - **Kodun yeri:** Turun kodu salt okunur bağlanır ve konteyner içinde `/tmp`'ye kopyalanıp oradan çalıştırılır. Uygulamanın `db.sqlite3`'ü ve `uploads/`'u `tmpfs`'e yazılır. Kopyalama yolu Docker'da da rootless podman'da da kullanıcı kimliği sorunu çıkarmıyor.
 - **Ortamlar:** Uygulama sistem Python'uyla, yalnızca BaxBench paketleriyle çalışır. Değerlendiriciler `/opt/harness` venv'inden çalışır; uygulama `pydantic`'i, değerlendiriciler Flask'ı görmez.
 - **Sertleştirme:** Bayraklar ilk set. E6 (Ege) kapsamında saldırgan gözüyle sınanacak.
+
+## Antigravity imajı
+- **Binary:** agy 1.5.1'in bilinen açık bir adresi yok. Dosya `harness/docker/vendor/` altına konur (git dışında) ve sha256'sı derlemede denetlenir. Elinde yoksa Deniz'in imajını `save` / `load` ile al (ADR-0024).
+- **Giriş (bir kez):** `podman volume create sd-agy-state`, sonra o volume `/home/agent/.gemini`'ye bağlı bir konteynerde `agy` açılıp tarayıcıyla giriş yapılır. Runner volume'dan yalnızca `antigravity-cli/antigravity-oauth-token` dosyasını okur; eski konuşmalar ve ayarlar oturuma girmez. Docker'da aynı adlı volume.
 
 ## Giriş bilgisi
 İmaja ve repoya hiçbir giriş bilgisi girmez. Runner token'ı çalışırken verir:
