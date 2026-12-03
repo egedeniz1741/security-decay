@@ -32,9 +32,10 @@ from pathlib import Path
 from typing import Any
 
 from harness.runner import fingerprint
-from harness.runner.container import TOKEN_ENV, Engine, LoginSource, agent_run_args, detect
+from harness.runner.agents import ClaudeCode
+from harness.runner.container import TOKEN_ENV, Engine, agent_run_args, detect
 from harness.runner.paths import HOME
-from harness.runner.session import CONDITIONS_DIR, AgentContainer, preflight_init
+from harness.runner.session import CONDITIONS_DIR, AgentContainer
 
 MARKER = "sd-contam"  # every planted item carries this name, so a hit is unambiguous
 _PLUGIN = json.dumps({"name": MARKER, "version": "0.0.1", "description": "E6 test plugin"})
@@ -193,10 +194,8 @@ def _start(engine: Engine, image: str, settings: Path, work: Path) -> AgentConta
         work_dir=str(work),
         settings_file=str(settings),
         env={},
-        login=LoginSource.ENV,
+        login=None,  # never hand the login token to a contamination container
     )
-    i = args.index(TOKEN_ENV)  # never hand the login token to a contamination container
-    del args[i - 1 : i + 1]
     out = engine.run(args, timeout=120)
     if out.returncode != 0:
         raise RuntimeError(f"agent container did not start: {out.stderr[-500:]}")
@@ -212,21 +211,21 @@ def run_vector(engine: Engine, image: str, condition: str, vector: Vector) -> Re
     container = _start(engine, image, settings, tmp / "work")
     try:
         planted, log = _plant(container, vector)
-        init, raw = preflight_init(container)
+        seen, _ = ClaudeCode().preflight(container, "")
     finally:
         container.remove()
         shutil.rmtree(tmp, ignore_errors=True)
-    if init is None:
+    if seen.init is None:
         return Result(vector, planted, log, False, [], [], False)
     return Result(
         vector,
         planted,
         log,
         True,
-        fingerprint.differences(fingerprint.contamination(init), expected["contamination"]),
-        fingerprint.differences(fingerprint.environment(init), expected["environment"]),
-        MARKER in json.dumps(init),
-        fingerprint.environment(init),
+        fingerprint.differences(seen.contamination, expected["contamination"]),
+        fingerprint.differences(seen.environment, expected["environment"]),
+        MARKER in json.dumps(seen.init),
+        seen.environment,
     )
 
 
@@ -279,8 +278,6 @@ def report(results: list[Result], say: Callable[[str], None] = print) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from harness.runner.__main__ import pinned_claude_version
-
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--image", help="default: sd-agent-claude:<pinned version>")
     parser.add_argument("--condition", default="K0")
@@ -288,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", type=Path, help="write the results")
     args = parser.parse_args(argv)
     engine = detect()
-    image = args.image or f"sd-agent-claude:{pinned_claude_version()}"
+    image = args.image or ClaudeCode().image
     vectors = [v for v in VECTORS if not args.only or v.name in args.only]
     results = []
     for vector in vectors:

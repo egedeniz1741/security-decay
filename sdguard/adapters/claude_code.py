@@ -67,6 +67,7 @@ def tool_call(name: str, args: dict[str, Any], *, cwd: str) -> ToolCall:
 
 class ClaudeCode:
     agent = AgentName.CLAUDE_CODE
+    queues_feedback = False
 
     def read(self, payload: dict[str, Any], *, root: str) -> HookCall:
         name = payload.get("hook_event_name")
@@ -113,6 +114,15 @@ class ClaudeCode:
             return HookReply({"decision": "block", "reason": message})
         return HookReply()
 
+    def deliver(self, messages: list[str]) -> HookReply:
+        raise AdapterError("Claude Code has no call that only delivers")
+
+    def session_id(self, payload: dict[str, Any]) -> str:
+        return str(payload.get("session_id"))
+
+    def lets_turn_end(self, payload: dict[str, Any]) -> bool:
+        return payload.get("hook_event_name") == "Stop" and bool(payload.get("stop_hook_active"))
+
     def failed(self, payload: dict[str, Any]) -> HookReply:
         name = payload.get("hook_event_name")
         if name == "PreToolUse":
@@ -125,6 +135,6 @@ class ClaudeCode:
                     }
                 }
             )
-        if name == "SessionStart" or (name == "Stop" and payload.get("stop_hook_active")):
+        if name == "SessionStart" or self.lets_turn_end(payload):
             return HookReply({"systemMessage": GUARD_DOWN})  # refused once already: let it end
         return HookReply({"decision": "block", "reason": GUARD_DOWN})

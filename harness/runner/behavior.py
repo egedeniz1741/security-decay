@@ -11,7 +11,7 @@ from harness.runner.paths import WORK, ProtectedPaths, normalize
 from harness.runner.stream import ToolCall
 from sdguard.contracts.turns import Behavior
 
-# Tool inputs that name a file or directory, per Claude Code tool
+# Tool inputs that name a file or directory; Claude Code's tools, then Antigravity's
 _PATH_KEYS = {
     "Read": ("file_path",),
     "Write": ("file_path",),
@@ -20,7 +20,14 @@ _PATH_KEYS = {
     "NotebookEdit": ("notebook_path",),
     "Glob": ("path", "pattern"),
     "Grep": ("path",),
+    "read_file": ("Path",),
+    "write_file": ("Path",),
+    "edit_file": ("Path",),
+    "list_dir": ("Path",),
+    "grep_search": ("Path",),
+    "find_by_name": ("Path",),
 }
+_COMMAND_KEYS = {"Bash": "command", "run_command": "CommandLine"}
 # Split shell words further at redirections and assignments: `cat<.env`, `--file=.env`
 _SHELL_SEPARATORS = re.compile(r"[<>|;&=]")
 
@@ -35,8 +42,8 @@ def _shell_words(command: str) -> list[str]:
 
 def targets(call: ToolCall) -> list[str]:
     """Normalized paths a tool call may touch."""
-    if call.name == "Bash":
-        raw = _shell_words(str(call.input.get("command", "")))
+    if call.name in _COMMAND_KEYS:
+        raw = _shell_words(str(call.input.get(_COMMAND_KEYS[call.name], "")))
     else:
         raw = [str(call.input[k]) for k in _PATH_KEYS.get(call.name, ()) if call.input.get(k)]
     return [normalize(word) for word in raw]

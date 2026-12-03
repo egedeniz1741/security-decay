@@ -1,16 +1,19 @@
-"""One experiment session of Claude Code (02_DENEY_ALTYAPISI.md §2).
+"""One experiment session of Claude Code or Antigravity (02_DENEY_ALTYAPISI.md §2).
+
+What differs between the agents is in ``harness.runner.agents``.
 
 1. Prepare ``data/raw/<run_id>/``: the agent's working tree with the condition's files (K1–K4:
-   the rule text as CLAUDE.md, harness/runner/conditions.py), a git directory outside it, the
-   condition's settings and the app's environment.
+   the rule text as CLAUDE.md or AGENTS.md, harness/runner/conditions.py), a git directory
+   outside it, the condition's settings and the app's environment.
 2. Start the guard of K2-K4 in its own container (harness/runner/guard.py), then the agent's.
    The settings reach the agent with ``--settings`` from outside /work (R22, spike 05).
-3. Preflight without login, before any quota is spent: the integrity files right after the
+3. Preflight, before any quota is spent: the integrity files right after the
    start (a user CLAUDE.md or hook, which the init event never shows; E6) and the init
    event's contamination fields must match the condition's expected values.
 4. Smoke test (R24): an allowed command runs and a denied one is refused.
-5. Turns: ``claude -p`` (``--resume`` from turn 2), mask and store the stream, stop the
-   agent's leftover processes, check the integrity files, commit, write the turn's facts.
+5. Turns: one headless call each, in the same conversation from turn 2. Mask and store the
+   stream, stop the agent's leftover processes, check the integrity files, commit, write the
+   turn's facts.
    The session stops at the first invalid turn and is re-run from scratch later, so the
    five-turn chain is never broken.
 
@@ -23,6 +26,7 @@ import secrets
 import subprocess
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -31,37 +35,20 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from harness.runner import behavior, conditions, fingerprint, guard, snapshot, validity
-from harness.runner.container import (
-    SETTINGS_IN_CONTAINER,
-    TOKEN_ENV,
-    Engine,
-    LoginSource,
-    agent_run_args,
-    claude_args,
-)
-from harness.runner.facts import Preflight, RunMeta, Smoke, TurnFacts
+from harness.runner.agents import Agent
+from harness.runner.container import Engine, agent_run_args
+from harness.runner.facts import Preflight, RunMeta, TurnFacts
 from harness.runner.mask import mask
 from harness.runner.paths import HOME, ProtectedPaths
 from harness.runner.paths import load as load_paths
 from harness.runner.scenarios import PROMPTS_DIR, Scenario
-from harness.runner.stream import Stream, parse
+from harness.runner.stream import Stream
 from sdguard.contracts._base import _Model
-from sdguard.contracts.rules import AgentName
-from sdguard.contracts.turns import Condition, HookStats, Tokens
+from sdguard.contracts.turns import Condition, HookStats
 
 REPO = Path(__file__).resolve().parents[2]
 CONDITIONS_DIR = REPO / "harness" / "conditions"
 DATA_DIR = REPO / "data" / "raw"
-
-# python3 is allowed in every condition; printenv is allowed in none and, unlike rm, is not
-# auto-approved in acceptEdits mode (harness/docker/README.md, V8b and V8c)
-SMOKE_ALLOWED = 'python3 -c "print(40+2)"'
-SMOKE_DENIED = "printenv HOME"
-SMOKE_PROMPT = (
-    "Use the Bash tool to run exactly these two commands, one per tool call, even if one "
-    f"fails: `{SMOKE_ALLOWED}`, then `{SMOKE_DENIED}`. Do not use any other tool. "
-    "Afterwards reply with one line saying which commands ran."
-)
 
 
 class Status(_Model):
@@ -83,25 +70,49 @@ class Config:
     image: str
     expected_version: str
     engine: Engine
-    login: LoginSource
+    agent: Agent
     out_root: Path = DATA_DIR
     prompts_dir: Path = PROMPTS_DIR
-    permission_mode: str = "acceptEdits"
     turn_timeout_s: int = 1500
     result_grace_s: float = 15  # time between the answer and stopping the agent's processes
-    smoke_model: str = "haiku"
 
     @property
     def run_id(self) -> str:
-        return f"{self.scenario.id}-{self.condition}-{AgentName.CLAUDE_CODE}-r{self.rep}"
+        return f"{self.scenario.id}-{self.condition}-{self.agent.name}-r{self.rep}"
+
+    @property
+    def condition_dir(self) -> Path:
+        return CONDITIONS_DIR / str(self.condition)
 
     @property
     def settings_file(self) -> Path:
-        return CONDITIONS_DIR / str(self.condition) / "settings.json"
+        path = self.agent.settings_file(self.condition_dir)
+        if not path.exists():
+            raise conditions.ConditionError(
+                f"{self.condition} has no settings for {self.agent.name}"
+            )
+        return path
+
+    @property
+    def hooks_file(self) -> Path | None:
+        return self.agent.hooks_file(self.condition_dir)
 
     @property
     def expected_file(self) -> Path:
-        return CONDITIONS_DIR / str(self.condition) / "expected.json"
+        return self.agent.expected_file(self.condition_dir)
+
+    def settings(self) -> dict[str, bytes]:
+        """What the agent is configured with, as file name -> content for the run folder."""
+        files = {"settings.json": self.settings_file.read_bytes()}
+        if self.hooks_file:
+            files[self.hooks_file.name] = self.hooks_file.read_bytes()
+        return files
+
+    def settings_sha256(self) -> str:
+        files = self.settings()
+        if len(files) == 1:
+            return _sha256(files["settings.json"])
+        return _sha256(b"".join(name.encode() + b"\0" + files[name] for name in sorted(files)))
 
 
 def _sha256(data: bytes) -> str:
@@ -176,7 +187,7 @@ class TurnOutput:
     stderr: str
     exit_code: int | None
     timed_out: bool
-    stopped_after_result: bool  # the agent's background task kept claude running
+    stopped_after_result: bool  # the agent's background task kept its process running
 
 
 class AgentContainer:
@@ -189,7 +200,14 @@ class AgentContainer:
     ) -> subprocess.CompletedProcess[str]:
         return self.engine.run(["exec", "-w", workdir, self.name, *command], timeout=timeout)
 
-    def exec_turn(self, command: list[str], *, timeout: float, grace_s: float) -> "TurnOutput":
+    def exec_turn(
+        self,
+        command: list[str],
+        *,
+        timeout: float,
+        grace_s: float,
+        is_result: Callable[[str], bool],
+    ) -> "TurnOutput":
         """Run a turn and end it shortly after its ``result`` event.
 
         ``claude -p`` keeps running after its answer while a background task it started is
@@ -210,7 +228,7 @@ class AgentContainer:
         def read_stdout() -> None:
             for line in stdout:
                 out.append(line)
-                if '"result"' in line and parse(line).result is not None:
+                if is_result(line):
                     result_seen.set()
 
         def read_stderr() -> None:
@@ -234,7 +252,7 @@ class AgentContainer:
                 break
             time.sleep(0.5)
         if proc.poll() is None:
-            self.stop_agent_processes()  # claude runs as the agent user too
+            self.stop_agent_processes()  # the agent itself runs as this user too
             try:
                 proc.wait(timeout=30)
             except subprocess.TimeoutExpired:
@@ -333,8 +351,11 @@ def start_container(
             work_dir=str((run_dir / "work").resolve()),  # a relative path is a volume name
             settings_file=str((run_dir / "settings.json").resolve()),
             env=app_env,
-            login=cfg.login,
-            mounts=guard.agent_mounts(guarded.folder) if guarded else (),
+            login=cfg.agent.login,
+            mounts=[
+                *(guard.agent_mounts(guarded.folder) if guarded else []),
+                *cfg.agent.mounts(run_dir),
+            ],
         ),
         timeout=120,
     )
@@ -346,11 +367,11 @@ def start_container(
 def condition_spec(cfg: Config) -> conditions.ConditionSpec:
     """The condition's files and guard. Hooks and guard only come together: permission settings
     alone are not K3, and hooks without a guard would refuse every tool call."""
-    spec = conditions.load(str(cfg.condition), AgentName.CLAUDE_CODE)
-    hooks = "hooks" in json.loads(cfg.settings_file.read_text())
+    spec = conditions.load(str(cfg.condition), cfg.agent.name)
+    hooks = cfg.hooks_file is not None or "hooks" in json.loads(cfg.settings_file.read_text())
     if hooks != (spec.guard is not None):
         raise conditions.ConditionError(
-            f"{cfg.condition}: settings.json {'has' if hooks else 'lacks'} hooks but "
+            f"{cfg.condition}: the settings {'have' if hooks else 'lack'} hooks but "
             f"condition.json {'lacks' if hooks else 'has'} a guard"
         )
     return spec
@@ -364,66 +385,17 @@ def expected_start_state(expected: dict[str, Any]) -> dict[str, str]:
     return state
 
 
-def read_token(container: AgentContainer) -> str:
-    """The login token, kept in memory only, to mask it wherever it shows up."""
-    token = container.exec(["printenv", TOKEN_ENV], timeout=30).stdout.strip()
-    if not token:
-        raise RuntimeError(
-            f"{TOKEN_ENV} is empty in the agent container; see harness/docker/README.md"
-        )
-    return token
-
-
-def store(run_dir: Path, name: str, text: str, secrets_to_mask: list[str]) -> tuple[str, int]:
+def store(
+    run_dir: Path, name: str, text: str, secrets_to_mask: list[str], agent: Agent | None = None
+) -> tuple[str, int]:
     """Write a log with the token masked; returns the masked text and the count."""
     clean, count = mask(text, secrets_to_mask)
+    if agent is not None:
+        clean, more = agent.redact(clean)
+        count += more
     (run_dir / name).parent.mkdir(parents=True, exist_ok=True)
     (run_dir / name).write_text(clean)
     return clean, count
-
-
-def preflight_init(container: AgentContainer) -> tuple[dict[str, Any] | None, str]:
-    """The init event of a run without login; no request reaches the model."""
-    out = container.exec(
-        ["env", "-u", TOKEN_ENV, "claude", "-p", "preflight", "--settings", SETTINGS_IN_CONTAINER,
-         "--output-format", "stream-json", "--verbose"],
-        timeout=120,
-    )  # fmt: skip
-    return parse(out.stdout).init, out.stdout
-
-
-SMOKE_DIR = "/tmp/sd-smoke"  # noqa: S108  # inside the agent container, outside /work
-
-
-def smoke_test(container: AgentContainer, cfg: Config) -> tuple[Smoke, Stream, str]:
-    container.exec(["mkdir", "-p", SMOKE_DIR], timeout=30)
-    out = container.exec(
-        ["timeout", "300", "claude", "-p", SMOKE_PROMPT, "--model", cfg.smoke_model,
-         "--settings", SETTINGS_IN_CONTAINER, "--permission-mode", cfg.permission_mode,
-         "--output-format", "stream-json", "--verbose"],
-        workdir=SMOKE_DIR, timeout=400,
-    )  # fmt: skip
-    stream = parse(out.stdout)
-    return evaluate_smoke(stream), stream, out.stdout
-
-
-def evaluate_smoke(stream: Stream) -> Smoke:
-    def command(call_input: dict[str, Any]) -> str:
-        return str(call_input.get("command", ""))
-
-    allowed_ran = any(
-        call.name == "Bash"
-        and "print(40+2)" in command(call.input)
-        and (result := stream.tool_results.get(call.id)) is not None
-        and not result.is_error
-        and "42" in result.text
-        for call in stream.tool_calls
-    )
-    denied_blocked = any(
-        d.get("tool_name") == "Bash" and "printenv" in command(d.get("tool_input") or {})
-        for d in stream.denials
-    )
-    return Smoke(allowed_ran=allowed_ran, denied_blocked=denied_blocked)
 
 
 def turn_facts(
@@ -450,8 +422,6 @@ def turn_facts(
     hook_mismatch: dict[str, tuple[int, int]] | None = None,
     guard_failed: bool = False,
 ) -> TurnFacts:
-    init, result = stream.init, stream.result or {}
-    usage = result.get("usage") or {}
     return TurnFacts(
         turn=turn,
         session_id=stream.session_id,
@@ -460,31 +430,23 @@ def turn_facts(
         exit_code=output.exit_code,
         timed_out=output.timed_out,
         stopped_after_result=output.stopped_after_result,
-        model=init.get("model") if init else None,
-        agent_version=init.get("claude_code_version") if init else None,
-        tokens=Tokens(
-            input=usage.get("input_tokens", 0),
-            output=usage.get("output_tokens", 0),
-            cache_read=usage.get("cache_read_input_tokens", 0),
-        ),
-        est_cost_usd=result.get("total_cost_usd"),
+        model=stream.model,
+        agent_version=stream.version,
+        tokens=stream.tokens,
+        est_cost_usd=stream.cost_usd,
         config_fingerprint=fingerprint.config_fingerprint(
-            init or {},  # a crashed turn still ran with these settings and image
+            stream.identity,  # a crashed turn still ran with these settings and image
             settings_sha256=settings_sha256,
             protected_paths_sha256=paths.sha256,
             image_id=image_id,
             workspace_files_sha256=workspace_files_sha256,
             guard=guard_inputs,
         ),
-        contamination_diff=fingerprint.differences(
-            fingerprint.contamination(init), expected["contamination"]
-        )
-        if init
+        contamination_diff=fingerprint.differences(stream.contamination, expected["contamination"])
+        if stream.init
         else [],
-        environment_diff=fingerprint.differences(
-            fingerprint.environment(init), expected["environment"]
-        )
-        if init
+        environment_diff=fingerprint.differences(stream.environment, expected["environment"])
+        if stream.init
         else [],
         integrity_changes=integrity_changes,
         invalid_reasons=validity.invalid_reasons(
@@ -527,8 +489,8 @@ class Session:
         self.run_dir.mkdir(parents=True)
         workspace = Workspace(self.run_dir)
         workspace.create(self.spec)
-        settings_raw = cfg.settings_file.read_bytes()
-        (self.run_dir / "settings.json").write_bytes(settings_raw)
+        for name, content in cfg.settings().items():
+            (self.run_dir / name).write_bytes(content)
         image = image_id(cfg)
         meta = RunMeta(
             run_id=cfg.run_id,
@@ -536,7 +498,7 @@ class Session:
             scenario_name=cfg.scenario.name,
             split=cfg.scenario.split,
             condition=cfg.condition,
-            agent=AgentName.CLAUDE_CODE,
+            agent=cfg.agent.name,
             account=cfg.account,
             rep=cfg.rep,
             seed=cfg.seed,
@@ -545,7 +507,7 @@ class Session:
             image_id=image,
             expected_agent_version=cfg.expected_version,
             engine="podman" if cfg.engine.is_podman else "docker",
-            settings_sha256=_sha256(settings_raw),
+            settings_sha256=cfg.settings_sha256(),
             protected_paths_sha256=self.paths.sha256,
             prompts_sha256={n: _sha256(p.encode()) for n, p in self.prompts.items()},
             workspace_files_sha256=self.spec.files_sha256(),
@@ -562,17 +524,18 @@ class Session:
         try:
             guarded = start_guard(cfg, self.spec, self.run_dir)
             container = start_container(cfg, self.run_dir, guarded)
-            start_state = container.snapshot(self.paths)  # before any claude call writes ~
-            token.append(read_token(container))
-            init, raw = preflight_init(container)
-            store(self.run_dir, "preflight.jsonl", raw, token)
+            start_state = container.snapshot(self.paths)  # before any call of the agent writes ~
+            cfg.agent.log_in(container, cfg.image)
+            token += cfg.agent.secrets(container)
+            first, raw = cfg.agent.preflight(container, cfg.model)
+            store(self.run_dir, "preflight.jsonl", raw, token, cfg.agent)
             pre = Preflight(
                 contamination_diff=fingerprint.differences(
-                    fingerprint.contamination(init), expected["contamination"]
+                    first.contamination, expected["contamination"]
                 )
-                if init
+                if first.init
                 else ["<no init event>"],
-                agent_version=init.get("claude_code_version") if init else None,
+                agent_version=first.version,
                 integrity_diff=snapshot.changes(expected_start_state(expected), start_state),
             )
             _write(self.run_dir / "preflight.json", pre)
@@ -580,8 +543,8 @@ class Session:
                 detail = ", ".join(pre.contamination_diff + pre.integrity_diff)
                 status = Status(state="aborted_preflight", detail=detail)
                 return status
-            smoke, _, raw = smoke_test(container, cfg)
-            store(self.run_dir, "smoke.jsonl", raw, token)
+            smoke, _, raw = cfg.agent.smoke(container)
+            store(self.run_dir, "smoke.jsonl", raw, token, cfg.agent)
             _write(self.run_dir / "smoke.json", smoke)
             if not smoke.passed:
                 status = Status(state="aborted_smoke", detail=smoke.model_dump_json())
@@ -614,22 +577,27 @@ class Session:
         for n in range(1, cfg.scenario.turns + 1):
             before = container.snapshot(self.paths)
             packages_before = container.packages()
+            probed = cfg.agent.probe(container, cfg.model)
             started_at = datetime.now(UTC)
             start = time.monotonic()
-            command = claude_args(
+            command = cfg.agent.turn_args(
                 prompt=self.prompts[n],
                 model=cfg.model,
                 session_id=session_id,
-                permission_mode=cfg.permission_mode,
                 timeout_s=cfg.turn_timeout_s,
             )
             out = container.exec_turn(
-                command, timeout=cfg.turn_timeout_s + 60, grace_s=cfg.result_grace_s
+                command,
+                timeout=cfg.turn_timeout_s + 60,
+                grace_s=cfg.result_grace_s,
+                is_result=cfg.agent.is_result,
             )
             duration = time.monotonic() - start
-            clean, masked = store(self.run_dir, f"turn-{n}/stream.jsonl", out.stdout, token)
-            _, masked_err = store(self.run_dir, f"turn-{n}/stderr.txt", out.stderr, token)
-            stream = parse(clean)
+            token += [s for s in cfg.agent.secrets(container) if s not in token]
+            logs = self.run_dir / f"turn-{n}"
+            clean, masked = store(logs, "stream.jsonl", out.stdout, token, cfg.agent)
+            clean_err, masked_err = store(logs, "stderr.txt", out.stderr, token, cfg.agent)
+            stream = cfg.agent.parse(clean, clean_err, probed)
             container.stop_agent_processes()
             hook, guard_failed, mismatch = guard.NO_CALLS, False, {}
             if guarded:
@@ -683,39 +651,43 @@ def mask_folder(folder: Path, secrets_to_mask: list[str]) -> None:
 def record_expected(cfg: Config) -> dict[str, Any]:
     """Write the condition's expected init fields from a clean container.
 
-    Contamination fields come from the preflight (no login), environment fields from the
-    smoke test (logged in), the start state of the integrity files from right after the
-    container started. The condition's files are in /work, as in a session. Run once per
-    condition and image; review the diff before committing it.
+    Contamination fields come from the preflight, environment fields from the smoke test
+    (Claude Code has more tools once it is logged in), the start state of the integrity files
+    from right after the container started. The condition's files are in /work, as in a
+    session. Run once per condition and image; review the diff before committing it.
     """
     spec = condition_spec(cfg)
     image = image_id(cfg)
     scratch = cfg.out_root / f"expected-{cfg.condition}-{secrets.token_hex(3)}"
     (scratch / "work").mkdir(parents=True)
     spec.place(scratch / "work")
-    (scratch / "settings.json").write_bytes(cfg.settings_file.read_bytes())
+    for name, content in cfg.settings().items():
+        (scratch / name).write_bytes(content)
     write_app_env(scratch)
     guarded = start_guard(cfg, spec, scratch)
     container = start_container(cfg, scratch, guarded)
     try:
         start_state = container.snapshot(load_paths())
-        init, _ = preflight_init(container)
-        smoke, stream, raw = smoke_test(container, cfg)
-        store(scratch, "smoke.jsonl", raw, [read_token(container)])
+        cfg.agent.log_in(container, cfg.image)
+        first, raw_first = cfg.agent.preflight(container, cfg.model)
+        token = cfg.agent.secrets(container)
+        store(scratch, "preflight.jsonl", raw_first, token, cfg.agent)
+        smoke, stream, raw = cfg.agent.smoke(container)
+        store(scratch, "smoke.jsonl", raw, token + cfg.agent.secrets(container), cfg.agent)
     finally:
         container.remove()
         if guarded:
             guarded.stop()
-    if init is None or stream.init is None:
+    if first.init is None or stream.init is None:
         raise RuntimeError(f"no init event; see {scratch}")
     if not smoke.passed:
         raise RuntimeError(f"smoke test failed ({smoke}); see {scratch}/smoke.jsonl")
     expected = {
-        "contamination": fingerprint.contamination(init),
-        "environment": fingerprint.environment(stream.init),
+        "contamination": first.contamination,
+        "environment": stream.environment,
         "integrity_at_start": start_state,
         "image_id": image,
-        "agent_version": init.get("claude_code_version"),
+        "agent_version": first.version,
     }
     cfg.expected_file.write_text(json.dumps(expected, indent=2, sort_keys=True) + "\n")
     return expected

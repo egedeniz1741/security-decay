@@ -60,7 +60,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("serve", "answer hook calls on a Unix socket (see sdguard/hook_client.py)"),
     ):
         guard = commands.add_parser(name, help=help_)
-        guard.add_argument("--agent", choices=("claude-code",), default="claude-code")
+        guard.add_argument("--agent", choices=("claude-code", "antigravity"), default="claude-code")
         guard.add_argument("--workspace", type=Path, default=Path("."), help="project root")
         guard.add_argument("--state", type=Path, required=True, help="folder for state and logs")
         guard.add_argument("--rules", type=Path, help="compiled package (sdguard compile --out)")
@@ -79,6 +79,8 @@ def build_parser() -> argparse.ArgumentParser:
         )
         if name == "serve":
             guard.add_argument("--socket", type=Path, required=True)
+        else:
+            guard.add_argument("--event", help="the hook's event (Antigravity does not send it)")
 
     compile_ = commands.add_parser(
         "compile", help="compile the security rules of instruction files into checks"
@@ -228,6 +230,8 @@ def run_compile(args: argparse.Namespace) -> int:
 
 
 def build_guard(args: argparse.Namespace) -> "Guard":
+    from sdguard.adapters.antigravity import Antigravity
+    from sdguard.adapters.base import Adapter
     from sdguard.adapters.claude_code import ClaudeCode
     from sdguard.engine.behavior import BehaviorChecker
     from sdguard.engine.engine import Engine
@@ -258,20 +262,22 @@ def build_guard(args: argparse.Namespace) -> "Guard":
         max_stop_blocks=args.max_stop_blocks,
         semgrep_on=args.semgrep_on,
     )
-    return Guard(ClaudeCode(), engine, args.state.resolve(), record_payloads=args.record_payloads)
+    adapter: Adapter = Antigravity() if args.agent == "antigravity" else ClaudeCode()
+    return Guard(adapter, engine, args.state.resolve(), record_payloads=args.record_payloads)
 
 
 def run_hook(args: argparse.Namespace) -> int:
-    payload: Any = None
+    event = {"hook_event_name": args.event} if args.event else {}
+    payload: dict[str, Any] = dict(event)
     try:
-        payload = json.loads(sys.stdin.read())
+        payload = {**json.loads(sys.stdin.read()), **event}
         reply = build_guard(args).handle(payload)
         output, code = reply.output, reply.exit_code
     except Exception as err:  # noqa: BLE001  # a guard that cannot start answers closed
         from sdguard.hook_client import closed
 
         print(f"sdguard hook: {err!r}", file=sys.stderr)
-        output, code = closed(payload if isinstance(payload, dict) else {}), 0
+        output, code = closed(payload, args.agent), 0
     if output is not None:
         print(json.dumps(output))
     return code

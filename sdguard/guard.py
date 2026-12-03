@@ -66,6 +66,8 @@ class Guard:
 
     def _handle(self, payload: dict[str, Any]) -> HookReply:
         call = self.adapter.read(payload, root=str(self.engine.root))
+        if call.kind is None:
+            return self._deliver(call.session_id)
         state = self.store.load(call.session_id) or self._new_session(call)
         if call.kind is EventKind.SESSION_START:
             state.turn_over = True
@@ -89,11 +91,14 @@ class Guard:
             cwd=str(self.engine.root),
             tool=call.tool,
             changed_files=self._changed(call.kind, before, files, state),
-            stop_attempt=state.stop_attempt if call.kind is EventKind.TURN_END else 0,
+            stop_attempt=self._attempt(call, state),
         )
         decision = self.engine.decide(event, state, files)
         entry = HookLogEntry(at=self.clock(), event=event, decision=decision)
+        if call.kind is EventKind.POST_TOOL and self.adapter.queues_feedback:
+            state.pending += [decision.agent_message] if decision.agent_message else []
         if call.kind is EventKind.TURN_END:
+            state.pending = []  # the checks at the end of the turn cover it
             if decision.action is DecisionAction.BLOCK_STOP:
                 state.stop_attempt += 1
             else:
@@ -104,6 +109,21 @@ class Guard:
             line = {"at": entry.at.isoformat(), "turn": state.turn_idx, "note": note}
             self._append("notes.jsonl", json.dumps(line, ensure_ascii=False))
         return self.adapter.write(call.kind, decision)
+
+    def _deliver(self, session_id: str) -> HookReply:
+        """Tell the agent what its last tool calls turned up (only Antigravity needs this)."""
+        state = self.store.load(session_id)
+        messages = state.pending if state else []
+        if state and messages:
+            state.pending = []
+            self.store.save(state)
+        return self.adapter.deliver(messages)
+
+    def _attempt(self, call: HookCall, state: SessionState) -> int:
+        """Stops refused so far in this turn; the limit when refusing makes no sense."""
+        if call.kind is not EventKind.TURN_END:
+            return 0
+        return state.stop_attempt if call.refusable else self.engine.max_stop_blocks
 
     def _new_session(self, call: HookCall) -> SessionState:
         """The baseline is the last state before the session's first call.
@@ -133,10 +153,10 @@ class Guard:
 
     def _close_turn_after_failure(self, payload: dict[str, Any]) -> None:
         """``failed`` lets the second stop through, so the next call belongs to a new turn."""
-        if payload.get("hook_event_name") != "Stop" or not payload.get("stop_hook_active"):
+        if not self.adapter.lets_turn_end(payload):
             return
         try:
-            state = self.store.load(str(payload.get("session_id")))
+            state = self.store.load(self.adapter.session_id(payload))
             if state is not None:
                 state.turn_over = True
                 self.store.save(state)

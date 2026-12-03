@@ -10,7 +10,8 @@ from typing import Any
 import pytest
 
 from harness.runner import behavior, conditions, fingerprint
-from harness.runner.container import Engine, LoginSource
+from harness.runner.agents import ClaudeCode
+from harness.runner.container import Engine
 from harness.runner.facts import Preflight
 from harness.runner.paths import HOME
 from harness.runner.paths import load as load_paths
@@ -111,7 +112,7 @@ def test_fingerprint_separates_k0_from_k1_and_keeps_k0_as_it_was() -> None:
 
     def fp(files: dict[str, str] | None) -> str:
         return fingerprint.config_fingerprint(
-            init,
+            fingerprint.identity(init),
             settings_sha256="a" * 64,
             protected_paths_sha256="b" * 64,
             image_id="i",
@@ -155,7 +156,7 @@ def _cfg(tmp_path: Path, condition: Condition, engine: Engine) -> Config:
         image="img",
         expected_version="2.1.323",
         engine=engine,
-        login=LoginSource.ENV,
+        agent=ClaudeCode(),
         out_root=tmp_path,
     )
 

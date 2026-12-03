@@ -6,10 +6,11 @@ from typing import Any
 import pytest
 
 from harness.runner import behavior, fingerprint, snapshot, validity
+from harness.runner.agents import evaluate_smoke
 from harness.runner.container import Engine, LoginSource, agent_run_args, claude_args
 from harness.runner.mask import MASK, mask
 from harness.runner.paths import load, matches, normalize
-from harness.runner.session import TurnOutput, Workspace, evaluate_smoke, turn_facts
+from harness.runner.session import TurnOutput, Workspace, turn_facts
 from harness.runner.stream import ToolCall, parse
 from sdguard.compiler.permissions import SELF_PROTECTION_DENY
 from sdguard.contracts.turns import InvalidReason
@@ -199,7 +200,10 @@ def test_config_fingerprint_changes_with_the_settings() -> None:
 
     def fp(settings: str) -> str:
         return fingerprint.config_fingerprint(
-            init, settings_sha256=settings, protected_paths_sha256="b" * 64, image_id="sha256:1"
+            fingerprint.identity(init),
+            settings_sha256=settings,
+            protected_paths_sha256="b" * 64,
+            image_id="sha256:1",
         )
 
     one = fp("a" * 64)

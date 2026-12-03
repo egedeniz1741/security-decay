@@ -58,12 +58,13 @@ def agent_run_args(
     work_dir: str,
     settings_file: str,
     env: dict[str, str],
-    login: LoginSource,
+    login: LoginSource | None,
     mounts: Sequence[str] = (),
 ) -> list[str]:
     """``run`` arguments for a session's agent container; the token never appears in them.
 
-    ``mounts``: further ``-v`` arguments of a condition with a guard (harness/runner/guard.py).
+    ``login``: how the environment gets Claude Code's token; None for no token, also for an agent
+    that logs in otherwise. ``mounts``: further ``-v`` arguments (guard, agy's hook file).
     """
     args = [
         "run", "-d", "--name", name,
@@ -78,7 +79,7 @@ def agent_run_args(
         args += ["--userns", "keep-id:uid=1000,gid=1000"]
     if login is LoginSource.PODMAN:
         args += ["--secret", f"{PODMAN_SECRET},type=env,target={TOKEN_ENV}"]
-    else:
+    elif login is LoginSource.ENV:
         args += ["-e", TOKEN_ENV]
     for key, value in sorted(env.items()):
         args += ["-e", f"{key}={value}"]

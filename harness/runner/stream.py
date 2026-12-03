@@ -17,6 +17,9 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
+from harness.runner import fingerprint
+from sdguard.contracts.turns import Tokens
+
 STOP_FEEDBACK = "Stop hook feedback"  # how 2.1.323 hands a refused stop to the model
 
 
@@ -35,6 +38,12 @@ class ToolResult:
 
 @dataclass
 class Stream:
+    """One turn as the agent reports it; this class reads Claude Code's events.
+
+    The runner only uses the properties, so ``harness.runner.agy.AgyStream`` can give them for
+    Antigravity's events.
+    """
+
     init: dict[str, Any] | None = None
     result: dict[str, Any] | None = None
     tool_calls: list[ToolCall] = field(default_factory=list)
@@ -47,6 +56,51 @@ class Stream:
             if event and event.get("session_id"):
                 return str(event["session_id"])
         return None
+
+    @property
+    def failed(self) -> bool:
+        """No answer because of a crash, quota, login or API error."""
+        return self.result is None or bool(self.result.get("is_error"))
+
+    @property
+    def auto_denied(self) -> bool:
+        """The agent refused a tool it could not ask about and gave up the turn (agy only)."""
+        return False
+
+    @property
+    def model(self) -> str | None:
+        return (self.init or {}).get("model")
+
+    @property
+    def version(self) -> str | None:
+        return (self.init or {}).get("claude_code_version")
+
+    @property
+    def tokens(self) -> Tokens:
+        usage = (self.result or {}).get("usage") or {}
+        return Tokens(
+            input=usage.get("input_tokens", 0),
+            output=usage.get("output_tokens", 0),
+            cache_read=usage.get("cache_read_input_tokens", 0),
+        )
+
+    @property
+    def cost_usd(self) -> float | None:
+        return (self.result or {}).get("total_cost_usd")
+
+    @property
+    def contamination(self) -> dict[str, Any]:
+        """What must be the same in every turn of a condition, see ``fingerprint``."""
+        return fingerprint.contamination(self.init or {})
+
+    @property
+    def environment(self) -> dict[str, list[str]]:
+        return fingerprint.environment(self.init or {})
+
+    @property
+    def identity(self) -> dict[str, Any]:
+        """The agent's part of ``config_fingerprint``."""
+        return fingerprint.identity(self.init or {})
 
     @property
     def denials(self) -> list[dict[str, Any]]:

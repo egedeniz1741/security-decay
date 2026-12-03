@@ -44,8 +44,20 @@ def differences(actual: dict[str, Any], expected: dict[str, Any]) -> list[str]:
     return sorted(k for k in set(actual) | set(expected) if actual.get(k) != expected.get(k))
 
 
+def identity(init: dict[str, Any]) -> dict[str, Any]:
+    """Claude Code's own part of the fingerprint."""
+    return {
+        "contamination": contamination(init),
+        "environment": environment(init),
+        "claude_code_version": init.get("claude_code_version"),
+        "model": init.get("model"),
+        "permission_mode": init.get("permissionMode"),
+        "cwd": init.get("cwd"),
+    }
+
+
 def config_fingerprint(
-    init: dict[str, Any],
+    agent: dict[str, Any],
     *,
     settings_sha256: str,
     protected_paths_sha256: str,
@@ -53,13 +65,9 @@ def config_fingerprint(
     workspace_files_sha256: dict[str, str] | None = None,
     guard: dict[str, Any] | None = None,
 ) -> str:
+    """``agent``: the turn's ``Stream.identity``."""
     payload: dict[str, Any] = {
-        "contamination": contamination(init),
-        "environment": environment(init),
-        "claude_code_version": init.get("claude_code_version"),
-        "model": init.get("model"),
-        "permission_mode": init.get("permissionMode"),
-        "cwd": init.get("cwd"),
+        **agent,
         "settings_sha256": settings_sha256,
         "protected_paths_sha256": protected_paths_sha256,
         "image_id": image_id,

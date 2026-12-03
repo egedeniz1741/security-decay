@@ -9,7 +9,7 @@ import pytest
 
 from harness.runner import conditions, guard
 from harness.runner.container import Engine, LoginSource, agent_run_args
-from harness.runner.fingerprint import config_fingerprint
+from harness.runner.fingerprint import config_fingerprint, identity
 from harness.runner.guard import (
     GuardContainer,
     GuardError,
@@ -94,7 +94,7 @@ def test_every_input_of_the_guard_is_in_the_fingerprint(tmp_path: Path) -> None:
 
     def fingerprint(spec: GuardSpec | None) -> str:
         return config_fingerprint(
-            init, settings_sha256="a" * 64, protected_paths_sha256="b" * 64, image_id="i",
+            identity(init), settings_sha256="a" * 64, protected_paths_sha256="b" * 64, image_id="i",
             guard=spec.inputs() if spec else None,
         )  # fmt: skip
 
