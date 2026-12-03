@@ -6,7 +6,9 @@ Python and pydantic on every tool call, and lets the guard run outside the agent
 (01_MIMARI.md §1, rule 5), where it has the rules, Semgrep and the behavior tests.
 
 Anything that can reach the socket can send it events. In the experiment that includes the
-agent's own processes; the hook log would show calls that the agent's transcript does not.
+agent's own processes. Forged events cannot remove a finding or lower a mark, but stops sent
+between two real ones use up the guard's refusals. The runner compares the hook log with the
+agent's own stream (``harness.runner.guard.hook_mismatch``) and records the difference.
 """
 
 import json

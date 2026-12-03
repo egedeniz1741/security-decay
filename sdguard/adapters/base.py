@@ -19,7 +19,7 @@ class HookCall:
     session_id: str
     tool: ToolCall | None = None
     prompt_id: str | None = None  # changes with every user prompt, when the agent sends one
-    starts_turn: bool = False  # the agent says a new prompt was submitted
+    first_stop: bool = False  # turn_end: the agent says no stop of this turn was refused yet
 
 
 @dataclass(frozen=True)

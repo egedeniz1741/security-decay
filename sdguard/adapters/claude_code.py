@@ -85,7 +85,13 @@ class ClaudeCode:
             cwd = cwd if isinstance(cwd, str) and cwd.startswith("/") else root
             tool = tool_call(payload["tool_name"], args, cwd=cwd)
         prompt = payload.get("prompt_id")
-        return HookCall(kind, session_id, tool, prompt if isinstance(prompt, str) else None)
+        return HookCall(
+            kind,
+            session_id,
+            tool,
+            prompt if isinstance(prompt, str) else None,
+            first_stop=kind is EventKind.TURN_END and payload.get("stop_hook_active") is False,
+        )
 
     def write(self, kind: EventKind, decision: Decision) -> HookReply:
         message = decision.agent_message

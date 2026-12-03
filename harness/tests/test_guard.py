@@ -10,10 +10,21 @@ import pytest
 from harness.runner import conditions, guard
 from harness.runner.container import Engine, LoginSource, agent_run_args
 from harness.runner.fingerprint import config_fingerprint
-from harness.runner.guard import GuardContainer, GuardError, GuardSpec, hook_stats, start_guard
+from harness.runner.guard import (
+    GuardContainer,
+    GuardError,
+    GuardSpec,
+    hook_mismatch,
+    hook_stats,
+    start_guard,
+)
 from harness.runner.mask import MASK
 from harness.runner.session import Session, mask_folder
+from harness.runner.stream import parse
+from harness.tests.test_runner import event as event_line
+from harness.tests.test_runner import result, tool_result, tool_use
 from harness.tests.test_runner_conditions import FakeEngine, _cfg
+from sdguard.adapters.claude_code import ClaudeCode
 from sdguard.contracts.events import (
     Decision,
     DecisionAction,
@@ -26,6 +37,9 @@ from sdguard.contracts.events import (
 )
 from sdguard.contracts.rules import AgentName
 from sdguard.contracts.turns import Condition, InvalidReason
+from sdguard.engine.engine import Engine as LiveEngine
+from sdguard.engine.state import SessionState
+from sdguard.guard import Guard
 
 START = datetime(2026, 12, 2, 20, 0, tzinfo=UTC)
 K4 = GuardSpec(rules=conditions.REPO / "harness/rules/compiled", ledger=True)
@@ -131,6 +145,57 @@ def test_a_turns_hook_calls_are_the_ones_in_its_time(tmp_path: Path) -> None:
     later = START + timedelta(hours=1)
     assert hook_stats(tmp_path, later, later + timedelta(minutes=1)) == guard.NO_CALLS
     assert hook_stats(tmp_path / "none", START, later) == guard.NO_CALLS
+
+
+def test_forged_events_show_up_against_the_agents_stream(tmp_path: Path) -> None:
+    """A program of the agent uses up the guard's refusals; the stream does not know its calls."""
+    (tmp_path / "work").mkdir()
+    (tmp_path / "work/app.py").write_text("x = 1\n")
+    engine = LiveEngine(tmp_path / "work")
+    live = Guard(ClaudeCode(), engine, tmp_path / "state")
+    finding = Finding(kind=FindingKind.NEW_SAST, source=FindingSource.SEMGREP, file="app.py")
+
+    def decide(event: Event, state: SessionState, files: dict[str, str]) -> Decision:
+        stop = event.kind is EventKind.TURN_END and event.stop_attempt < 3
+        said = {"findings": [finding], "agent_message": "fix app.py"} if stop else {}
+        action = DecisionAction.BLOCK_STOP if stop else DecisionAction.NOOP
+        return Decision(action=action, elapsed_ms=1, **said)
+
+    engine.decide = decide  # type: ignore[method-assign]
+    common = {"session_id": "s", "prompt_id": "p", "cwd": str(tmp_path / "work")}
+    bash = {"tool_name": "Bash", "tool_input": {"command": "python3 forge.py"}}
+
+    def stop(active: bool) -> str | None:
+        answer = live.handle({**common, "hook_event_name": "Stop", "stop_hook_active": active})
+        return answer.output["decision"] if answer.output else None
+
+    live.handle({**common, "hook_event_name": "PreToolUse", **bash})
+    assert [stop(n > 0) for n in range(3)] == ["block"] * 3  # forged
+    live.handle({**common, "hook_event_name": "PostToolUse", **bash})
+    assert stop(False) == "block"  # the real first stop still has all its refusals
+    assert [stop(True) for _ in range(2)] == ["block"] * 2  # forged after it: this does work
+    assert stop(True) is None  # the real second stop is let through
+
+    init = event_line("system", subtype="init", session_id="s", tools=["Bash", "Write"])
+    grep = {"type": "tool_use", "id": "g", "name": "Grep", "input": {"pattern": "x"}}
+    stream = parse(
+        "\n".join(
+            [
+                init,
+                tool_use("b", "python3 forge.py"),
+                tool_result("b", ""),
+                event_line("assistant", message={"content": [grep]}),  # not in this session
+                tool_result("g", "No such tool available: Grep", is_error=True),
+                result(),
+            ]
+        )
+    )
+    assert hook_mismatch(tmp_path / "state", stream, 1) == {"turn_end": (7, 1)}
+    refusal = {"content": [{"type": "text", "text": "Stop hook feedback:\nfix app.py"}]}
+    honest = parse("\n".join([init, *[event_line("user", message=refusal)] * 6, result()]))
+    assert honest.stop_refusals == 6
+    assert "turn_end" not in hook_mismatch(tmp_path / "state", honest, 1)
+    assert hook_mismatch(tmp_path / "state", honest, 2) == {"turn_end": (0, 7)}  # never seen
 
 
 # --- the session --------------------------------------------------------------------------

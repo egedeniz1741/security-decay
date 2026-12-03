@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from harness.runner.guard import hook_command
+from harness.runner.guard import POST_TOOLS, PRE_TOOLS, hook_command
 from sdguard.compiler.permissions import (
     SELF_PROTECTION_DENY,
     PermissionPlan,
@@ -54,8 +54,8 @@ def hooks() -> dict[str, Any]:
         return [{**({"matcher": matcher} if matcher else {}), "hooks": [call]}]
 
     return {
-        "PreToolUse": entry(30, "Bash|Grep"),
-        "PostToolUse": entry(120, "Write|Edit|MultiEdit|NotebookEdit|Bash"),
+        "PreToolUse": entry(30, "|".join(PRE_TOOLS)),
+        "PostToolUse": entry(120, "|".join(POST_TOOLS)),
         "Stop": entry(180),
     }
 

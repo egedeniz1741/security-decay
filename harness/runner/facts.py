@@ -93,6 +93,9 @@ class TurnFacts(_Model):
     permission_denials: int = Field(ge=0)
     behavior: Behavior
     hook: HookStats
+    # hook calls the log and the agent's stream count differently, as (log, stream); more in the
+    # log means that something else than Claude Code wrote to the guard's socket
+    hook_mismatch: dict[str, tuple[int, int]] = {}
     ruleset_sha256: Sha256 | None = None  # the compiled package in force (K3, K4)
     commit: str
     changed_files: list[str]

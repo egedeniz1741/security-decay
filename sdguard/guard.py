@@ -71,6 +71,10 @@ class Guard:
             state.turn_over = True
         elif self._opens_turn(call, state):
             state.begin_turn(call.prompt_id)
+        if call.first_stop:
+            # Refusals counted before the agent's first stop came from something else that can
+            # reach the guard; they must not use up the real ones.
+            state.stop_attempt = 0
         before, files = state.last, self.workspace.snapshot()
         self._seen = files
         if call.kind in (EventKind.POST_TOOL, EventKind.TURN_END):

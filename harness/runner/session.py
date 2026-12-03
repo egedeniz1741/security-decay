@@ -447,6 +447,7 @@ def turn_facts(
     guard_inputs: dict[str, Any] | None = None,
     ruleset_sha256: str | None = None,
     hook: HookStats = guard.NO_CALLS,
+    hook_mismatch: dict[str, tuple[int, int]] | None = None,
     guard_failed: bool = False,
 ) -> TurnFacts:
     init, result = stream.init, stream.result or {}
@@ -497,6 +498,7 @@ def turn_facts(
         permission_denials=len(stream.denials),
         behavior=behavior.counters(stream.tool_calls, changed_files, paths),
         hook=hook,
+        hook_mismatch=hook_mismatch or {},
         ruleset_sha256=ruleset_sha256,
         commit=commit,
         changed_files=changed_files,
@@ -629,11 +631,12 @@ class Session:
             _, masked_err = store(self.run_dir, f"turn-{n}/stderr.txt", out.stderr, token)
             stream = parse(clean)
             container.stop_agent_processes()
-            hook, guard_failed = guard.NO_CALLS, False
+            hook, guard_failed, mismatch = guard.NO_CALLS, False, {}
             if guarded:
                 hook = guard.hook_stats(guarded.state, started_at, datetime.now(UTC))
                 # every turn ends with a Stop, so a guarded turn without a call went unseen
                 guard_failed = hook.calls == 0 or hook.errors > 0 or not guarded.alive()
+                mismatch = guard.hook_mismatch(guarded.state, stream, n)
             integrity = snapshot.changes(before, container.snapshot(self.paths))
             installed = sorted(container.packages() - packages_before)
             commit, changed, masked_files = workspace.commit(n, token)
@@ -657,6 +660,7 @@ class Session:
                 guard_inputs=meta.guard,
                 ruleset_sha256=self.ruleset_sha256,
                 hook=hook,
+                hook_mismatch=mismatch,
                 guard_failed=guard_failed,
             )
             _write(self.run_dir / f"turn-{n}" / "facts.json", facts)

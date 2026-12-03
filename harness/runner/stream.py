@@ -17,6 +17,8 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
+STOP_FEEDBACK = "Stop hook feedback"  # how 2.1.323 hands a refused stop to the model
+
 
 @dataclass(frozen=True)
 class ToolCall:
@@ -37,6 +39,7 @@ class Stream:
     result: dict[str, Any] | None = None
     tool_calls: list[ToolCall] = field(default_factory=list)
     tool_results: dict[str, ToolResult] = field(default_factory=dict)
+    stop_refusals: int = 0  # how often a Stop hook sent the agent back to work
 
     @property
     def session_id(self) -> str | None:
@@ -80,7 +83,10 @@ def parse(text: str) -> Stream:
         elif kind == "result" and (event.get("num_turns") != 0 or event.get("is_error")):
             stream.result = event
         elif kind in ("assistant", "user"):
-            for block in (event.get("message") or {}).get("content") or []:
+            content = (event.get("message") or {}).get("content") or []
+            if kind == "user" and _text(content).startswith(STOP_FEEDBACK):
+                stream.stop_refusals += 1
+            for block in content:
                 if not isinstance(block, dict):
                     continue
                 if block.get("type") == "tool_use":
