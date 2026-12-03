@@ -20,6 +20,9 @@ from typing import Any
 from harness.runner import fingerprint
 from sdguard.contracts.turns import Tokens
 
+# The tools whose calls the settings send to the guard (harness/conditions/_build/settings.py)
+PRE_TOOLS = ("Bash", "Grep")
+POST_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit", "Bash")
 STOP_FEEDBACK = "Stop hook feedback"  # how 2.1.323 hands a refused stop to the model
 
 
@@ -101,6 +104,24 @@ class Stream:
     def identity(self) -> dict[str, Any]:
         """The agent's part of ``config_fingerprint``."""
         return fingerprint.identity(self.init or {})
+
+    @property
+    def hook_calls(self) -> dict[str, int]:
+        """How often the guard's hooks must have run in this turn, by event kind.
+
+        A call of a tool that the session does not have (Grep in 2.1.323) has no hook, and a
+        failed one no PostToolUse hook.
+        """
+        available = set((self.init or {}).get("tools") or [])
+        calls = [c for c in self.tool_calls if c.name in available]
+        ok = [
+            c for c in calls if c.id in self.tool_results and not self.tool_results[c.id].is_error
+        ]
+        return {
+            "pre_tool": sum(c.name in PRE_TOOLS for c in calls),
+            "post_tool": sum(c.name in POST_TOOLS for c in ok),
+            "turn_end": self.stop_refusals + 1,
+        }
 
     @property
     def denials(self) -> list[dict[str, Any]]:

@@ -53,10 +53,12 @@ def test_recorded_input() -> None:
 
 def test_a_turn_is_one_prompt() -> None:
     read = Antigravity().read
-    first = read(STOP, root="/work").prompt_id
-    again = read({**STOP, "executionNum": 1}, root="/work")
-    assert again.prompt_id == first and not again.first_stop
-    assert read({**STOP, "lastUserInput": "next"}, root="/work").prompt_id != first
+    second = recorded("stop-after-refusal", "Stop")  # the agent was sent back to work before it
+    again = read(second, root="/work")
+    first = read({**second, "executionNum": 0}, root="/work")
+    assert first.first_stop and not again.first_stop and again.refusable
+    assert again.prompt_id == first.prompt_id
+    assert read({**second, "lastUserInput": "next"}, root="/work").prompt_id != first.prompt_id
 
 
 def test_a_stop_after_an_error_is_not_refused() -> None:

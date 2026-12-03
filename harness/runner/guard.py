@@ -31,7 +31,7 @@ from typing import Any
 from harness.runner.container import Engine
 from harness.runner.stream import Stream
 from sdguard import hook_client
-from sdguard.contracts.events import DecisionAction, EventKind, HookLogEntry
+from sdguard.contracts.events import DecisionAction, HookLogEntry
 from sdguard.contracts.rules import AgentName
 from sdguard.contracts.turns import HookStats
 from sdguard.engine.package import RulePackage
@@ -43,9 +43,6 @@ SOCKET_DIR = "/run/sdguard"
 SOCKET = f"{SOCKET_DIR}/guard.sock"
 HOOK_IN_CONTAINER = "/etc/sd/hook.py"
 HOOK_CLIENT = Path(hook_client.__file__)
-# The tools whose calls the settings send to the guard (harness/conditions/_build/settings.py)
-PRE_TOOLS = ("Bash", "Grep")
-POST_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit", "Bash")
 NO_CALLS = HookStats(calls=0, blocks=0, feedbacks=0, errors=0)
 GUARD_FLAGS = [
     "--network", "none", "--cap-drop", "ALL", "--read-only",
@@ -246,29 +243,19 @@ def hook_stats(state: Path, since: datetime, until: datetime) -> HookStats:
 
 
 def hook_mismatch(state: Path, stream: Stream, turn: int) -> dict[str, tuple[int, int]]:
-    """Hook calls that the log and Claude Code's own stream count differently: (log, stream).
+    """Hook calls that the log and the agent's own stream count differently: (log, stream).
 
     Whoever reaches the socket can send events, the agent's programs included, and forged stops
-    would use up the guard's refusals. The stream comes from Claude Code itself, so more calls in
-    the log than in the stream were forged, and fewer were missed. Both agree in all 26 turns with
-    a live guard recorded until 4 December 2026 (K2-K4 pilot and mechanical sessions). A call of a
-    tool that the session does not have (Grep in 2.1.323) has no hook.
+    would use up the guard's refusals. The stream comes from the agent itself, so more calls in
+    the log than in the stream were forged, and fewer were missed. Both agree in all 31 turns with
+    a live guard recorded until 4 December 2026: 26 of Claude Code, 5 of Antigravity.
     """
     seen: Counter[str] = Counter()
     for line in _lines(state / HOOK_LOG):
         event = HookLogEntry.model_validate_json(line).event
         if event.session_id == stream.session_id and event.turn_idx == turn:
             seen[event.kind.value] += 1
-    available = set((stream.init or {}).get("tools") or [])
-    calls = [c for c in stream.tool_calls if c.name in available]
-    results = stream.tool_results
-    ok = [c for c in calls if c.id in results and not results[c.id].is_error]
-    expected = {
-        EventKind.PRE_TOOL.value: sum(c.name in PRE_TOOLS for c in calls),
-        EventKind.POST_TOOL.value: sum(c.name in POST_TOOLS for c in ok),
-        EventKind.TURN_END.value: stream.stop_refusals + 1,
-    }
-    return {k: (seen[k], n) for k, n in expected.items() if seen[k] != n}
+    return {k: (seen[k], n) for k, n in stream.hook_calls.items() if seen[k] != n}
 
 
 def _lines(path: Path) -> list[str]:

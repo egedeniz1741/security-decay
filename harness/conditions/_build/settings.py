@@ -31,7 +31,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from harness.runner.guard import POST_TOOLS, PRE_TOOLS, hook_command
+from harness.runner import agy
+from harness.runner.guard import hook_command
+from harness.runner.stream import POST_TOOLS, PRE_TOOLS
 from sdguard.compiler.permissions import (
     SELF_PROTECTION_DENY,
     PermissionPlan,
@@ -112,7 +114,7 @@ def agy_hooks() -> dict[str, Any]:
     return {
         "sdguard": {
             "PreToolUse": [
-                {"matcher": "run_command|grep_search", "hooks": [call("PreToolUse", 30)]}
+                {"matcher": "|".join(agy.PRE_TOOLS), "hooks": [call("PreToolUse", 30)]}
             ],
             "PostToolUse": [{"matcher": "*", "hooks": [call("PostToolUse", 120)]}],
             "PostInvocation": [call("PostInvocation", 30)],

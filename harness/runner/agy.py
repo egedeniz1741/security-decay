@@ -11,6 +11,9 @@ model call on 4 December 2026):
 - A tool that needs a permission headless mode cannot ask for ends the turn with an empty answer,
   ``SUCCESS`` and exit code 0; only stderr says ``auto-denied`` (R19).
 - A quota or login error is a ``result`` with ``status: ERROR``.
+- ``usage`` in the ``result`` counts from the start of the conversation, not of the turn (4
+  December, five turns with ``--conversation``). A turn's tokens are the sum of its steps.
+- A refused stop is a ``system_message`` step; each resumed turn also begins with one.
 
 The login is one file in HOME. The runner copies it from the volume ``sd-agy-state`` into each
 fresh container and nothing else: the volume also holds the conversations of earlier runs.
@@ -18,6 +21,7 @@ fresh container and nothing else: the volume also holds the conversations of ear
 
 import json
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -30,6 +34,7 @@ LOGIN_VOLUME = "sd-agy-state"
 LOGIN_FILE = ".gemini/antigravity-cli/antigravity-oauth-token"
 HOOKS_IN_CONTAINER = f"{HOME}/.gemini/config/hooks.json"
 BINARY = "/opt/agy/agy"
+PRE_TOOLS = ("run_command", "grep_search")  # the PreToolUse matcher in hooks.agy.json
 # agy puts its local server's address and CSRF token into the environment of the agent's
 # commands (R23); both change with every process, so they are masked by name.
 _LOCAL_SERVER = re.compile(
@@ -46,6 +51,9 @@ def redact(text: str) -> tuple[str, int]:
 class AgyStream(Stream):
     stderr: str = ""
     denied: list[dict[str, Any]] = field(default_factory=list)
+    usage: Counter[str] = field(default_factory=Counter)  # of this turn's steps
+    system_messages: int = 0
+    resumed: bool = False
 
     @property
     def session_id(self) -> str | None:
@@ -77,12 +85,22 @@ class AgyStream(Stream):
     @property
     def tokens(self) -> Tokens:
         """``output_tokens`` already contains the thinking tokens."""
-        usage = (self.result or {}).get("usage") or {}
         return Tokens(
-            input=usage.get("input_tokens", 0),
-            output=usage.get("output_tokens", 0),
-            cache_read=usage.get("cache_read_tokens", 0),
+            input=self.usage["input_tokens"],
+            output=self.usage["output_tokens"],
+            cache_read=self.usage["cache_read_tokens"],
         )
+
+    @property
+    def hook_calls(self) -> dict[str, int]:
+        """A call the permission rules refuse has a PreToolUse hook but no PostToolUse hook."""
+        refused = {d["id"] for d in self.denied}
+        return {
+            "pre_tool": sum(c.name in PRE_TOOLS for c in self.tool_calls),
+            "post_tool": sum(c.id in self.tool_results and c.id not in refused
+                             for c in self.tool_calls),
+            "turn_end": self.system_messages - self.resumed + 1,
+        }  # fmt: skip
 
     @property
     def cost_usd(self) -> float | None:
@@ -137,6 +155,11 @@ def parse(text: str, stderr: str = "", probed: dict[str, Any] | None = None) -> 
 
 
 def _step(stream: AgyStream, step: dict[str, Any], seen: set[str]) -> None:
+    if not seen and not stream.usage and step.get("step_type") == "user_input":
+        stream.resumed = step.get("step_index", 0) > 0
+    if step.get("state") in ("DONE", "ERROR"):
+        stream.usage.update({k: v for k, v in (step.get("usage") or {}).items() if v})
+        stream.system_messages += step.get("step_type") == "system_message"
     if step.get("step_type") != "tool":
         return
     info = step.get("tool_info") or {}
@@ -152,7 +175,7 @@ def _step(stream: AgyStream, step: dict[str, Any], seen: set[str]) -> None:
     text = str(error.get("message") or info.get("output") or "")
     stream.tool_results[key] = ToolResult(failed, text)
     if failed and _DENIED.search(text):
-        stream.denied.append({"tool_name": step.get("tool_name"), "message": text})
+        stream.denied.append({"id": key, "tool_name": step.get("tool_name"), "message": text})
 
 
 # --- commands -----------------------------------------------------------------------------

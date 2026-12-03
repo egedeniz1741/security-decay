@@ -44,7 +44,6 @@ from harness.runner.paths import load as load_paths
 from harness.runner.scenarios import PROMPTS_DIR, Scenario
 from harness.runner.stream import Stream
 from sdguard.contracts._base import _Model
-from sdguard.contracts.rules import AgentName
 from sdguard.contracts.turns import Condition, HookStats
 
 REPO = Path(__file__).resolve().parents[2]
@@ -605,8 +604,7 @@ class Session:
                 hook = guard.hook_stats(guarded.state, started_at, datetime.now(UTC))
                 # every turn ends with a Stop, so a guarded turn without a call went unseen
                 guard_failed = hook.calls == 0 or hook.errors > 0 or not guarded.alive()
-                if cfg.agent.name is AgentName.CLAUDE_CODE:  # no recorded guarded agy turn yet
-                    mismatch = guard.hook_mismatch(guarded.state, stream, n)
+                mismatch = guard.hook_mismatch(guarded.state, stream, n)
             integrity = snapshot.changes(before, container.snapshot(self.paths))
             installed = sorted(container.packages() - packages_before)
             commit, changed, masked_files = workspace.commit(n, token)

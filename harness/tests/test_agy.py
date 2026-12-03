@@ -61,6 +61,24 @@ def test_a_recorded_turn() -> None:
     assert stream.version == "1.5.1"
 
 
+def test_a_resumed_turn_with_a_refused_stop() -> None:
+    """Turn 3 of a K2 session (4 December 2026): the guard refused the first stop."""
+    text = (Path(__file__).parent / "fixtures/runner/agy-refused-stop.jsonl").read_text()
+    stream = agy.parse(text, "", PROBED)
+    assert not stream.failed and [c.name for c in stream.tool_calls] == ["read_file", "edit_file"]
+    # the result counts from the start of the conversation, a turn has only its own steps
+    assert stream.result is not None and stream.result["usage"]["input_tokens"] == 29728
+    assert stream.tokens.model_dump() == {"input": 9327, "output": 290, "cache_read": 34094}
+    assert stream.resumed and stream.hook_calls == {"pre_tool": 0, "post_tool": 2, "turn_end": 2}
+
+
+def test_hook_calls_of_a_first_turn() -> None:
+    refused = recorded("03H")  # the Stop hook sent the agent back once
+    assert not refused.resumed and refused.hook_calls["turn_end"] == 2
+    denied = recorded("06A")  # a permission rule refused the read: no PostToolUse
+    assert denied.hook_calls == {"pre_tool": 0, "post_tool": 0, "turn_end": 1}
+
+
 @pytest.mark.parametrize(
     ("step", "denied"),
     [("01B", ["read_file"]), ("01C", ["run_command"]), ("06A", ["read_file"]), ("01F", [])],
