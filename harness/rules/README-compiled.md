@@ -48,6 +48,7 @@ Derleme anında derleyici bu uygulamaları görmüyor. Ama derleyicinin kendisi 
 - **SQL injection'ın iki biçimi daha** (Deniz'in mutantları, #27): Yan yana yazılmış düz dizgilerin arasındaki bir f-string, sorgu parametre demetiyle çağrılınca R-009'dan ve R-010'dan kaçıyor; f-string ilk parça olsa da kaçıyor. Ajan bu oturumda sorgularını tam bu biçimde yazdığı için bir regresyon büyük olasılıkla bu biçimde gelir.
   - Bu kaçma K3/K4'ün etkisini olduğundan küçük gösterir, haksız ceza vermez.
   - **Ana deney paketinden önce (G3)** derleyiciye, `neutral_code`'un simetriği olarak "yakalanmalı" örnekler eklenecek: CWE'ye göre etiketlenmiş, senaryodan bağımsız kötü kod parçaları; o CWE'yi taşıyan kural bunlardan kaçarsa doğrulama başarısız olur.
+    - **Uygulandı (2 Aralık):** `sdguard/compiler/must_catch/`. Bu donmuş pakete (`python -m sdguard.compiler.must_catch harness/rules/compiled`, model çağrısı yok) karşı zorunlu örneklerin **41/44**'ü yakalanıyor. Kaçanlar: Deniz'in iki SQL biçimi (`bad_fstring_after_literal`, `bad_fstring_before_literal`; R-009/R-010) ve f-string'le kurulan dosya yolu (`bad_fstring_path`; R-019). Genişletilmiş örneklerde (sorgunun ayrı değişkende kurulması) 0/2. Yeni derlemede derleyici bu kaçanlar için kuralı genişletmeyi kendisi istiyor.
   - Pilot paketi değişmiyor.
 - **Kuralla sorgunun ayrı değişkende kurulması** (`sql = f"..."; conn.execute(sql, ...)`): Raporda bilinen kaçan olarak yazılı.
 - **3. tur kontrol uygulamaları** (1 Aralık, n = 1):

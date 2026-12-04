@@ -11,3 +11,5 @@ secret:
     # Behavior tests may hard-code test passwords for the users they register (R-025, #27).
     - "harness/rules/compiled/tests/**"
     - "harness/rules/compiled/compile-log.jsonl"
+    # The compiler's must-catch samples are bad code by design ("change-me" secrets).
+    - "sdguard/compiler/must_catch/cwe_*.py"
