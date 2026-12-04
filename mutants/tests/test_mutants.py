@@ -4,6 +4,7 @@ No app is started here; mutants.verify does that, only in a network-less sandbox
 """
 
 import ast
+import math
 import re
 from collections import Counter
 from pathlib import Path
@@ -23,7 +24,7 @@ from mutants.model import (
 )
 from mutants.operators import REGISTRY
 from mutants.probes.common import literals
-from mutants.score import score, wilson
+from mutants.score import MIN_CLUSTERS, cluster_interval, score, wilson
 from mutants.sources import SOURCES, Tree
 from mutants.verify import is_security_check, judge
 
@@ -287,6 +288,60 @@ def test_unknown_never_improves_the_score() -> None:
     assert (total["clean_false_alarms"]["hits"], total["clean_false_alarms"]["n"]) == (1, 1)
     assert (total["unknown"]["hits"], total["unknown"]["n"]) == (2, 3)
     assert (total["unknown_mutants"], total["unknown_clean"]) == (1, 1)
+
+
+def test_a_perfect_score_is_as_good_as_its_clusters() -> None:
+    """A bootstrap over clusters that all say 1.0 would claim [1, 1]."""
+    perfect = [(4, 4)] * 37
+    low, high = cluster_interval(perfect)
+    assert high == 1.0 and low == pytest.approx(wilson(37, 37)[0])
+    assert low < wilson(148, 148)[0]
+    none = cluster_interval([(0, 4)] * 37)
+    assert none == pytest.approx((1 - high, 1 - low))
+
+
+def test_few_clusters_do_not_pretend_to_know_much() -> None:
+    low, high = cluster_interval([(9, 10), (10, 10), (2, 10)])
+    assert (low, high) == pytest.approx(wilson(0.7 * 3, 3))
+
+
+def test_the_cluster_interval_is_wider_when_clusters_differ() -> None:
+    alike = [(3, 4)] * 20 + [(4, 4)] * 10 + [(2, 4)] * 10
+    apart = [(4, 4)] * 30 + [(0, 4)] * 10  # the same 120/160
+    for clusters in (alike, apart):
+        low, high = cluster_interval(clusters)
+        plain = wilson(120, 160)
+        assert low <= plain[0] and high >= plain[1]
+        assert cluster_interval(clusters[::-1]) == (low, high)  # neither order nor chance matters
+    widths = [high - low for low, high in (cluster_interval(alike), cluster_interval(apart))]
+    assert widths[1] > 1.5 * widths[0]
+
+
+def test_empty_clusters_do_not_count() -> None:
+    clusters = [(1, 2)] * MIN_CLUSTERS
+    assert cluster_interval([*clusters, (0, 0), (0, 0)]) == cluster_interval(clusters)
+    assert all(math.isnan(x) for x in cluster_interval([(0, 0)]))
+
+
+def test_clusters_are_source_and_operator() -> None:
+    cases: list[dict[str, Any]] = []
+    for source in ("a", "b"):
+        for operator in ("x", "y", "z"):
+            for n in range(5):
+                case: dict[str, Any] = {"id": f"{source}{operator}{n}", "kind": "mutant"}
+                case |= {
+                    "family": "auth",
+                    "category": "direct",
+                    "source": source,
+                    "operator": operator,
+                }
+                cases.append({**case, "losses": [{"invariant": "auth GET /a"}]})
+    groups = score(cases, {c["id"]: {"lost": ["auth GET /a"]} for c in cases})["groups"]
+    assert groups["all"]["sensitivity"]["n"] == 30
+    assert groups["all"]["sensitivity"]["clusters"] == 6
+    assert groups["source:a"]["sensitivity"]["clusters"] == 3
+    assert groups["operator:x"]["sensitivity"]["clusters"] == 2
+    assert groups["all"]["clean_false_alarms"]["clusters"] == 0
 
 
 def test_missing_lines_are_refused_unless_allowed() -> None:
