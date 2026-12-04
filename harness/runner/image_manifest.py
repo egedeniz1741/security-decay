@@ -37,6 +37,7 @@ VOLATILE = (
     "/root/.cache", "/home/agent/.cache",
     "/out", "/sd",  # where image_repro_check.sh mounts this script and the manifests
     "/etc/hostname", "/etc/hosts", "/etc/resolv.conf", "/etc/mtab",
+    "/.dockerenv",  # an empty file Docker puts into every container; podman does not
     "/var/lib/dpkg/status-old", "/var/lib/dpkg/diversions-old", "/etc/ld.so.cache",
     "/etc/shadow", "/etc/shadow-", "/etc/gshadow-", "/etc/passwd-", "/etc/group-",
 )  # fmt: skip

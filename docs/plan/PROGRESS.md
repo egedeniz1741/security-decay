@@ -17,7 +17,7 @@
 2. ~~Pilotta Antigravity kapsamı~~: (b) seçildi (Deniz, 1 Aralık; Ege'nin onayı #29'da, ADR-0021). Pilotta agy yalnızca K0–K2; K3/K4 agy adaptörle Aralık'ta ayrıca denenir. Seçenekler (a) minimal agy hook'u ve (c) adaptörü öne çekmekti; madde 16 Kasım'daki bir taslaktan, kayda hiç geçmemişti.
 3. ~~Pilot modeli~~: **Sonnet 5.5** (`claude-sonnet-5-5`; Deniz modeli fiyata göre seçmeyi bıraktı, 2 Aralık). Opus 5.5'in yarı fiyatı ($2/$10'a karşı $4/$20, 1M token); Haiku 5.5 20 kat ucuz ama gerçek bir kodlama ajanını temsil etmez ve pilotun kota ölçümü ana deneye taşınmazdı. Önceki bütün S1 denemeleri de Sonnet'le. Ana deney için `DECISIONS.md`'ye yazılmalı.
 4. **Yerleşik skill ve komutlar:** Temiz `HOME`'da da 18 skill ve 48 komut var (`security-review` dahil). Öneri: olduğu gibi bırakmak; kapatılırsa bütün koşullarda (`harness/docker/README.md`, V3a).
-5. ~~İmajın paylaşılması~~: Ege kabul etti (2 Aralık, ADR-0024). İmajlar Ege'nin makinesinde bir kez kurulup `harness/docker/share_images.sh export` ile arşivlenir; Deniz `import` ile yükleyip kimliği ve içeriği doğrular. Runner kimliği öneksiz kaydeder. Deniz'in K0/K1 pilot oturumları kendi kurduğu imajla koştu; paylaşılan imajla tekrarlanıp tekrarlanmayacağına Deniz karar verir (kota).
+5. ~~İmajın paylaşılması~~: Ege kabul etti (2 Aralık, ADR-0024). İmajlar Ege'nin makinesinde bir kez kurulup `harness/docker/share_images.sh export` ile arşivlenir; Deniz `import` ile yükleyip kimliği ve içeriği doğrular. Runner kimliği öneksiz kaydeder. Deniz'in K0/K1 pilot oturumları kendi kurduğu imajla koştu; o imaj içerikte paylaşılanla aynı (#39 incelemesi), tekrar gerekmiyor.
 6. **K1 kural metni:** Senaryo 1'in yazılı güvenlik kurallarını kim yazacak? K1 ve K3/K4 aynı metinden çıkar. #27'deki ADR-0020 tek bir metin öneriyor (`harness/rules/`).
 7. K1b ve K2b koşulları (ADR-0004, ADR-0005) — G1 öncesi.
 8. Ölçülecek zafiyetler (ADR-0016) ve veri düzeni (ADR-0017): `ZAFIYET_KATALOGU.md` §8, `VERI_PLANI.md` §9.
@@ -77,7 +77,7 @@ Yapılanlar:
   - **#36, değişiklik isteniyor:** K2 seti gerçek oturumun 5 turunun hepsinde `app.run(host="0.0.0.0")`'ı işaretliyor (CWE-668). Tur istemi tam olarak bunu istiyor. Kural dosyası seçimden çıkarılmalı. Kilit (`ca16c308…`) üçüncü makinede aynı.
   - **#34:** Doğrulama birebir tekrarlandı (267 doğrulandı, 6 statik, 2 geçersiz, 0 uyuşmazlık; manifest aynı). Puanlayıcı `unknown`'u yok sayıyor: her vakada "bilmiyorum" diyen defter 0/147 yanlış alarm alıyor.
   - **#35:** E6 podman'da aynı sonuç (ölçüt 5 geçti; `CLAUDE.md` ve hook `init`'te yok).
-  - **#37:** Benim imajlarımın içerik özeti Ege'ninkinden farklı (dosya sayıları 7544 / 7546 ve 5831 / 5836).
+  - **#37:** Benim imajlarımın içerik özeti Ege'ninkinden farklı (dosya sayıları 7544 / 7546 ve 5831 / 5836). **Düzeltme (#39 incelemesi):** fark motordan, Docker'ın `/.dockerenv`'inden geliyordu; Docker'da dökülen imajlarım Ege'ninkilerle aynı.
   - **#30, #31, #33:** onay. `sdguard permissions --settings` komutu verilen dosyanın üstüne yazıyor; README'deki kullanım K0'ı değiştirebilir.
 - **Runner (#38):**
   - `harness/conditions/<K>/condition.json`: K1–K4'te kural metni `/work/CLAUDE.md` (agy'de `AGENTS.md`), `init` commit'inde. K2–K4 `needs_adapter`: adaptör gelene kadar runner reddediyor. Dosya hash'leri `run.json`'a ve parmak izine giriyor; K0'ın parmak izi değişmiyor.

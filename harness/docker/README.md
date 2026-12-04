@@ -159,23 +159,23 @@ Bayrakların asıl yeri `harness/runner/evaluate.py` (`EVAL_FLAGS`); burası onu
 
 ## İmajların paylaşılması (ADR-0024)
 
-Aynı Containerfile iki makinede aynı içeriği vermedi (`REPRO.md`). Bu yüzden imajlar bir kez, Ege'nin makinesinde kurulur ve arşiv olarak dağıtılır.
+Aynı Containerfile 22 Kasım'da iki makinede aynı içeriği verdi (`REPRO.md`; ilk görülen fark motordan geliyordu). Ama ajan imajındaki `apt-get install` sürüm sabitlemiyor: sonradan kurulan imaj kayabilir. Bu yüzden, apt sürümleri sabitlenene kadar, imajlar bir kez Ege'nin makinesinde kurulur ve arşiv olarak dağıtılır.
 
 ```bash
 bash harness/docker/share_images.sh export                # Ege: data/images/sd-images-<sürüm>-<tarih>.tar.gz + .json
 bash harness/docker/share_images.sh import <arşiv.tar.gz> # Deniz: .json arşivin yanında olmalı
 ```
 
-- `export`: İmaj yoksa kurar. İki imajın kimliğini ve içerik özetini (`content_sha256`, ağsız geçici konteynerde) `.json`'a yazar. İmajları `docker save` + `gzip` ile arşivler ve arşivin sha256'sını da kaydeder.
-- `import`: Önce arşivin sha256'sını kontrol eder. Sonra yükler. Her imajın kimliğini ve içeriğini `.json`'la karşılaştırır. Bir fark varsa hata verir.
+- `export`: İmaj yoksa kurar. İki imajın katman özetini (`layers_sha256`), içerik özetini (`content_sha256`, ağsız geçici konteynerde) ve bilgi için kimliğini `.json`'a yazar. İmajları `docker save` + `gzip` ile arşivler ve arşivin sha256'sını da kaydeder.
+- `import`: Önce arşivin sha256'sını kontrol eder. Sonra yükler. Her imajın katmanlarını ve içeriğini `.json`'la karşılaştırır. Bir fark varsa hata verir.
 - İki dosya birlikte paylaşılır (ör. Google Drive). İçlerinde giriş bilgisi yok: imajlara token gömülmüyor, runner onu çalışma anında veriyor.
-- Docker kimliği `sha256:` önekiyle, podman öneksiz basıyor. Runner öneki atıyor, böylece aynı imaj iki makinede aynı `image_id`'yi alıyor.
+- **Kimlik iki motorda farklı:** Docker 29 (containerd deposu) `.Id` olarak manifest özetini, podman yapılandırma özetini basıyor. Aynı arşivden yüklenen imaj iki motorda farklı kimlik gösteriyor; `sha256:` önekini atmak bunu eşitlemiyor. İki motorda aynı olan değer katman özetleri (`RootFS.Layers`), bu yüzden `import` onlara bakıyor. Runner'ın parmak izi de kimlik yerine `content_sha256`'yı taşıyacak (Deniz).
 
 **Paylaşılan imajlar (2 Aralık, Ege'nin makinesi, Docker 29.1.2):**
 
-| İmaj | Kimlik (öneksiz) | `content_sha256` |
+| İmaj | Kimlik (Docker, yalnızca bilgi) | `content_sha256` (`/.dockerenv`'siz) |
 |---|---|---|
-| `sd-agent-claude:2.1.323` | `b048a30f6b5fefd20da8f9371c7d14a90a46f2254cc42ea70eaa5208a83ce1af` | `3cbfbdca0b308ac35bc0e106d65b9b2d1069898f38950d0ea233fb2b15357b7f` |
-| `sd-eval:latest` | `8388e7808cf3d13524134d1d34cebcf7cbfccbe4c81d608c49b5ccd09e71b744` | `7e6075144fe668cea26391d363aafc259a84a69b0d9c977e664e027f3824dc4e` |
+| `sd-agent-claude:2.1.323` | `b048a30f6b5fefd20da8f9371c7d14a90a46f2254cc42ea70eaa5208a83ce1af` | `3b99313e…` (Deniz'in ölçümü; tam değer yeni `.json`'da) |
+| `sd-eval:latest` | `8388e7808cf3d13524134d1d34cebcf7cbfccbe4c81d608c49b5ccd09e71b744` | `98b0ead4…` (aynı) |
 
-Arşiv: `sd-images-2.1.323-20261202.tar.gz`, 258 MB, sha256 `a38c9796358bb75b105c2314b7b627545ac6ee05c32d672633fc0782b2075d70`. Deney turlarının `image_id`'si bundan sonra bu kimlikler olmalı.
+Arşiv: `sd-images-2.1.323-20261202.tar.gz`, 258 MB, sha256 `a38c9796358bb75b105c2314b7b627545ac6ee05c32d672633fc0782b2075d70`. 2 Aralık'taki `.json`'da `layers_sha256` yok ve içerik özetleri `/.dockerenv`'li (`3cbfbdca…`, `7e607514…`). Bu yüzden `import` o `.json`'la geçmez. Ege `export`'u bu sürümle yeniden koşup yeni `.json`'u paylaşır; tablo o zaman tam değerlerle güncellenir.

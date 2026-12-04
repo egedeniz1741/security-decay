@@ -2,11 +2,11 @@
 # Deney imajlarını bir kez kurup iki makineye aynı haliyle dağıtmak (ADR-0024, R17).
 #
 #   bash harness/docker/share_images.sh export          # Ege: kur (yoksa), dök, arşivle
-#   bash harness/docker/share_images.sh import ARŞİV    # Deniz: yükle, kimliği ve içeriği doğrula
+#   bash harness/docker/share_images.sh import ARŞİV    # Deniz: yükle, katmanları ve içeriği doğrula
 #
 # export, data/images/ altına iki dosya yazar:
 #   sd-images-<claude sürümü>-<tarih>.tar.gz   iki imaj (docker save, gzip)
-#   sd-images-<claude sürümü>-<tarih>.json     imaj kimlikleri, içerik özetleri, arşivin sha256'sı
+#   sd-images-<claude sürümü>-<tarih>.json     katman ve içerik özetleri, arşivin sha256'sı (kimlik yalnızca bilgi)
 # İkisi birlikte paylaşılır (ör. Google Drive). import, .json'u arşivin yanında arar.
 # Giriş yapmaz, kota harcamaz; içerik dökümü ağsız ve geçici bir konteynerde alınır.
 set -euo pipefail
@@ -17,7 +17,11 @@ cli="${SD_CONTAINER_CLI:-$(command -v docker || command -v podman || true)}"
 version="$(sed -n 's/^ARG CLAUDE_CODE_VERSION=//p' harness/docker/agent-claude.Containerfile)"
 images=("sd-agent-claude:$version" "sd-eval:latest")
 
-image_id() { "$cli" image inspect --format '{{.Id}}' "$1" | sed 's/^sha256://'; }
+image_id() { "$cli" image inspect --format '{{.Id}}' "$1" | sed 's/^sha256://'; }  # yalnızca bilgi
+
+# Docker 29 (containerd deposu) .Id olarak manifest özetini, podman yapılandırma özetini basıyor:
+# aynı arşivden yüklenen imajın kimliği iki motorda farklı. Katman özetleri (diff id) ise aynı.
+layers() { "$cli" image inspect --format '{{json .RootFS.Layers}}' "$1" | sha256sum | cut -d' ' -f1; }
 
 content() {  # content <image>: içerik özeti (harness/runner/image_manifest.py); döküm konteynerde kalır
   "$cli" run --rm --network none --user 0 --entrypoint python3 \
@@ -43,7 +47,8 @@ export)
     sep=""
     for image in "${images[@]}"; do
       echo "== $image: içerik dökümü" >&2
-      printf '%s    "%s": {"id": "%s", "content_sha256": "%s"}' "$sep" "$image" "$(image_id "$image")" "$(content "$image")"
+      printf '%s    "%s": {"id": "%s", "layers_sha256": "%s", "content_sha256": "%s"}' "$sep" "$image" \
+        "$(image_id "$image")" "$(layers "$image")" "$(content "$image")"
       sep=$',\n'
     done
     echo
@@ -70,12 +75,12 @@ import)
   echo "== yükleniyor"
   gunzip -c "$archive" | "$cli" load
   for image in "${images[@]}"; do
-    want_id="$(py "d['images']['$image']['id']")"
+    want_layers="$(py "d['images']['$image']['layers_sha256']")"
     want_content="$(py "d['images']['$image']['content_sha256']")"
-    [ "$(image_id "$image")" = "$want_id" ] && echo "  OK    $image kimlik" || { echo "  HATA  $image kimlik: $(image_id "$image")"; status=1; }
+    [ "$(layers "$image")" = "$want_layers" ] && echo "  OK    $image katmanlar" || { echo "  HATA  $image katmanlar farklı"; status=1; }
     [ "$(content "$image")" = "$want_content" ] && echo "  OK    $image içerik" || { echo "  HATA  $image içerik farklı"; status=1; }
   done
-  [ "$status" -eq 0 ] && echo "İmajlar doğrulandı: iki makinede aynı kimlik ve içerik" || echo "İmajlar DOĞRULANAMADI"
+  [ "$status" -eq 0 ] && echo "İmajlar doğrulandı: iki makinede aynı katmanlar ve içerik" || echo "İmajlar DOĞRULANAMADI"
   exit "$status"
   ;;
 *)

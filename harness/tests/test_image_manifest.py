@@ -69,6 +69,7 @@ def test_compare_names_what_differs() -> None:
 def test_runtime_files_are_volatile() -> None:
     for path in ("/etc/hostname", "/proc/1/status", "/var/log/apt/history.log", "/x/y.pyc"):
         assert im._volatile(path), path
+    assert im._volatile("/.dockerenv")  # Docker puts it in every container, podman does not
     assert not im._volatile("/usr/local/bin/claude")
 
 

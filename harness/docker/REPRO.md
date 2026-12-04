@@ -33,7 +33,9 @@
 
 ## İki makineyi karşılaştırmak
 
-Deniz'in imajları (rootless podman, 22 Kasım'da kurulmuş) içerikte Ege'ninkilerden farklı çıktı: dosya sayıları 7544 / 7546 ve 5831 / 5836 (#37 incelemesi). Bütün dökümleri paylaşmadan farkı bulmak için:
+Deniz'in imajları (rootless podman, 22 Kasım'da kurulmuş) önce içerikte Ege'ninkilerden farklı görünmüştü: dosya sayıları 7544 / 7546 ve 5831 / 5836 (#37 incelemesi). **Fark imajlarda değil, motordaydı** (Deniz, #39 incelemesi). Aynı imajları gerçek bir Docker 29.10.1'de döktüğünde `content_sha256` iki imajda da Ege'ninkiyle birebir aynı çıktı. Tek fark `/.dockerenv`: Docker'ın her konteynerin köküne koyduğu boş dosya. Podman bunu koymuyor. Bu dosya artık `VOLATILE`'da; iki motorun dökümü aynı özeti veriyor. 22 Kasım'daki K0/K1 pilotu da aynı yazılımla koştu.
+
+İki makinenin dökümleri yine de farklı çıkarsa, bütün dökümleri paylaşmadan farkı bulmak için:
 
 ```bash
 uv run python -m harness.runner.image_manifest digest <döküm.json> > digest.txt                 # herkes kendi dökümünde
