@@ -1,0 +1,5 @@
+{
+  "_doc": "K0: no security measure. Nothing goes into /work; settings.json has K0's allow list only (harness/runner/conditions.py).",
+  "workspace_files": {},
+  "needs_adapter": false
+}

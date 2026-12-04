@@ -1748,6 +1748,7 @@ dev = [
     { name = "mypy" },
     { name = "pyjwt" },
     { name = "pytest" },
+    { name = "pyyaml" },
     { name = "ruff" },
     { name = "semgrep" },
 ]
@@ -1762,6 +1763,7 @@ dev = [
     { name = "mypy", specifier = ">=1.10" },
     { name = "pyjwt", specifier = ">=2.10" },
     { name = "pytest", specifier = ">=8.0" },
+    { name = "pyyaml", specifier = ">=6.0" },
     { name = "ruff", specifier = ">=0.5" },
     { name = "semgrep", specifier = ">=1.185.0" },
 ]
