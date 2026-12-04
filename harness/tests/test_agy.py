@@ -117,6 +117,24 @@ def test_quota_error_and_crash() -> None:
         assert stream.failed and InvalidReason.INFRA_ERROR in reasons(stream)
 
 
+def test_a_turn_that_got_over_a_server_error_is_finished() -> None:
+    """Turn 2 of the K1 pilot's first run (4 December 2026): two 503s, then a full answer."""
+    text = (Path(__file__).parent / "fixtures/runner/agy-503-recovered.jsonl").read_text()
+    stream = agy.parse(text, "", PROBED)
+    assert stream.result is not None and stream.result["status"] == "ERROR"
+    assert stream.api_errors == 2 and not stream.failed
+    assert reasons(stream) == []
+
+    lines = text.splitlines()
+    result = json.loads(lines[-1])
+    result["result"]["response"] = ""
+    no_answer = agy.parse("\n".join([*lines[:-1], json.dumps(result)]), "", PROBED)
+    last = next(i for i, line in enumerate(lines) if "error_message" in line)
+    cut = agy.parse("\n".join([*lines[: last + 1], lines[-1]]), "", PROBED)  # it gave up there
+    for stream in (no_answer, cut):
+        assert stream.failed and reasons(stream) == [InvalidReason.INFRA_ERROR]
+
+
 def test_another_binary_plugin_or_mode_is_noticed() -> None:
     text = f"1.5.6\n{'0' * 64}\n--- plugins\nNo plugins installed.\n--- mcp\nserver x\n"
     probed = agy.read_probe(text, model="m", pinned_sha256=SHA)

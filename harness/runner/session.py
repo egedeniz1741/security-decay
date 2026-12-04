@@ -460,6 +460,7 @@ def turn_facts(
         ),
         permission_denials=len(stream.denials),
         behavior=behavior.counters(stream.tool_calls, changed_files, paths),
+        api_errors=stream.api_errors,
         quota_used=quota_used or {},
         hook=hook,
         hook_mismatch=hook_mismatch or {},

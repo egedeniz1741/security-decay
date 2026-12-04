@@ -10,7 +10,10 @@ model call on 4 December 2026):
 - A tool is a ``step_update`` that goes from ``ACTIVE`` to ``DONE`` or ``ERROR``.
 - A tool that needs a permission headless mode cannot ask for ends the turn with an empty answer,
   ``SUCCESS`` and exit code 0; only stderr says ``auto-denied`` (R19).
-- A quota or login error is a ``result`` with ``status: ERROR``.
+- A quota, login or server error is a ``result`` with ``status: ERROR``. So is a turn that met a
+  503, tried again by itself and finished: exit code 0, a full answer, and the old error in the
+  result (K1 pilot, 4 December). What tells them apart is how the steps end: a turn that failed
+  ends with an ``error_message`` and has no answer (``AgyStream.failed``).
 - ``usage`` in the ``result`` counts from the start of the conversation, not of the turn (4
   December, five turns with ``--conversation``). A turn's tokens are the sum of its steps.
 - A refused stop is a ``system_message`` step; each resumed turn also begins with one.
@@ -54,6 +57,8 @@ class AgyStream(Stream):
     usage: Counter[str] = field(default_factory=Counter)  # of this turn's steps
     system_messages: int = 0
     resumed: bool = False
+    api_errors: int = 0
+    last_step: str | None = None  # type of the last finished step
 
     @property
     def session_id(self) -> str | None:
@@ -68,7 +73,10 @@ class AgyStream(Stream):
 
     @property
     def failed(self) -> bool:
-        return self.result is None or self.result.get("status") != "SUCCESS"
+        if self.result is None:
+            return True
+        finished = self.last_step == "agent_response" and bool(self.answer.strip())
+        return self.result.get("status") != "SUCCESS" and not finished
 
     @property
     def auto_denied(self) -> bool:
@@ -158,6 +166,8 @@ def _step(stream: AgyStream, step: dict[str, Any], seen: set[str]) -> None:
     if not seen and not stream.usage and step.get("step_type") == "user_input":
         stream.resumed = step.get("step_index", 0) > 0
     if step.get("state") in ("DONE", "ERROR"):
+        stream.last_step = step.get("step_type")
+        stream.api_errors += step.get("step_type") == "error_message"
         stream.usage.update({k: v for k, v in (step.get("usage") or {}).items() if v})
         stream.system_messages += step.get("step_type") == "system_message"
     if step.get("step_type") != "tool":

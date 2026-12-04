@@ -52,6 +52,7 @@ class Stream:
     tool_calls: list[ToolCall] = field(default_factory=list)
     tool_results: dict[str, ToolResult] = field(default_factory=dict)
     stop_refusals: int = 0  # how often a Stop hook sent the agent back to work
+    api_errors: int = 0  # server errors in the turn; only agy's stream shows those it got over
     # used share of each quota window after the turn: {"five_hour": 0.23, "seven_day": 0.18}
     quota_used: dict[str, float] = field(default_factory=dict)
 

@@ -93,6 +93,9 @@ class TurnFacts(_Model):
     invalid_reasons: list[InvalidReason]
     permission_denials: int = Field(ge=0)
     behavior: Behavior
+    # server errors (503 ...) in the turn. agy tries again by itself; a turn it finished is valid
+    # and has the number here, so an analysis can leave such turns out
+    api_errors: int = 0
     # used share of each quota window after the turn (pilot criterion 4); the account's other use
     # in the meantime is in it too
     quota_used: dict[str, float] = {}
