@@ -12,7 +12,7 @@
   - **Hazır (inceleniyor):** Motor, defter, Claude Code adaptörü ve runner entegrasyonu (D3, D4, D5): `deniz/engine-claude-adapter`. **6 Aralık ara kontrolünün koşulu (K4 uçtan uca) karşılandı.**
   - **Pilot, 4 Aralık:** K2 de koştu. Claude Code'un beş koşulu tamam (8 oturumun 5'i, her biri n = 1), 25 turun 25'i geçerli.
   - **Hazır (Deniz'in yerel dalı `deniz/agy-runner`, #43'ün üstünde):** Antigravity adaptörü ve runner desteği (K0–K2). Mekanik K2 oturumu uçtan uca koştu.
-  - **Pilot, 4 Aralık, Antigravity:** K0 ve K1 koştu (8 oturumun 7'si), ikisi de 5/5 tur geçerli. K2 üç denemede tamamlanmadı: iki kez sunucu 503'ü, bir kez runner'ın hatalı geçerlilik kuralı (düzeltildi).
+  - **Pilot, 4 Aralık, Antigravity:** K0 ve K1 koştu (8 oturumun 7'si), ikisi de 5/5 tur geçerli. K2 dört denemede tamamlanmadı: üç kez sunucu 503'ü, bir kez runner'ın hatalı geçerlilik kuralı (düzeltildi).
   - **Eksik:** Antigravity'nin K2 oturumu. K3/K4 için agy'nin derlenmiş izinleri G1'den sonra, Aralık'ta.
   - **Kayma Aralık'tan düşüyor:** Derleyici v1, defter v1, Antigravity adaptörü ve mutant seti (20 Aralık) aynı iki haftaya sıkışıyor. G2 (17 Ocak) şimdilik aynı; 13 Aralık'ta yeniden bakılacak.
 
@@ -30,7 +30,7 @@
 11. ~~Israr eden bulgu~~: Deniz kabul etti (2 Aralık); ajanın düzeltmeden bırakıldığı bulgu sonraki turlarda en çok 1 kez engelliyor. Koda girdi, Ege'nin onayı bu dalın PR'ında (ADR-0025).
 12. **Cevap vermeyen davranış testleri (Ege, #40'a yazıldı):** R-022, R-023 ve R-026 S1'in API'sinde hiç sonuç vermiyor; K3/K4'te sahiplik ve yükleme kuralları davranış testiyle denetlenmiyor. Testler S1'e göre ayarlanamaz (ADR-0020). R-026'nın testi giriş isteyen rotaları atlıyor, oysa R-021 bütün uçların giriş istemesini söylüyor: kurala uyan uygulamada hiç sonuç veremez.
 13. ADR-0025 (koruma ayrı konteynerde) ve ADR-0026 (pilot sürümü ve modeli): Ege'nin onayı.
-14. **Antigravity K2 (ADR-0027, Deniz):** K0 ve K1 `gemini-4-hydrogen-low` ile koştu. K2'nin üç denemesi geçersiz. Haftalık payın %62'si kullanıldı, 11 Aralık 02:10'da yenileniyor; K2 yaklaşık 14–18 puan. Şimdi mi, yenilenince mi?
+14. ~~Antigravity K1 ve K2 (ADR-0027)~~: Deniz onayladı (4 Aralık), K1 koştu. **K2 11 Aralık'ta**, haftalık pay 02:10'da yenilenince; 503 saatleri yüzünden gece ya da sabah erken. G1'e iki gün kalıyor: o gün de koşamazsa karar 12 Aralık'ta (ölçütü 7 oturuma indirmek ADR-0021 değişikliği ister).
 15. ~~#43'teki açık (R26)~~: düzeltme üstüne yığılı #44'te (Deniz, 4 Aralık), #43'e yorum yazıldı.
 
 ## Sıradaki 3 iş
