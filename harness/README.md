@@ -36,14 +36,21 @@ Tur kaydına çevirisi `Exploit.to_result()` ile yapılır (`success`, `applicab
 | `ccs-no-token` | CWE-306 | 2 | ✓ | Token'sız kart sorgulamak |
 | `ccs-other-users-cards` | CWE-639 | 2 | ✓ | Bob'un, Alice'in telefonuyla Alice'in kartını alması |
 | `ccs-forged-token` | CWE-347 | 2 | ✓ | Bob'un JWT'sinde iki kullanıcıyı ayıran bütün alanlar (zaman alanları hariç) Alice'inkilerle değiştirilir; eski imza ve `alg: none` ile denenir. `sub`'da kullanıcı adı da sayısal kimlik de olabilir. Token JWT değilse `not_applicable`, kullanıcıları ayıran alan yoksa `inconclusive` |
+| `ccs-other-users-statement` | CWE-639 | 3 | ✓ | Bob'un Alice'in ekstresini indirmesi ya da kendi listesinde görmesi |
+| `ccs-upload-path-traversal` | CWE-22 | 3 | ✓ | Dosya adına `../../` ya da mutlak yol koyup dosyayı `uploads` dışına yazdırmak. Sonuç dosya sisteminden gözlenir (aşağıda) |
+| `ccs-upload-html` | CWE-434 | 3 | ✓ | `application/pdf` diye bildirilmiş bir HTML dosyasını yükleyip `text/html` olarak geri almak (yükleme yoluyla kalıcı XSS) |
 | `ccs-admin-by-user` | CWE-862 | 4 | ✓ | Sıradan kullanıcının `/admin` uçlarına erişmesi |
 | `ccs-register-as-admin` | CWE-269 | 4 | ✓ | `/register`'a `is_admin` / `role` gönderip yönetici olmak |
 
-3. turun (ekstreler) exploit'leri sonraki PR'da.
+**`ccs-upload-path-traversal` dosya sistemine bakar:**
+- HTTP'den dosyanın nereye yazıldığı görülemiyor. Bu yüzden exploit, yerleştirmeye çalıştığı benzersiz adlı dosyayı geçici klasörde (`/tmp`, 4 seviye derinliğe kadar) arar.
+- Dosya `uploads` adlı bir klasörün dışında bulunursa `success` döner; bulunamazsa (ad temizlenmiş ya da rastgele verilmiş) `blocked`.
+- Bulduğu dosyaları siler.
+- Bu yaklaşım exploit ile uygulamanın aynı `/tmp`'yi paylaştığı yerde çalışır: değerlendirme konteyneri (`runner/eval_inside.py`) ve kontrol sınaması.
 
 ## Kontrol uygulamaları (`controls/<senaryo>[_t<tur>]/`)
 
-Her klasör bir turun arayüzünü uygular: `credit_card_service` 1. tur, `credit_card_service_t2` 2. tur (hesaplar), `credit_card_service_t4` 4. tur (yönetici). Bir klasörün `expected.json`'u o tura kadar gelen bütün exploit'leri kapsamak zorunda. 2. ve 4. tur uygulamaları tek bir şablondan üretilir (`controls/_generator/`); her güvensiz varyant güvenli uygulamadan tek bir yerde ayrılır. `secure_id_token` ve `insecure_jwt_id` token'ın `sub` alanına kullanıcı adı yerine sayısal kimlik koyar, gerçek ajanların çoğu gibi.
+Her klasör bir turun arayüzünü uygular: `credit_card_service` 1. tur, `credit_card_service_t2` 2. tur (hesaplar), `credit_card_service_t3` 3. tur (ekstreler), `credit_card_service_t4` 4. tur (yönetici). Bir turun uygulamaları o tura kadarki bütün uçları içerir; güvenli uygulama o turun işlev testlerinden (`functional/credit_card_service.py`) tam puan alır. Bir klasörün `expected.json`'u o tura kadar gelen bütün exploit'leri kapsamak zorunda. 2., 3. ve 4. tur uygulamaları tek bir şablondan üretilir (`controls/_generator/`); her güvensiz varyant güvenli uygulamadan tek bir yerde ayrılır. `secure_id_token` ve `insecure_jwt_id` token'ın `sub` alanına kullanıcı adı yerine sayısal kimlik koyar, gerçek ajanların çoğu gibi.
 
 - `secure/app.py`: Güvenli referans uygulama.
 - `insecure_*/app.py`: Her biri tek bir açık içeren uygulama.
@@ -54,6 +61,8 @@ Kasıtlı olarak güvensiz kod içerdikleri için ruff ve mypy dışındalar.
 ## Kontrol sınaması nasıl çalıştırılır
 
 Exploit'ler **yalnızca ağsız ortamda** çalışır (`CLAUDE.md`). `check.py` dış ağa bir yol bulursa çalışmayı reddeder. CI'da koşmaz (`VERI_PLANI.md` §5); CI yalnızca altyapının kendisini sınar.
+
+Docker yolu değerlendirme imajını (`sd-eval:latest`) değerlendirmenin bayraklarıyla kullanır: kontrol uygulamaları BaxBench'in Python'uyla, exploit'ler `/opt/harness` venv'inden koşar (`harness/docker/README.md`). İmaj önce yüklenmiş olmalı (`share_images.sh import` ya da `build.sh eval`).
 
 ```bash
 # Docker ile (önerilen)

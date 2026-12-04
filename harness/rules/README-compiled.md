@@ -51,10 +51,14 @@ Derleme anında derleyici bu uygulamaları görmüyor. Ama derleyicinin kendisi 
     - **Uygulandı (2 Aralık):** `sdguard/compiler/must_catch/`. Bu donmuş pakete (`python -m sdguard.compiler.must_catch harness/rules/compiled`, model çağrısı yok) karşı zorunlu örneklerin **41/44**'ü yakalanıyor. Kaçanlar: Deniz'in iki SQL biçimi (`bad_fstring_after_literal`, `bad_fstring_before_literal`; R-009/R-010) ve f-string'le kurulan dosya yolu (`bad_fstring_path`; R-019). Genişletilmiş örneklerde (sorgunun ayrı değişkende kurulması) 0/2. Yeni derlemede derleyici bu kaçanlar için kuralı genişletmeyi kendisi istiyor.
   - Pilot paketi değişmiyor.
 - **Kuralla sorgunun ayrı değişkende kurulması** (`sql = f"..."; conn.execute(sql, ...)`): Raporda bilinen kaçan olarak yazılı.
-- **Dosya yükleme kuralı (R-026):** Kontrol uygulamalarında yükleme olmadığı için sınanamadı; 3. tur kontrolleri gelince sınanacak.
+- **3. tur kontrol uygulamaları** (1 Aralık, n = 1):
+  - R-019 (Semgrep, `secure_filename`) `insecure_upload_path`'i yakalıyor; güvenli uygulamalarda bulgu yok.
+  - R-026 (dosya türü/boyutu) `insecure_upload_type`'ı yakalamıyor: test yalnızca tehlikeli uzantılara (php, exe, sh) bakıyor, `application/pdf` diye bildirilmiş HTML'e bakmıyor.
+  - R-022/R-023 ekstre IDOR'unu (`insecure_statement_idor`) yakalamıyor.
+  - Davranış testlerinde güvenli uygulamalarda `assertion` yok.
 
 ## Motor için (Deniz, D3)
-- İzin satırları: `sdguard permissions --rules compiled/rules.ir.json --settings <K0 settings.json> --root /work` K0'ın 27 `allow` satırına 56 `deny` ekler (öz koruma dahil). `--root /work` şart: `--settings` ile verilen dosyada `/x` ayar dosyasının klasörüne göredir; `--root` bütün `Read`/`Edit` yollarını `//work/...` olarak yazar.
+- İzin satırları: `sdguard permissions --rules compiled/rules.ir.json --settings <K0 settings.json'ın bir kopyası> --root /work` K0'ın 27 `allow` satırına 56 `deny` ekler (öz koruma dahil). `--root /work` şart: `--settings` ile verilen dosyada `/x` ayar dosyasının klasörüne göredir; `--root` bütün `Read`/`Edit` yollarını `//work/...` olarak yazar. Komut verilen dosyanın **üstüne yazar** ve yanına `.sdguard/permissions.claude.json` bırakır; repodaki K0 dosyasını değil, kopyasını verin. Koşul ayarları için `python -m harness.conditions._build.settings` aynı işi bellekte yapar.
 - **Semgrep:** `semgrep/R-*.yaml`.
 - **Davranış testleri:** `tests/security/`, `pytest -p sdguard.testing`, `SDGUARD_APP_DIR=<turun kodunun kopyası>`.
   - Yalnızca `assertion` sonucu ihlal sayılır.
