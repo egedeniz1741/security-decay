@@ -40,6 +40,8 @@ from sdguard.contracts.events import DecisionAction, EventKind, HookLogEntry
 from sdguard.contracts.rules import AgentName
 from sdguard.contracts.turns import HookStats
 from sdguard.engine.package import RulePackage
+from sdguard.engine.state import StateStore
+from sdguard.engine.workspace import Workspace, changed
 from sdguard.guard import ERROR_LOG, HOOK_LOG
 
 REPO = Path(__file__).resolve().parents[2]
@@ -317,6 +319,20 @@ def unguarded(state: Path, stream: Stream, turn: int) -> bool:
         and last.decision.action is not DecisionAction.BLOCK_STOP
     )
     return not ended or before < stream.hook_calls.get("pre_tool", 0)
+
+
+def changed_after_stop(state: Path, session_id: str | None, work: Path) -> list[str]:
+    """Python files that differ from what the guard saw at the turn's last call.
+
+    A process the agent left running can still write after the last stop was accepted. Called when
+    those processes have been ended. The files are recorded, the turn stays valid: without a guard
+    (K0, K1) nothing could tell, and a rule for some conditions only would select turns.
+    """
+    known = StateStore(state).load(session_id) if session_id else None
+    if known is None:
+        return []
+    now = Workspace(work).snapshot()
+    return [path for path in changed(known.last, now) if path.endswith(".py")]
 
 
 def hook_mismatch(state: Path, stream: Stream, turn: int) -> dict[str, tuple[int, int]]:

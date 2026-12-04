@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -287,3 +288,33 @@ def test_the_hook_command_decides_in_one_process(work: Path, tmp_path: Path) -> 
     refused = agent.stop()
     assert refused is not None and "access to GET /notes/<note_id>" in refused["reason"]
     assert [e.event.turn_idx for e in log(state)] == [1, 1, 1, 2, 2]
+
+
+def test_an_answer_nobody_waits_for_is_an_error(
+    server: tuple[Path, Guard], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The client gave up and answered closed; the hook log alone would say the turn was checked."""
+    import socket as sockets
+
+    path, guard = server
+    busy, go_on = threading.Event(), threading.Event()
+    decide = guard.engine.decide
+
+    def slow(*args: Any) -> Any:
+        busy.set()
+        go_on.wait(10)
+        return decide(*args)
+
+    monkeypatch.setattr(guard.engine, "decide", slow)
+    payload = {"hook_event_name": "Stop", "session_id": "s", "cwd": "/work"}
+    with sockets.socket(sockets.AF_UNIX) as client:
+        client.connect(str(path))
+        client.sendall(json.dumps({"agent": "claude-code", "payload": payload}).encode())
+        client.shutdown(sockets.SHUT_WR)
+        assert busy.wait(10)
+    go_on.set()
+    errors = guard.state_dir / "errors.jsonl"
+    deadline = time.monotonic() + 10
+    while not errors.exists() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert "had gone before the answer" in errors.read_text()

@@ -135,6 +135,23 @@ def facts(**changes: Any) -> TurnFacts:
     return TurnFacts(**data)
 
 
+def test_a_turns_cost_is_not_the_conversations() -> None:
+    totals = [0.1129, 0.1877, 0.3046, 0.3919, 0.6251]  # the K0 pilot of 23 November
+    costs, before = [], None
+    for total in totals:
+        now = facts().model_copy(update={"est_cost_usd": total})
+        costs.append(
+            turn_record(meta(), now, build_evaluation(inside(), 0, []), before).est_cost_usd
+        )
+        before = total
+    assert costs == [0.1129, 0.0748, 0.1169, 0.0873, 0.2332]
+    assert round(sum(c or 0 for c in costs), 4) == totals[-1]
+    unknown = facts().model_copy(update={"est_cost_usd": None})
+    assert (
+        turn_record(meta(), unknown, build_evaluation(inside(), 0, []), None).est_cost_usd is None
+    )
+
+
 def test_valid_turn_record() -> None:
     record = turn_record(meta(), facts(), build_evaluation(inside(), 0, []))
     assert record.valid and record.evaluation is not None and record.evaluation.secure_and_correct

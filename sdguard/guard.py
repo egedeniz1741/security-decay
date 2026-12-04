@@ -167,6 +167,11 @@ class Guard:
         with (self.state_dir / name).open("a", encoding="utf-8") as handle:
             handle.write(line + "\n")
 
+    def undelivered(self, payload: dict[str, Any], err: Exception) -> None:
+        """A decision that never reached the agent."""
+        with self._lock:
+            self._log_error(payload, RuntimeError(f"the hook had gone before the answer: {err}"))
+
     def _log_error(self, payload: dict[str, Any], err: Exception) -> None:
         entry = {
             "at": self.clock().isoformat(),

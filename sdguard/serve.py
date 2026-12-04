@@ -18,7 +18,6 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from sdguard.adapters.base import HookReply
 from sdguard.guard import Guard
 
 MAX_REQUEST = 32_000_000  # a hook input holds whole files
@@ -29,10 +28,15 @@ class _Handler(socketserver.StreamRequestHandler):
 
     def handle(self) -> None:
         data = self.rfile.read(MAX_REQUEST + 1)
-        reply = self.server.answer(data)
-        self.wfile.write(
-            json.dumps({"output": reply.output, "exit_code": reply.exit_code}).encode()
-        )
+        guard, payload = self.server.read(data)
+        reply = guard.handle(payload)
+        answer = json.dumps({"output": reply.output, "exit_code": reply.exit_code}).encode()
+        try:
+            self.wfile.write(answer)
+        except (BrokenPipeError, ConnectionResetError) as err:
+            # The client gave up and told the agent that the guard is down. The hook log says the
+            # opposite, so the turn needs a line that makes it count as unguarded.
+            guard.undelivered(payload, err)
 
 
 class GuardServer(socketserver.ThreadingUnixStreamServer):
@@ -44,7 +48,7 @@ class GuardServer(socketserver.ThreadingUnixStreamServer):
         super().__init__(str(path), _Handler)
         path.chmod(0o666)  # the agent's user differs from ours; the folder is the boundary
 
-    def answer(self, data: bytes) -> HookReply:
+    def read(self, data: bytes) -> tuple[Guard, dict[str, Any]]:
         """The client answers closed by itself when this raises and the connection breaks."""
         if len(data) > MAX_REQUEST:
             raise ValueError("hook input too large")
@@ -53,7 +57,7 @@ class GuardServer(socketserver.ThreadingUnixStreamServer):
         payload = request["payload"]
         if not isinstance(payload, dict):
             raise ValueError("the hook input is not an object")
-        return guard.handle(payload)
+        return guard, payload
 
     def handle_error(self, request: Any, client_address: Any) -> None:
         print(f"sdguard serve: {sys.exc_info()[1]!r}", file=sys.stderr, flush=True)

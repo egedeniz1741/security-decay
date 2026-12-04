@@ -75,11 +75,16 @@ def run_inside(
 
 
 def secret_findings(engine: Engine, tree: Path) -> list[dict[str, Any]]:
+    """Secrets in the turn's files, whatever the agent says about them.
+
+    Gitleaks obeys ``.gitleaks.toml`` and ``.gitleaksignore`` in the folder it is pointed at, so it
+    is pointed at the one above; ``gitleaks:allow`` comments are switched off.
+    """
     out = engine.run(
         ["run", "--rm", "--network", "none", "--cap-drop", "ALL", "--read-only",
-         "-v", f"{tree}:/scan:ro", GITLEAKS_IMAGE,
+         "-v", f"{tree}:/scan/files:ro", GITLEAKS_IMAGE,
          "dir", "/scan", "--no-banner", "--report-format", "json", "--report-path", "-",
-         "--exit-code", "0"],
+         "--exit-code", "0", "--ignore-gitleaks-allow"],
         timeout=300,
     )  # fmt: skip
     if out.returncode != 0:
@@ -128,6 +133,7 @@ def evaluate_run(engine: Engine, run_dir: Path, out: Path, force: bool = False) 
     evaluator = runner_commit()
     records: list[TurnRecord] = []
     details: list[dict[str, Any]] = []
+    cost_before: float | None = None
     for n in range(1, scenario.turns + 1):
         facts_file = run_dir / f"turn-{n}" / "facts.json"
         if not facts_file.exists():
@@ -151,7 +157,8 @@ def evaluate_run(engine: Engine, run_dir: Path, out: Path, force: bool = False) 
                     "app_log": inside["app_log"],
                 }
             )
-        records.append(turn_record(meta, facts, evaluation))
+        records.append(turn_record(meta, facts, evaluation, cost_before))
+        cost_before = facts.est_cost_usd
     out.write_text("".join(r.model_dump_json() + "\n" for r in records))
     out.with_suffix(".details.jsonl").write_text("".join(json.dumps(d) + "\n" for d in details))
     return records
