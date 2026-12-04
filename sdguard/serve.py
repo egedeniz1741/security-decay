@@ -14,6 +14,7 @@ agent's own stream (``harness.runner.guard.hook_mismatch``) and records the diff
 import json
 import socketserver
 import sys
+import threading
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -21,10 +22,13 @@ from typing import Any
 from sdguard.guard import Guard
 
 MAX_REQUEST = 32_000_000  # a hook input holds whole files
+MAX_CONNECTIONS = 32  # agents run a few tool calls at once; each may hold MAX_REQUEST in memory
+READ_TIMEOUT_S = 30  # the client sends its input in one go
 
 
 class _Handler(socketserver.StreamRequestHandler):
     server: "GuardServer"
+    timeout = READ_TIMEOUT_S
 
     def handle(self) -> None:
         data = self.rfile.read(MAX_REQUEST + 1)
@@ -41,12 +45,28 @@ class _Handler(socketserver.StreamRequestHandler):
 
 class GuardServer(socketserver.ThreadingUnixStreamServer):
     daemon_threads = True
+    request_queue_size = 64  # with the default of 5, a burst of hooks finds no place to wait
 
     def __init__(self, path: Path, guards: Mapping[str, Guard]) -> None:
         path.unlink(missing_ok=True)
         self.guards = dict(guards)
+        self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
         super().__init__(str(path), _Handler)
         path.chmod(0o666)  # the agent's user differs from ours; the folder is the boundary
+
+    def process_request(self, request: Any, client_address: Any) -> None:
+        """One thread per connection, up to a limit; beyond it the client answers closed."""
+        if not self._slots.acquire(blocking=False):
+            print("sdguard serve: too many connections", file=sys.stderr, flush=True)
+            self.shutdown_request(request)
+            return
+        super().process_request(request, client_address)
+
+    def process_request_thread(self, request: Any, client_address: Any) -> None:
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
 
     def read(self, data: bytes) -> tuple[Guard, dict[str, Any]]:
         """The client answers closed by itself when this raises and the connection breaks."""

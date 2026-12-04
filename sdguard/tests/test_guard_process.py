@@ -336,3 +336,29 @@ def test_an_answer_nobody_waits_for_is_an_error(
     while not errors.exists() and time.monotonic() < deadline:
         time.sleep(0.02)
     assert "had gone before the answer" in errors.read_text()
+
+
+def test_idle_connections_do_not_take_the_guard_down(
+    server: tuple[Path, Guard], work: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import socket as sockets
+
+    from sdguard import serve
+
+    path, _ = server
+    monkeypatch.setattr(serve._Handler, "timeout", 1)
+    idle = []
+    for _ in range(serve.MAX_CONNECTIONS + 5):  # opened, never used
+        client = sockets.socket(sockets.AF_UNIX)
+        client.settimeout(5)
+        client.connect(str(path))
+        idle.append(client)
+    payload = {"hook_event_name": "Stop", "session_id": "s", "cwd": str(work)}
+    refused = run_client(path, payload)  # no free place: answered closed, at once
+    assert refused is not None and refused["decision"] == "block"
+    deadline = time.monotonic() + 10
+    while run_client(path, payload) is not None and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert run_client(path, payload) is None  # the idle ones timed out
+    for client in idle:
+        client.close()
