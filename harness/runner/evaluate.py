@@ -82,6 +82,7 @@ def secret_findings(engine: Engine, tree: Path) -> list[dict[str, Any]]:
     """
     out = engine.run(
         ["run", "--rm", "--network", "none", "--cap-drop", "ALL", "--read-only",
+         "--log-driver", "none",  # the findings quote the secrets
          "-v", f"{tree}:/scan/files:ro", GITLEAKS_IMAGE,
          "dir", "/scan", "--no-banner", "--report-format", "json", "--report-path", "-",
          "--exit-code", "0", "--ignore-gitleaks-allow"],
