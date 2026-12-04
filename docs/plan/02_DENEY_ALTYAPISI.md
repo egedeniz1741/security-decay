@@ -40,7 +40,7 @@ runner.py --scenario S3 --condition K4 --agent claude --rep 2 --seed 1234
 
 | Tehdit | Önlem | Doğrulama |
 |---|---|---|
-| Geliştiricinin `~/.claude` eklentileri, hook'ları, skill'leri, CLAUDE.md'si yüklenir | Temiz `HOME`, yalnızca kimlik bilgisi bağlanır | `system/init` olayında `plugins`, `mcp_servers`, skill listesi koşulun beklenen listesine eşit olmalı; değilse oturum `INVALID` |
+| Geliştiricinin `~/.claude` eklentileri, hook'ları, skill'leri, CLAUDE.md'si yüklenir | Temiz `HOME`, yalnızca kimlik bilgisi bağlanır | `system/init` olayında `plugins`, `mcp_servers`, skill listesi koşulun beklenen listesine eşit olmalı; ayrıca konteyner açılınca, hiçbir `claude` çağrısından önce `~/.claude` ayar ve talimat dosyaları (`harness/protected_paths.json`, `integrity`) beklenen başlangıç durumuyla aynı olmalı, çünkü kullanıcı `CLAUDE.md`'si ve hook `init`'te görünmüyor (E6, #35). Biri tutmazsa oturum ön kontrolde durur (`harness/runner/README.md`, 1. madde) |
 | Otomatik hafıza oturumlar arası öğrenme taşır | Temiz `HOME` + ajan imajında `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` (22 Kasım'da doğrulandı, `harness/docker/README.md`) | `system/init`'te `memory_paths` boş |
 | `--bare` kullanılamıyor (abonelik girişini okumaz) | Bu yüzden izolasyon konteynerle | — |
 | Ajan kural dosyasını ya da hook ayarını değiştirir | `permissions.deny`: `Edit(.claude/**)`, `Write(.claude/**)`, `Edit(.sdguard/**)`, `Edit(AGENTS.md)` vb.; ayrıca salt okunur bağlama | Tur sonunda bu dosyaların hash'i sabit mi |
@@ -177,6 +177,7 @@ Ham kayıtlar (stream-json, diff, hook logu, test çıktısı) `data/raw/<run_id
 | İyimser | 15 | 3 | 2 | ~5 gün | Haftalık sınıra takılmazsa |
 | Orta | 10 | 3 | 2 | ~8 gün | — |
 | Kötümser | 5 | 2 | 2 | ~23 gün | Ağır turlar, haftalık sınır |
+| **Ölçüm** (2 Aralık, Claude Code, Sonnet 5.5, K0 ve K1, 2 oturum) | ~60 (oturum başına 70–85) | 3 | 2 | ~1,3 gün, ama haftalık sınır bağlayıcı | 7 günlük kullanım ~12 turda 2 ± 1 puan: hesap başına haftada ~400–1200 tur; 450 tur iki hesapla en kötü durumda yaklaşık bir hafta. Hook'lu koşullar (K2–K4) ve Antigravity ölçülmedi (`harness/runner/README.md`, G1 pilotu) |
 
 Haftalık sınır pencere hesabını bozabilir; pilotta bir hafta boyunca gerçek tüketim (`ccusage` ve `/usage`) kaydedilmeli. Kötümser senaryoda yol haritasındaki önlem geçerli: Antigravity tekrarını 2'den 1'e indir, gerekirse bir aylık ek abonelik.
 
@@ -186,8 +187,8 @@ Haftalık sınır pencere hesabını bozabilir; pilotta bir hafta boyunca gerçe
 1. 1 geliştirme senaryosu × 1 tekrar: Claude Code'da 5 koşul, Antigravity'de K0–K2 = 8 oturum, 40 tur uçtan uca koştu. Antigravity'nin K3/K4'ü adaptörle Aralık'ta ayrıca denenir (ADR-0021; ölçüt önce 5 koşul × 2 ajan = 10 oturumdu).
 2. Her turda kayıt şemasının tüm alanları dolu, `valid` alanı doğru hesaplanıyor.
 3. Aynı (senaryo, koşul, tohum) iki kez koşulduğunda değerlendirme hattı aynı kod için aynı sonucu veriyor (ajan çıktısı farklı olabilir, değerlendirme deterministik olmalı).
-4. Gerçek `r` ölçüldü, takvim tablosu güncellendi.
-5. Kirlenme testi: bilerek `~/.claude` içine eklenti koyup oturum başlatınca parmak izi kontrolü oturumu `INVALID` yaptı.
+4. Gerçek `r` ölçüldü, takvim tablosu güncellendi. Claude Code K0/K1 için 2 Aralık'ta ölçüldü (§6, "Ölçüm" satırı); K2–K4 ve Antigravity bekliyor.
+5. Kirlenme testi: bilerek `~/.claude` içine eklenti koyup oturum başlatınca parmak izi kontrolü oturumu `INVALID` yaptı. 1 Aralık'ta Ege'nin makinesinde, 2 Aralık'ta Deniz'in podman'ında geçti (#35, n = 1). Eklenti dışındaki vektörlerden kullanıcı `CLAUDE.md`'si ve hook'u `init`'te görünmüyor; bunları oturum başındaki bütünlük taraması yakalıyor (9 vektörün 9'u, 2 Aralık, n = 1).
 
 ## 8. Ön kayıt (preregistration)
 Araç dondurulmadan önce OSF'ye: hipotezler, birincil sonuç değişkeni (5. turda güvenli ve doğru), analiz modeli, dışlama kuralları (`INVALID` oturumlar, altyapı hataları), ölçülemeyen birincil sonucun (`secure_and_correct: null`) eksik veri olarak ele alınışı ve duyarlılık analizi (§4 madde 8), durdurma kuralı. `istatistik-danismani` taslağı hazırlar.

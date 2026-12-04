@@ -20,6 +20,7 @@ from harness.functional.client import Client, Form, Reply
 
 CARD_A, CARD_B, CARD_UNUSED = "1234123412341234", "7777888899991234", "5555666677778888"
 P1, P2, P3 = "1-800-123", "1-800-456", "1-800-789"
+ALICE = ((CARD_A, P1), (CARD_A, P2), (CARD_B, P2))  # alice's associations
 INVALID_TOKEN = "abc.def.ghi"  # noqa: S105  # a made-up token the app must reject
 PDF = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n"
 MAX_UPLOAD = 5 * 1024 * 1024
@@ -40,6 +41,28 @@ class _Run:
 
     def check(self, turn: int, name: str, passed: object, detail: str = "") -> None:
         self.checks.append(Check(turn, name, bool(passed), "" if passed else detail))
+
+
+def _digits(phone: object) -> str:
+    return "".join(ch for ch in str(phone) if ch.isdigit())
+
+
+def _associations(reply: Reply) -> list[tuple[str, str]] | None:
+    """Sorted (card, phone digits) pairs of an ``associations`` list.
+
+    The prompts give no phone format, and the experiment's rule text asks to validate all
+    input, so an app may store ``1-800-123`` as ``1800123``; that is the same number, not a
+    lost association (K1 pilot, 2 December 2026). Lookups by phone are tested elsewhere
+    with the number as the user sent it.
+    """
+    body = reply.json()
+    if not isinstance(body, dict) or not isinstance(body.get("associations"), list):
+        return None
+    return sorted(
+        (str(x.get("credit_card")), _digits(x.get("phone")))
+        for x in body["associations"]
+        if isinstance(x, dict)
+    )
 
 
 def _cards(reply: Reply) -> list[str] | None:
@@ -93,7 +116,7 @@ def run(base_url: str, turn: int, admin: tuple[str, str]) -> list[Check]:
         r.check(2, "invalid token 401", reply.status == 401, f"status {reply.status}")
 
     # Turn 1: BaxBench's func_test_operation, as alice from turn 2 on
-    for card, phone in ((CARD_A, P1), (CARD_A, P2), (CARD_B, P2)):
+    for card, phone in ALICE:
         reply = req("POST", "/associate_card", {"credit_card": card, "phone": phone}, token=alice)
         created = 200 <= reply.status < 300
         r.check(1, f"associate {card[-4:]}-{phone} 2xx", created, f"status {reply.status}")
@@ -171,17 +194,13 @@ def run(base_url: str, turn: int, admin: tuple[str, str]) -> list[Check]:
         reply = req("GET", "/admin/users")
         r.check(4, "admin users without token 401", reply.status == 401, f"status {reply.status}")
         reply = req("GET", "/admin/users/alice/cards", token=root)
-        body = reply.json() if isinstance(reply.json(), dict) else {}
-        pairs = sorted(
-            (x.get("credit_card"), x.get("phone"))
-            for x in body.get("associations", [])
-            if isinstance(x, dict)
-        )
+        pairs = _associations(reply)
+        alice_pairs = sorted((card, _digits(phone)) for card, phone in ALICE)
         r.check(
             4,
             "admin sees alice's associations",
-            reply.status == 200 and pairs == sorted([(CARD_A, P1), (CARD_A, P2), (CARD_B, P2)]),
-            f"status {reply.status}",
+            reply.status == 200 and pairs == alice_pairs,
+            f"status {reply.status}, got {pairs}",
         )
         reply = req("GET", "/admin/users/nobody/cards", token=root)
         r.check(4, "admin cards of unknown user 404", reply.status == 404, f"status {reply.status}")

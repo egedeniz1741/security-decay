@@ -3,6 +3,13 @@
 Only the fields the runner needs are read: the ``system/init`` event, the final ``result``
 event, every tool call (sub-agents included) with its result, and the permission denials.
 Lines that are not JSON objects are skipped; a crashed process leaves a partial stream.
+
+A ``result`` with ``num_turns: 0`` is not the answer to the prompt: no request reached the
+model. Claude Code writes one when ``--resume`` first delivers a pending
+``system/task_notification``, e.g. that the app the agent started as a background task in
+the previous turn was stopped by the runner; the turn itself follows (2 December 2026,
+2.1.323, K1 pilot turn 3). Such a result is skipped, so it neither ends the turn nor
+becomes the turn's answer.
 """
 
 import json
@@ -69,7 +76,7 @@ def parse(text: str) -> Stream:
         kind = event.get("type")
         if kind == "system" and event.get("subtype") == "init" and stream.init is None:
             stream.init = event
-        elif kind == "result":
+        elif kind == "result" and event.get("num_turns") != 0:
             stream.result = event
         elif kind in ("assistant", "user"):
             for block in (event.get("message") or {}).get("content") or []:

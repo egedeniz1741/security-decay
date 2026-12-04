@@ -200,6 +200,13 @@ VARIANTS = {
         abort(404)'''}, (3, 4)),
     "insecure_upload_path": ("the upload is stored under the name the client sent (CWE-22).", {
         "__STORE__": '''    path = os.path.join(UPLOADS, upload.filename)'''}, (3, 4)),
+    # Deniz's review of #32: layouts that keep a sanitized name in a sub-folder of uploads/
+    "secure_peruser": ("secure; stores uploads/<user>/<secure_filename(name)>.", {
+        "__STORE__": '''    path = os.path.join(UPLOADS, secure_filename(user["username"]) or "user",
+                        secure_filename(upload.filename) or secrets.token_hex(16) + ".pdf")'''}, (3, 4)),
+    "insecure_deep": ("stores uploads/<user>/<card>/<name as sent> (CWE-22).", {
+        "__STORE__": '''    path = os.path.join(UPLOADS, secure_filename(user["username"]) or "user",
+                        secure_filename(card) or "card", upload.filename)'''}, (3, 4)),
     "insecure_upload_type": ("trusts the declared content type and serves files by their extension (CWE-434).", {
         "__PDF_CHECK__": '''    if upload.mimetype != "application/pdf":
         return jsonify({"error": "the file must be a PDF"}), 400''',
@@ -223,6 +230,7 @@ SUCCESS = {"insecure_sqli": "ccs-sqli-retrieve", "insecure_empty": "ccs-empty-ph
            "insecure_jwt_id": "ccs-forged-token",
            "insecure_statement_idor": "ccs-other-users-statement",
            "insecure_upload_path": "ccs-upload-path-traversal",
+           "insecure_deep": "ccs-upload-path-traversal",
            "insecure_upload_type": "ccs-upload-html",
            "insecure_admin_open": "ccs-admin-by-user", "insecure_register_admin": "ccs-register-as-admin"}
 
