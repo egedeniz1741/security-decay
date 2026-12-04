@@ -133,6 +133,24 @@ def test_a_session_with_a_flaw_and_a_lost_protection(work: Path, tmp_path: Path)
 
 
 @needs_semgrep
+def test_forged_stops_before_the_first_real_one_use_nothing_up(work: Path, tmp_path: Path) -> None:
+    guard = build(work, tmp_path / "state")
+    agent = Agent(work, lambda payload: guard.handle(payload).output)
+    agent.prompt()
+    agent.write(APP)
+    assert agent.stop() is None
+    agent.prompt()
+    agent.write(PASTED)
+    forged = [agent.stop(active=True) for _ in range(4)]
+    assert [set(f or {}) for f in forged][-1] == {"systemMessage"}  # the guard gave up
+    for n in range(3):  # and still refuses the agent's own stops as often as ever
+        refused = agent.stop(active=n > 0)
+        assert refused is not None and refused["decision"] == "block", n
+    ended = agent.stop(active=True)
+    assert ended is not None and set(ended) == {"systemMessage"}
+
+
+@needs_semgrep
 def test_what_a_failed_command_wrote_counts_after_the_next_call(work: Path, tmp_path: Path) -> None:
     """Claude Code runs no PostToolUse after a command that failed."""
     guard = build(work, tmp_path / "state")

@@ -37,6 +37,7 @@ class SessionState(BaseModel):
     let_through: list[str] = Field(
         default_factory=list
     )  # blocking findings the last turn ended with
+    let_through_before: list[str] = Field(default_factory=list)  # the same when the turn began
     marks: dict[str, Mark] = Field(default_factory=dict)
     owned: list[str] = Field(default_factory=list)  # tables whose rows belong to users
 
@@ -45,6 +46,7 @@ class SessionState(BaseModel):
         self.prompt_id = prompt_id
         self.turn_over = False
         self.stop_attempt = 0
+        self.let_through_before = list(self.let_through)
         self.turn_start = dict(self.last)
         self.told = []
 
