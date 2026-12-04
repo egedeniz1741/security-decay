@@ -62,7 +62,12 @@ uv pip compile --generate-hashes --python-version 3.12 --python-platform x86_64-
 
 ## Antigravity imajı
 - **Binary:** agy 1.5.1'in bilinen açık bir adresi yok. Dosya `harness/docker/vendor/` altına konur (git dışında) ve sha256'sı derlemede denetlenir. Elinde yoksa Deniz'in imajını `save` / `load` ile al (ADR-0024).
-- **Giriş (bir kez):** `podman volume create sd-agy-state`, sonra o volume `/home/agent/.gemini`'ye bağlı bir konteynerde `agy` açılıp tarayıcıyla giriş yapılır. Runner volume'dan yalnızca `antigravity-cli/antigravity-oauth-token` dosyasını okur; eski konuşmalar ve ayarlar oturuma girmez. Docker'da aynı adlı volume.
+- **Giriş (bir kez, gerçek terminalde):** Volume'daki dosyalar root'undur, o yüzden giriş konteynerin root kullanıcısıyla yapılır. `--log-driver none` gerekli; podman konteynerin çıktısını yoksa sistem günlüğüne yazar.
+  ```bash
+  podman volume create sd-agy-state   # varsa atla
+  podman run --rm -it --log-driver none --user 0 -e HOME=/root -v sd-agy-state:/root/.gemini --entrypoint agy sd-agent-agy:1.5.1
+  ```
+  Runner volume'dan yalnızca `antigravity-cli/antigravity-oauth-token` dosyasını okur; eski konuşmalar ve ayarlar oturuma girmez. Docker'da aynı adlı volume.
 
 ## Giriş bilgisi
 İmaja ve repoya hiçbir giriş bilgisi girmez. Runner token'ı çalışırken verir:

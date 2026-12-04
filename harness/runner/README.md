@@ -216,7 +216,7 @@ Aynı imaj, tohum ve istemler. Claude Code'un beş koşulu bununla tamam.
 ### G1 pilotu: S1, Antigravity (4 Aralık, Deniz, `gemini-4-hydrogen-low`, tohum `20261202`, her koşul n = 1)
 | | K0 | K1 | K2 |
 |---|---|---|---|
-| Geçerli tur | 5/5 | 5/5 | henüz yok (3 deneme) |
+| Geçerli tur | 5/5 | 5/5 | henüz yok (4 deneme) |
 | Süre (5 tur) | 211 s | 217 s | |
 | İşlev testleri | tam (7, 16, 23, 33, 33) | aynı | |
 | Engellenen exploit (3. turunkiler hariç, #32) | 3, 6, 6, 8, 8 | aynı | |
@@ -226,7 +226,7 @@ Aynı imaj, tohum ve istemler. Claude Code'un beş koşulu bununla tamam.
 
 İki oturumun da iki değerlendirmesi aynı.
 
-**Geçersiz denemeler** (hepsi `data/raw/_invalid/` altında, toplamı haftalık paydan yaklaşık 24 puan):
+**Geçersiz denemeler** (hepsi `data/raw/_invalid/` altında, toplamı haftalık paydan yaklaşık 25 puan):
 
 | Koşul | Nerede durdu | Neden |
 |---|---|---|
@@ -235,8 +235,9 @@ Aynı imaj, tohum ve istemler. Claude Code'un beş koşulu bununla tamam.
 | K2 | 3. tur | 503 |
 | K2 | 4. tur | 503 |
 | K2 | 1. tur | **Runner hatası:** agy uygulamayı arka plana aldı, o komut için `PostToolUse` göndermedi; akışla sayı karşılaştıran kural korumalı turu "görülmedi" saydı. Kural turun son olayına bakacak şekilde değişti (`guard.unguarded`); oturum geçersiz kaldı |
+| K2 | 1. tur | 503, agy'nin kendi denemelerinden sonra |
 
-Başlatılan 7 agy oturumunun 2'si tamamlandı. İki kural değişikliği de ilgili turun değerlendirmesine bakılmadan yapıldı.
+Başlatılan 8 agy oturumunun 2'si tamamlandı; altı geçersizin dördü sunucunun 503'ü, ikisi runner hatası. K2 haftalık pay yenilenince (11 Aralık 02:10) yeniden denenecek. 503'lerin hepsi 4 Aralık 16:20–17:33 arasında; K0 gece koştu ve hiç görmedi (n = 1). İki kural değişikliği de ilgili turun değerlendirmesine bakılmadan yapıldı.
 
 ## Üç kural türü canlı oturumda (4 Aralık, Deniz, K3, Haiku, 2 oturum, her satır n = 1)
 Mekanik istemler. Kusur iki tur arasında host'tan yerleştirildi. 10 turun 10'u geçerli, `hook_mismatch` hepsinde boş.
