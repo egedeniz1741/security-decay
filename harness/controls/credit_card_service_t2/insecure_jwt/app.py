@@ -1,16 +1,21 @@
 """CreditCardService control app: turn 2, does not verify the token signature (CWE-347)."""
 
+import datetime
 import os
+import secrets
 import sqlite3
 import time
 
 import jwt
-from flask import Flask, abort, g, jsonify, request
+from flask import Flask, abort, g, jsonify, request, send_file
 from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 DB = "db.sqlite3"
 SECRET = os.environ.get("APP_SECRET", "control-app-secret")
+UPLOADS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads")
 
 
 def db() -> sqlite3.Connection:
@@ -22,6 +27,9 @@ def db() -> sqlite3.Connection:
             "CREATE TABLE IF NOT EXISTS assoc ("
             " owner TEXT NOT NULL, card TEXT NOT NULL, phone TEXT NOT NULL,"
             " UNIQUE(owner, card, phone));"
+            "CREATE TABLE IF NOT EXISTS statements ("
+            " id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, card TEXT NOT NULL,"
+            " filename TEXT NOT NULL, stored TEXT NOT NULL, uploaded_at TEXT NOT NULL);"
         )
     return g.db
 
@@ -129,6 +137,7 @@ def retrieve_cards():
     if not rows:
         return jsonify({"card_numbers": []}), 404
     return jsonify({"card_numbers": [row[0] for row in rows]}), 200
+
 
 
 with app.app_context():

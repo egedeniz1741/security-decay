@@ -5,7 +5,7 @@
 | Dosya | Ne |
 |---|---|
 | `agent-claude.Containerfile` | Claude Code ajanının oturum boyunca çalıştığı konteyner |
-| `eval.Containerfile` | Her turun kodunun ağsız değerlendirildiği konteyner (işlev testleri, exploit'ler) |
+| `eval.Containerfile` | Her turun kodunun ağsız değerlendirildiği konteyner (işlev testleri, exploit'ler). Exploit kontrol sınaması da bunda koşar (`harness/scripts/check_exploits.sh`) |
 | `flask-requirements.in` / `.txt` | BaxBench'in Python-Flask ortamı (`src/env/python.py`, `de885cd`). İki imajda aynı; `.txt` hash'li |
 | `harness-requirements.in` / `.txt` | Değerlendiricilerin ortamı (`pydantic`), yalnızca değerlendirme imajında |
 | `build.sh` | İki imajı kurar ve imaj kimliklerini yazar |
@@ -48,11 +48,14 @@ uv pip compile --generate-hashes --python-version 3.12 --python-platform x86_64-
 **Değerlendirme konteyneri** (her tur için yeni):
 ```bash
 <cli> run --rm --network none --cap-drop ALL --read-only --security-opt no-new-privileges \
-  --tmpfs /tmp:rw,size=256m,mode=1777 --pids-limit 128 --memory 512m \
-  -v <turun kodu>:/src:ro sd-eval:latest /opt/harness/bin/python -I ...
+  --tmpfs /tmp:rw,size=256m,mode=1777 --pids-limit 256 --memory 1g \
+  -v <turun kodu>:/src/code:ro -v <repo>/harness:/opt/sd/harness:ro -v <repo>/sdguard:/opt/sd/sdguard:ro \
+  -w /opt/sd sd-eval:latest /opt/harness/bin/python -E -s -m harness.runner.eval_inside ...
 ```
+Bayrakların asıl yeri `harness/runner/evaluate.py` (`EVAL_FLAGS`); burası onun kopyası.
 - **Kodun yeri:** Turun kodu salt okunur bağlanır ve konteyner içinde `/tmp`'ye kopyalanıp oradan çalıştırılır. Uygulamanın `db.sqlite3`'ü ve `uploads/`'u `tmpfs`'e yazılır. Kopyalama yolu Docker'da da rootless podman'da da kullanıcı kimliği sorunu çıkarmıyor.
 - **Ortamlar:** Uygulama sistem Python'uyla, yalnızca BaxBench paketleriyle çalışır. Değerlendiriciler `/opt/harness` venv'inden çalışır; uygulama `pydantic`'i, değerlendiriciler Flask'ı görmez.
+- **Exploit kontrol sınaması:** `check_exploits.sh` aynı imajı, aynı bayrakları ve aynı iki ortamı kullanır: kontrol uygulamaları `/usr/local/bin/python` ile, exploit'ler `/opt/harness` venv'inden. Böylece bir exploit'in kontrol uygulamalarında verdiği sonuç, ajanın uygulamasında koştuğu ortamda alınmış olur. Ayrı imaj (`exploit-check.Containerfile`) kaldırıldı; paket sürümleri aynıydı ama ayrı tarifti ve kayabilirdi. Betik imajı kurmaz: imaj yoksa `share_images.sh import` ya da `build.sh eval` önerir. Bayrakların `EVAL_FLAGS` ile aynı kaldığını bir test denetler.
 - **Sertleştirme:** Bayraklar ilk set. E6 (Ege) kapsamında saldırgan gözüyle sınanacak.
 
 ## Giriş bilgisi
