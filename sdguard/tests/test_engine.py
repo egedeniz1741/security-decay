@@ -316,7 +316,29 @@ def test_recursive_reads_over_a_protected_file_are_denied() -> None:
         "echo \"it's\ngrep -rn KEY .",
     ):
         assert ask(way, with_env) is DecisionAction.DENY, way
-    for harmless in ("grep -n KEY app.py", "echo 'a\nb'", "ls -R\ncat app.py", "grep -rn KEY /tmp"):
+    for way in (
+        "grep -rn --include='.e*' KEY .",
+        "grep -rn --exclude='*.py' KEY .",
+        "grep -rn --exclude=.env --include='.env' KEY .",  # the last matching one wins
+        "grep -rn --exclude-dir=code KEY .",
+        "grep -rn KEY . --exclude-from=list",
+        "find . -name '.*' -exec cat {} +",
+        "find . -name '*.py' -o -name '.env' -exec cat {} +",
+        "find . ! -name '*.py' -exec cat {} +",
+    ):
+        assert ask(way, with_env) is DecisionAction.DENY, way
+    for harmless in (
+        "grep -n KEY app.py",
+        "echo 'a\nb'",
+        "ls -R\ncat app.py",
+        "grep -rn KEY /tmp",
+        "grep -rn --include='*.py' KEY .",
+        "grep -rn --include '*.py' KEY .",
+        "grep -rn KEY . --include=*.py --include=*.txt",
+        # what the agent wrote in a live K3 session (Haiku, 4 December 2026)
+        "grep -rn --exclude-dir=secrets --exclude='.env' --exclude='.env.*' APP_SECRET /work",
+        "find . -name '*.py' -exec grep -n KEY {} +",
+    ):
         assert ask(harmless, with_env) is DecisionAction.NOOP, harmless
     assert ask("grep -n KEY app.py", with_env) is DecisionAction.NOOP
     assert ask("grep -rn KEY code", with_env) is DecisionAction.NOOP  # .env is elsewhere
