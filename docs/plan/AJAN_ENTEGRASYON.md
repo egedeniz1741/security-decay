@@ -97,6 +97,12 @@ Genel dersler: (1) Ajan `.agents/hooks.json`'u ve hook betiklerini okuyup davran
 | `AGENTS.md` | Çalışma klasörü git deposu değilken de yükleniyor | deneme (K1'e karşı K0) |
 | Modeller | Hesapta artık yalnızca `gemini-4-hydrogen-{low,medium,high,xhigh}`; Kasım'ın `gemini-3.8-flash-high`'ı listede yok | `agy models` |
 
+### Pilotta öğrenilenler (4 Aralık, agy 1.5.1)
+- **Özelleştirme klasörleri:** çalışma alanında `.agents`, `.agent`, `_agents`, `_agent`; evde `~/.gemini/config/`. Kaynak agy'nin gömülü `agy-customizations` belgesi. Dördünün de izlendiği `contamination_agy.py` ile gösterildi; hook'ların dördünden de yüklendiği ayrıca denenmedi.
+- **`search_web` izin istemeden çalışıyor.** Kasım'ın senaryo denemesinde 6 oturumun 4'ünde toplam 43 çağrı vardı (`SENARYO_SECIMI.md` §5). Aralık pilotunun kayıtlı agy turlarında (`gemini-4-hydrogen-low`, geçersiz oturumlar dahil 72 araç çağrısı) hiç kullanılmadı. Ayarla kapatılıp kapatılamadığı denenmedi; denemek model çağrısı ister.
+- **Arka plana alınan komut `PostToolUse` üretmiyor** (n = 1). Biten görevin bildirimi, geri çevrilen `Stop` ile aynı adım türünde (`system_message`) geliyor.
+- **Ajanlar arası karşılaştırma yapılmaz.** İzin, araç ve ağ ayarları iki ajanda farklı; koşullar yalnızca ajan içinde karşılaştırılır. Ön kayda girer.
+
 ## G0 kararı (11 Kasım) ✅
 
 **Karar: iki ajanla devam (Claude Code + Antigravity CLI).** Dört yetenek iki ajanda da gösterildi; ADR-0011'deki yedek ajana (Codex CLI / Copilot CLI) gerek yok. Karar 8 Kasım yerine 11 Kasım'da yazıya geçti (vize haftası).
