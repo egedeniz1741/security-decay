@@ -109,3 +109,35 @@ def test_outside_the_container_no_other_process_is_touched(
     eval_inside._stop_leftovers()
     monkeypatch.setattr(eval_inside, "WRITABLE", ("/nowhere",))
     eval_inside._remove_leftovers()
+
+
+def test_the_experiment_needs_committed_code_and_a_trial_its_own_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from harness.runner import __main__ as cli
+    from harness.runner.session import Status
+
+    ran: list[str] = []
+
+    class Recorded:
+        def __init__(self, cfg: Any) -> None:
+            self.cfg = cfg
+
+        def run(self) -> Status:
+            ran.append(self.cfg.run_id)
+            return Status(state="completed")
+
+    monkeypatch.setattr(cli, "Session", Recorded)
+    monkeypatch.setattr(cli, "detect", lambda: Engine("podman", True))
+    command = [
+        "session", "--condition", "K0", "--account", "a", "--agent", "antigravity",
+        "--out", str(tmp_path),
+    ]  # fmt: skip
+    monkeypatch.setattr(cli, "runner_commit", lambda: "abc+dirty")
+    with pytest.raises(SystemExit):
+        cli.main(command)
+    assert "the working tree has changes" in capsys.readouterr().err
+    assert cli.main([*command, "--pilot"]) == 0
+    monkeypatch.setattr(cli, "runner_commit", lambda: "abc")
+    assert cli.main(command) == 0
+    assert ran == ["pilot-S1-K0-antigravity-r1", "S1-K0-antigravity-r1"]

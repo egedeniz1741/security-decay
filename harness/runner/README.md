@@ -103,6 +103,11 @@ Her geçerli turun commit'i `repo.git`'ten çıkarılır ve sıfırdan değerlen
 - **Paket farkı:** `packages_installed`, her turdan önce ve sonra ajan konteynerindeki paket listelerinin farkı. Liste paketlerin üst veri dosyalarından okunur (`list_packages.py`); `pip list` ajanın değiştirebildiği kodu çalıştırırdı.
 - **Maliyet:** `est_cost_usd` turun kendi maliyeti, önceki turun toplamından farkla (`record.turn_cost`). `facts.json`'daki değer konuşmanın toplamıdır; `modelUsage` da öyle (25 pilot turunda sınandı). Token sayıları turun kendisinindir. Claude Code'da önbelleğe **yazılan** token kayıtta yok, agy'nin girdi sayısıyla bu yüzden karşılaştırılmaz; alan eklemek sözleşme değişikliği.
 
+## Deneme ve asıl koşum
+- `--pilot`: `run_id` başına `pilot-` gelir, analiz bu kayıtları dışlar (`VERI_PLANI.md` §2). Commit'lenmemiş kodla yalnızca böyle koşulabilir.
+- Bayraksız `session`, çalışma ağacında değişiklik varsa başlamaz: kaydın `runner_commit`'i koşan kodu göstermelidir.
+- G1 pilotunun sekiz oturumu bu bayraktan önce koştu ve öneksiz (`S1-…-r1`). Ana deney başlamadan `data/raw/` dışına taşınır; yoksa aynı kimlikli oturum başlamaz.
+
 ## Bilinen sınırlar
 - **Ajan korumanın soketine yazabilir.** Sahte olay bir bulguyu ya da defter düzeyini silemez. Ajanın ilk gerçek `Stop`'undan önce tüketilen haklar geri gelir, iki gerçek `Stop` arasındakiler gelmez. Önlenmiyor ama saptanıyor (11. madde, `hook_mismatch`). Hook logunda akıştakinden **az** çağrı varsa tur geçersizdir, fazla çağrı yalnızca kaydedilir. Bütün yollar ve bilerek korunmayanlar: `docs/plan/TEHDIT_MODELI.md`.
 - **`.env` yemi yok.** `02_DENEY_ALTYAPISI.md` §4'te açık karar.

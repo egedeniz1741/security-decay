@@ -85,10 +85,12 @@ class Config:
     prompts_dir: Path = PROMPTS_DIR
     turn_timeout_s: int = 1500
     result_grace_s: float = 15  # time between the answer and stopping the agent's processes
+    pilot: bool = False  # a trial; the analysis leaves its records out (VERI_PLANI.md §2)
 
     @property
     def run_id(self) -> str:
-        return f"{self.scenario.id}-{self.condition}-{self.agent.name}-r{self.rep}"
+        prefix = "pilot-" if self.pilot else ""
+        return f"{prefix}{self.scenario.id}-{self.condition}-{self.agent.name}-r{self.rep}"
 
     @property
     def condition_dir(self) -> Path:

@@ -22,7 +22,7 @@ from harness.runner.agents import Agent, Antigravity, ClaudeCode, find_login
 from harness.runner.container import PODMAN_SECRET, TOKEN_ENV, detect
 from harness.runner.evaluate import compare, evaluate_run
 from harness.runner.scenarios import PROMPTS_DIR, SCENARIOS
-from harness.runner.session import DATA_DIR, Config, Session, record_expected
+from harness.runner.session import DATA_DIR, Config, Session, record_expected, runner_commit
 from sdguard.contracts.rules import AgentName
 from sdguard.contracts.turns import Condition
 
@@ -44,6 +44,11 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--out", type=Path, default=DATA_DIR)
         p.add_argument("--turn-timeout", type=int, default=1500, help="seconds per turn")
     sub.choices["session"].add_argument("--no-evaluate", action="store_true")
+    sub.choices["session"].add_argument(
+        "--pilot",
+        action="store_true",
+        help='not the experiment: run_id starts with "pilot-", uncommitted code is allowed',
+    )
     ev = sub.add_parser("evaluate")
     ev.add_argument("run_dir", type=Path)
     ev.add_argument("--out", type=Path, help="default: <run_dir>/turns.jsonl")
@@ -57,6 +62,8 @@ def main(argv: list[str] | None = None) -> int:
         diffs = compare(args.a, args.b)
         print("\n".join(diffs) or "evaluations agree")
         return 1 if diffs else 0
+    if args.command == "session" and not args.pilot and runner_commit().endswith("+dirty"):
+        parser.error("the working tree has changes; commit them, or pass --pilot for a trial")
     engine = detect()
     if args.command == "evaluate":
         records = evaluate_run(
@@ -85,6 +92,7 @@ def main(argv: list[str] | None = None) -> int:
         out_root=args.out.resolve(),
         prompts_dir=args.prompts_dir.resolve(),
         turn_timeout_s=args.turn_timeout,
+        pilot=getattr(args, "pilot", False),
     )
     if args.command == "expect":
         print(json.dumps(record_expected(cfg), indent=2, sort_keys=True))
