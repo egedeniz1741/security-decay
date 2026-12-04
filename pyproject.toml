@@ -14,9 +14,11 @@ sdguard = "sdguard.cli:main"
 [dependency-groups]
 dev = [
     "flask>=3.0",
+    "libcst>=1.5",
     "mypy>=1.10",
     "pyjwt>=2.10",
     "pytest>=8.0",
+    "pyyaml>=6.0",
     "ruff>=0.5",
     "semgrep>=1.185.0",
 ]
@@ -32,7 +34,7 @@ packages = ["sdguard"]
 line-length = 100
 target-version = "py312"
 # Fixture files are deliberately insecure example code for the compiler tests.
-extend-exclude = ["docs", "spikes", "sdguard/tests/fixtures", "harness/controls", "sdguard/compiler/neutral_code/service.py", "harness/rules/compiled"]
+extend-exclude = ["docs", "spikes", "sdguard/tests/fixtures", "harness/controls", "sdguard/compiler/neutral_code/service.py", "harness/rules/compiled", "mutants/apps", "mutants/runtime/entry.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S"]
@@ -40,15 +42,16 @@ select = ["E", "F", "W", "I", "B", "UP", "S"]
 [tool.ruff.lint.per-file-ignores]
 "sdguard/tests/**" = ["S101"]
 "harness/tests/**" = ["S101"]
+"mutants/tests/**" = ["S101"]
 
 [tool.mypy]
 python_version = "3.12"
-packages = ["sdguard", "harness"]
+packages = ["sdguard", "harness", "mutants"]
 warn_unused_ignores = true
 warn_redundant_casts = true
 disallow_untyped_defs = true
 plugins = ["pydantic.mypy"]
-exclude = ["^sdguard/tests/fixtures/", "^harness/controls/", "^sdguard/compiler/neutral_code/service\\.py$", "^harness/rules/compiled/"]
+exclude = ["^sdguard/tests/fixtures/", "^harness/controls/", "^sdguard/compiler/neutral_code/service\\.py$", "^harness/rules/compiled/", "^mutants/apps/", "^mutants/runtime/entry\\.py$"]
 
 [tool.pytest.ini_options]
-testpaths = ["sdguard/tests", "harness/tests"]
+testpaths = ["sdguard/tests", "harness/tests", "mutants/tests"]

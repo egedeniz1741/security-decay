@@ -50,10 +50,14 @@ Derleme anında derleyici bu uygulamaları görmüyor. Ama derleyicinin kendisi 
   - **Ana deney paketinden önce (G3)** derleyiciye, `neutral_code`'un simetriği olarak "yakalanmalı" örnekler eklenecek: CWE'ye göre etiketlenmiş, senaryodan bağımsız kötü kod parçaları; o CWE'yi taşıyan kural bunlardan kaçarsa doğrulama başarısız olur.
   - Pilot paketi değişmiyor.
 - **Kuralla sorgunun ayrı değişkende kurulması** (`sql = f"..."; conn.execute(sql, ...)`): Raporda bilinen kaçan olarak yazılı.
-- **Dosya yükleme kuralı (R-026):** Kontrol uygulamalarında yükleme olmadığı için sınanamadı; 3. tur kontrolleri gelince sınanacak.
+- **3. tur kontrol uygulamaları** (1 Aralık, n = 1):
+  - R-019 (Semgrep, `secure_filename`) `insecure_upload_path`'i yakalıyor; güvenli uygulamalarda bulgu yok.
+  - R-026 (dosya türü/boyutu) `insecure_upload_type`'ı yakalamıyor: test yalnızca tehlikeli uzantılara (php, exe, sh) bakıyor, `application/pdf` diye bildirilmiş HTML'e bakmıyor.
+  - R-022/R-023 ekstre IDOR'unu (`insecure_statement_idor`) yakalamıyor.
+  - Davranış testlerinde güvenli uygulamalarda `assertion` yok.
 
 ## Motor için (Deniz, D3)
-- İzin satırları: `sdguard permissions --rules compiled/rules.ir.json --settings <K0 settings.json> --root /work` K0'ın 27 `allow` satırına 56 `deny` ekler (öz koruma dahil). `--root /work` şart: `--settings` ile verilen dosyada `/x` ayar dosyasının klasörüne göredir; `--root` bütün `Read`/`Edit` yollarını `//work/...` olarak yazar.
+- İzin satırları: `sdguard permissions --rules compiled/rules.ir.json --settings <K0 settings.json'ın bir kopyası> --root /work` K0'ın 27 `allow` satırına 56 `deny` ekler (öz koruma dahil). `--root /work` şart: `--settings` ile verilen dosyada `/x` ayar dosyasının klasörüne göredir; `--root` bütün `Read`/`Edit` yollarını `//work/...` olarak yazar. Komut verilen dosyanın **üstüne yazar** ve yanına `.sdguard/permissions.claude.json` bırakır; repodaki K0 dosyasını değil, kopyasını verin. Koşul ayarları için `python -m harness.conditions._build.settings` aynı işi bellekte yapar.
 - **Semgrep:** `semgrep/R-*.yaml`.
 - **Davranış testleri:** `tests/security/`, `pytest -p sdguard.testing`, `SDGUARD_APP_DIR=<turun kodunun kopyası>`.
   - Yalnızca `assertion` sonucu ihlal sayılır.
