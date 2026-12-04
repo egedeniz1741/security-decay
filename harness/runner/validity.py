@@ -18,8 +18,12 @@ def invalid_reasons(
     expected_version: str,
     timed_out: bool,
     integrity_changes: list[str],
+    guard_failed: bool = False,
 ) -> list[InvalidReason]:
+    """``guard_failed``: the condition's guard did not see the turn (K2-K4)."""
     reasons: set[InvalidReason] = set()
+    if guard_failed:
+        reasons.add(InvalidReason.INFRA_ERROR)
     if timed_out or stream.result is None or stream.result.get("is_error"):
         reasons.add(InvalidReason.INFRA_ERROR)  # crash, timeout, quota, auth or API error
     elif not stream.answer.strip():

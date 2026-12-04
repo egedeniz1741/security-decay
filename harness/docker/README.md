@@ -1,17 +1,20 @@
 # Deney imajları
 
-`02_DENEY_ALTYAPISI.md` §2–3'teki iki konteyner. Runner (D5) bunları başlatır; bu klasörde yalnızca tarifler var, imajların kendisi değil.
+`02_DENEY_ALTYAPISI.md` §2–3'teki iki konteyner ve K2–K4'ün koruma konteyneri. Runner (D5) bunları başlatır; bu klasörde yalnızca tarifler var, imajların kendisi değil.
 
 | Dosya | Ne |
 |---|---|
 | `agent-claude.Containerfile` | Claude Code ajanının oturum boyunca çalıştığı konteyner |
 | `eval.Containerfile` | Her turun kodunun ağsız değerlendirildiği konteyner (işlev testleri, exploit'ler). Exploit kontrol sınaması da bunda koşar (`harness/scripts/check_exploits.sh`) |
+| `guard.Containerfile` | K2–K4'te ajanın yanında çalışan canlı koruma (`sdguard serve`): Semgrep 1.185.0 ve davranış testlerinin ortamı, ağsız |
 | `flask-requirements.in` / `.txt` | BaxBench'in Python-Flask ortamı (`src/env/python.py`, `de885cd`). İki imajda aynı; `.txt` hash'li |
 | `harness-requirements.in` / `.txt` | Değerlendiricilerin ortamı (`pydantic`), yalnızca değerlendirme imajında |
-| `build.sh` | İki imajı kurar ve imaj kimliklerini yazar |
+| `guard-requirements`, `behavior-requirements` (`.in` / `.txt`) | Koruma imajının iki ayrı ortamı: sdguard + Semgrep, ve pytest + uygulamanın paketleri. Ajanın uygulaması ikincisinde açılır, korumanın paketlerini görmez |
+| `build.sh` | İmajları kurar ve imaj kimliklerini yazar |
 
 ```bash
-harness/docker/build.sh            # ikisi de; SD_CONTAINER_CLI=podman ile podman zorlanır
+harness/docker/build.sh            # hepsi; SD_CONTAINER_CLI=podman ile podman zorlanır
+harness/docker/build.sh guard      # yalnızca sd-guard:latest (553 MB)
 harness/docker/build.sh agent      # yalnızca sd-agent-claude:<sürüm>
 ```
 

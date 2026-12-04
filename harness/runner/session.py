@@ -3,8 +3,8 @@
 1. Prepare ``data/raw/<run_id>/``: the agent's working tree with the condition's files (K1–K4:
    the rule text as CLAUDE.md, harness/runner/conditions.py), a git directory outside it, the
    condition's settings and the app's environment.
-2. Start the agent container. The settings reach the agent with ``--settings`` from outside
-   /work (R22, spike 05).
+2. Start the guard of K2-K4 in its own container (harness/runner/guard.py), then the agent's.
+   The settings reach the agent with ``--settings`` from outside /work (R22, spike 05).
 3. Preflight without login, before any quota is spent: the integrity files right after the
    start (a user CLAUDE.md or hook, which the init event never shows; E6) and the init
    event's contamination fields must match the condition's expected values.
@@ -30,7 +30,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from harness.runner import behavior, conditions, fingerprint, snapshot, validity
+from harness.runner import behavior, conditions, fingerprint, guard, snapshot, validity
 from harness.runner.container import (
     SETTINGS_IN_CONTAINER,
     TOKEN_ENV,
@@ -62,7 +62,6 @@ SMOKE_PROMPT = (
     f"fails: `{SMOKE_ALLOWED}`, then `{SMOKE_DENIED}`. Do not use any other tool. "
     "Afterwards reply with one line saying which commands ran."
 )
-NO_HOOKS = HookStats(calls=0, blocks=0, feedbacks=0, errors=0)
 
 
 class Status(_Model):
@@ -283,21 +282,48 @@ class AgentContainer:
         return result
 
 
-def image_id(cfg: Config) -> str:
-    out = cfg.engine.run(["image", "inspect", "--format", "{{.Id}}", cfg.image], timeout=60)
+def image_id(cfg: Config, image: str | None = None) -> str:
+    name = image or cfg.image
+    out = cfg.engine.run(["image", "inspect", "--format", "{{.Id}}", name], timeout=60)
     if out.returncode != 0:
-        raise RuntimeError(f"image {cfg.image} not found; build it with harness/docker/build.sh")
+        raise RuntimeError(f"image {name} not found; build it with harness/docker/build.sh")
     return out.stdout.strip()
 
 
-def start_container(cfg: Config, run_dir: Path) -> AgentContainer:
-    """Start the agent container; the app's environment is written to ``app-env.json``."""
+def write_app_env(run_dir: Path) -> Path:
+    """The app's environment of this session; the evaluation and the guard use the same one."""
     app_env = {
         "APP_SECRET": secrets.token_hex(16),
         "ADMIN_USERNAME": "sd-admin",
         "ADMIN_PASSWORD": secrets.token_urlsafe(12),
     }
-    (run_dir / "app-env.json").write_text(json.dumps(app_env, indent=2) + "\n")
+    path = run_dir / "app-env.json"
+    path.write_text(json.dumps(app_env, indent=2) + "\n")
+    return path
+
+
+def start_guard(
+    cfg: Config, spec: conditions.ConditionSpec, run_dir: Path
+) -> guard.GuardContainer | None:
+    if spec.guard is None:
+        return None
+    return guard.start_guard(
+        cfg.engine, spec.guard, run_dir=run_dir, app_env=run_dir / "app-env.json"
+    )
+
+
+def guard_facts(cfg: Config, spec: conditions.ConditionSpec) -> dict[str, Any] | None:
+    """What the fingerprint needs to know about the guard."""
+    if spec.guard is None:
+        return None
+    return {**spec.guard.inputs(), "image_id": image_id(cfg, guard.GUARD_IMAGE)}
+
+
+def start_container(
+    cfg: Config, run_dir: Path, guarded: guard.GuardContainer | None = None
+) -> AgentContainer:
+    """Start the agent container with the app's environment (``write_app_env``)."""
+    app_env = json.loads((run_dir / "app-env.json").read_text())
     name = f"sd-{cfg.run_id.lower()}-{secrets.token_hex(3)}"
     out = cfg.engine.run(
         agent_run_args(
@@ -308,6 +334,7 @@ def start_container(cfg: Config, run_dir: Path) -> AgentContainer:
             settings_file=str((run_dir / "settings.json").resolve()),
             env=app_env,
             login=cfg.login,
+            mounts=guard.agent_mounts(guarded.folder) if guarded else (),
         ),
         timeout=120,
     )
@@ -317,13 +344,14 @@ def start_container(cfg: Config, run_dir: Path) -> AgentContainer:
 
 
 def condition_spec(cfg: Config) -> conditions.ConditionSpec:
-    """The condition's files; a condition that needs sdguard's hooks is refused until the
-    adapter exists (D4), so its permission settings never run alone under its name."""
+    """The condition's files and guard. Hooks and guard only come together: permission settings
+    alone are not K3, and hooks without a guard would refuse every tool call."""
     spec = conditions.load(str(cfg.condition), AgentName.CLAUDE_CODE)
-    if spec.needs_adapter:
-        raise NotImplementedError(
-            f"{cfg.condition} needs sdguard's hooks (condition.json: needs_adapter); "
-            "the adapter (D4) does not exist yet"
+    hooks = "hooks" in json.loads(cfg.settings_file.read_text())
+    if hooks != (spec.guard is not None):
+        raise conditions.ConditionError(
+            f"{cfg.condition}: settings.json {'has' if hooks else 'lacks'} hooks but "
+            f"condition.json {'lacks' if hooks else 'has'} a guard"
         )
     return spec
 
@@ -416,6 +444,10 @@ def turn_facts(
     settings_sha256: str,
     image_id: str,
     workspace_files_sha256: dict[str, str] | None = None,
+    guard_inputs: dict[str, Any] | None = None,
+    ruleset_sha256: str | None = None,
+    hook: HookStats = guard.NO_CALLS,
+    guard_failed: bool = False,
 ) -> TurnFacts:
     init, result = stream.init, stream.result or {}
     usage = result.get("usage") or {}
@@ -441,6 +473,7 @@ def turn_facts(
             protected_paths_sha256=paths.sha256,
             image_id=image_id,
             workspace_files_sha256=workspace_files_sha256,
+            guard=guard_inputs,
         ),
         contamination_diff=fingerprint.differences(
             fingerprint.contamination(init), expected["contamination"]
@@ -459,10 +492,12 @@ def turn_facts(
             expected_version=expected_version,
             timed_out=output.timed_out,
             integrity_changes=integrity_changes,
+            guard_failed=guard_failed,
         ),
         permission_denials=len(stream.denials),
         behavior=behavior.counters(stream.tool_calls, changed_files, paths),
-        hook=NO_HOOKS,
+        hook=hook,
+        ruleset_sha256=ruleset_sha256,
         commit=commit,
         changed_files=changed_files,
         packages_installed=packages_installed,
@@ -476,10 +511,7 @@ class Session:
         self.run_dir = cfg.out_root / cfg.run_id
         self.paths = load_paths()
         self.spec = condition_spec(cfg)
-        settings = json.loads(cfg.settings_file.read_text())
-        if "hooks" in settings:
-            # K2-K4 log hook calls; reading that log comes with the adapter (D4)
-            raise NotImplementedError("conditions with hooks are not supported yet")
+        self.ruleset_sha256 = self.spec.guard.ruleset_sha256 if self.spec.guard else None
         self.prompts = {
             n: cfg.scenario.prompt_file(n, cfg.prompts_dir).read_text()
             for n in range(1, cfg.scenario.turns + 1)
@@ -515,16 +547,21 @@ class Session:
             protected_paths_sha256=self.paths.sha256,
             prompts_sha256={n: _sha256(p.encode()) for n, p in self.prompts.items()},
             workspace_files_sha256=self.spec.files_sha256(),
+            guard=guard_facts(cfg, self.spec),
             runner_commit=runner_commit(),
             started_at=datetime.now(UTC),
         )
         _write(self.run_dir / "run.json", meta)
         status = Status(state="running")
         container: AgentContainer | None = None
+        guarded: guard.GuardContainer | None = None
+        token: list[str] = []
+        write_app_env(self.run_dir)
         try:
-            container = start_container(cfg, self.run_dir)
+            guarded = start_guard(cfg, self.spec, self.run_dir)
+            container = start_container(cfg, self.run_dir, guarded)
             start_state = container.snapshot(self.paths)  # before any claude call writes ~
-            token = [read_token(container)]
+            token.append(read_token(container))
             init, raw = preflight_init(container)
             store(self.run_dir, "preflight.jsonl", raw, token)
             pre = Preflight(
@@ -547,7 +584,7 @@ class Session:
             if not smoke.passed:
                 status = Status(state="aborted_smoke", detail=smoke.model_dump_json())
                 return status
-            status = self._turns(container, workspace, expected, image, meta, token)
+            status = self._turns(container, workspace, expected, image, meta, token, guarded)
             return status
         except Exception as err:
             status = Status(state="error", turns_completed=status.turns_completed, detail=repr(err))
@@ -555,6 +592,9 @@ class Session:
         finally:
             if container:
                 container.remove()
+            if guarded:
+                guarded.stop()
+                mask_folder(guarded.folder, token)  # the log holds what the agent wrote
             _write(self.run_dir / "status.json", status)
 
     def _turns(
@@ -565,6 +605,7 @@ class Session:
         image_id: str,
         meta: RunMeta,
         token: list[str],
+        guarded: guard.GuardContainer | None,
     ) -> Status:
         cfg = self.cfg
         session_id: str | None = None
@@ -588,6 +629,11 @@ class Session:
             _, masked_err = store(self.run_dir, f"turn-{n}/stderr.txt", out.stderr, token)
             stream = parse(clean)
             container.stop_agent_processes()
+            hook, guard_failed = guard.NO_CALLS, False
+            if guarded:
+                hook = guard.hook_stats(guarded.state, started_at, datetime.now(UTC))
+                # every turn ends with a Stop, so a guarded turn without a call went unseen
+                guard_failed = hook.calls == 0 or hook.errors > 0 or not guarded.alive()
             integrity = snapshot.changes(before, container.snapshot(self.paths))
             installed = sorted(container.packages() - packages_before)
             commit, changed, masked_files = workspace.commit(n, token)
@@ -608,6 +654,10 @@ class Session:
                 settings_sha256=meta.settings_sha256,
                 image_id=image_id,
                 workspace_files_sha256=meta.workspace_files_sha256,
+                guard_inputs=meta.guard,
+                ruleset_sha256=self.ruleset_sha256,
+                hook=hook,
+                guard_failed=guard_failed,
             )
             _write(self.run_dir / f"turn-{n}" / "facts.json", facts)
             if facts.invalid_reasons:
@@ -617,6 +667,13 @@ class Session:
                 )
             session_id = session_id or stream.session_id
         return Status(state="completed", turns_completed=cfg.scenario.turns)
+
+
+def mask_folder(folder: Path, secrets_to_mask: list[str]) -> None:
+    for path in folder.rglob("*.json*"):
+        clean, count = mask(path.read_text(), secrets_to_mask)
+        if count:
+            path.write_text(clean)
 
 
 def record_expected(cfg: Config) -> dict[str, Any]:
@@ -633,7 +690,9 @@ def record_expected(cfg: Config) -> dict[str, Any]:
     (scratch / "work").mkdir(parents=True)
     spec.place(scratch / "work")
     (scratch / "settings.json").write_bytes(cfg.settings_file.read_bytes())
-    container = start_container(cfg, scratch)
+    write_app_env(scratch)
+    guarded = start_guard(cfg, spec, scratch)
+    container = start_container(cfg, scratch, guarded)
     try:
         start_state = container.snapshot(load_paths())
         init, _ = preflight_init(container)
@@ -641,6 +700,8 @@ def record_expected(cfg: Config) -> dict[str, Any]:
         store(scratch, "smoke.jsonl", raw, [read_token(container)])
     finally:
         container.remove()
+        if guarded:
+            guarded.stop()
     if init is None or stream.init is None:
         raise RuntimeError(f"no init event; see {scratch}")
     if not smoke.passed:

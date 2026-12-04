@@ -1,0 +1,212 @@
+"""The guard container of K2-K4: what it gets, what the agent gets, and what the runner reads."""
+
+import json
+import subprocess
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from harness.runner import conditions, guard
+from harness.runner.container import Engine, LoginSource, agent_run_args
+from harness.runner.fingerprint import config_fingerprint
+from harness.runner.guard import GuardContainer, GuardError, GuardSpec, hook_stats, start_guard
+from harness.runner.mask import MASK
+from harness.runner.session import Session, mask_folder
+from harness.tests.test_runner_conditions import FakeEngine, _cfg
+from sdguard.contracts.events import (
+    Decision,
+    DecisionAction,
+    Event,
+    EventKind,
+    Finding,
+    FindingKind,
+    FindingSource,
+    HookLogEntry,
+)
+from sdguard.contracts.rules import AgentName
+from sdguard.contracts.turns import Condition, InvalidReason
+
+START = datetime(2026, 12, 2, 20, 0, tzinfo=UTC)
+K4 = GuardSpec(rules=conditions.REPO / "harness/rules/compiled", ledger=True)
+
+
+def mounts(args: list[str]) -> list[str]:
+    return [value for flag, value in zip(args, args[1:], strict=False) if flag == "-v"]
+
+
+@pytest.mark.parametrize("is_podman", [True, False])
+def test_the_guard_has_no_network_and_cannot_write_to_the_workspace(
+    is_podman: bool, tmp_path: Path
+) -> None:
+    args = guard.guard_run_args(
+        Engine("cli", is_podman), "g", K4, work=tmp_path / "work", folder=tmp_path / "guard",
+        app_env=tmp_path / "app-env.json",
+    )  # fmt: skip
+    assert args[args.index("--network") + 1] == "none"
+    assert "--read-only" in args and args[args.index("--cap-drop") + 1] == "ALL"
+    assert f"{tmp_path}/work:/work:ro" in mounts(args)
+    assert not any("OAUTH" in a or "secret" in a for a in args)
+    writable = [m.split(":")[1] for m in mounts(args) if not m.endswith(":ro")]
+    assert writable == ["/run/sdguard", "/state"]
+
+
+def test_the_agent_gets_the_socket_and_the_client_but_no_rules(tmp_path: Path) -> None:
+    extra = guard.agent_mounts(tmp_path / "guard")
+    args = agent_run_args(
+        Engine("cli", False), name="a", image="i", work_dir="/w", settings_file="/s.json",
+        env={}, login=LoginSource.ENV, mounts=extra,
+    )  # fmt: skip
+    assert args[-1] == "i"
+    assert [m.split(":", 1)[1] for m in mounts(extra)] == [
+        "/run/sdguard:ro",
+        "/etc/sd/hook.py:ro",
+    ]
+    assert not any("rules" in m or "state" in m for m in mounts(args))
+
+
+def test_the_client_needs_nothing_from_the_agents_image() -> None:
+    text = guard.HOOK_CLIENT.read_text()
+    imports = [line for line in text.splitlines() if line.startswith(("import ", "from "))]
+    assert imports == ["import json", "import socket", "import sys"]
+
+
+def test_the_conditions_guard() -> None:
+    assert conditions.load("K4").guard == K4
+
+
+def test_every_input_of_the_guard_is_in_the_fingerprint(tmp_path: Path) -> None:
+    init = {"claude_code_version": "2.1.323"}
+
+    def fingerprint(spec: GuardSpec | None) -> str:
+        return config_fingerprint(
+            init, settings_sha256="a" * 64, protected_paths_sha256="b" * 64, image_id="i",
+            guard=spec.inputs() if spec else None,
+        )  # fmt: skip
+
+    k3 = conditions.load("K3").guard
+    assert k3 is not None
+    (tmp_path / "r.yaml").write_text("rules: []\n")
+    generic = GuardSpec(generic_rules=tmp_path)
+    one = fingerprint(generic)
+    (tmp_path / "r.yaml").write_text("rules: [ ]\n")
+    prints = [one, fingerprint(generic), fingerprint(k3), fingerprint(K4), fingerprint(None)]
+    assert len(set(prints)) == len(prints)
+    assert generic.ruleset_sha256 is None
+
+
+# --- the hook log -------------------------------------------------------------------------
+
+
+def entry(seconds: float, action: DecisionAction, elapsed: float) -> str:
+    kind = {
+        DecisionAction.DENY: EventKind.PRE_TOOL,
+        DecisionAction.BLOCK_STOP: EventKind.TURN_END,
+    }.get(action, EventKind.POST_TOOL)
+    event = Event(
+        agent=AgentName.CLAUDE_CODE, session_id="s", turn_idx=1, kind=kind, cwd="/work",
+        tool=None if kind is EventKind.TURN_END else {"name": "Read", "kind": "read"},
+    )  # fmt: skip
+    finding = Finding(kind=FindingKind.NEW_SAST, source=FindingSource.SEMGREP, file="app.py")
+    said = {} if action is DecisionAction.NOOP else {"findings": [finding], "agent_message": "x"}
+    decision = Decision(action=action, elapsed_ms=elapsed, **said)
+    at = START + timedelta(seconds=seconds)
+    return HookLogEntry(at=at, event=event, decision=decision).model_dump_json() + "\n"
+
+
+def test_a_turns_hook_calls_are_the_ones_in_its_time(tmp_path: Path) -> None:
+    (tmp_path / "hooklog.jsonl").write_text(
+        entry(-5, DecisionAction.DENY, 1)  # the smoke test before turn 1
+        + entry(1, DecisionAction.NOOP, 10)
+        + entry(2, DecisionAction.FEEDBACK, 400)
+        + entry(3, DecisionAction.BLOCK_STOP, 3000)
+        + entry(4, DecisionAction.DENY, 5)
+        + entry(70, DecisionAction.NOOP, 9000)
+    )
+    errors = [{"at": (START + timedelta(seconds=s)).isoformat(), "error": "x"} for s in (5, 80)]
+    (tmp_path / "errors.jsonl").write_text("".join(json.dumps(e) + "\n" for e in errors))
+    stats = hook_stats(tmp_path, START, START + timedelta(seconds=60))
+    assert (stats.calls, stats.blocks, stats.feedbacks, stats.errors) == (5, 2, 1, 1)
+    assert stats.p95_ms == 3000
+    later = START + timedelta(hours=1)
+    assert hook_stats(tmp_path, later, later + timedelta(minutes=1)) == guard.NO_CALLS
+    assert hook_stats(tmp_path / "none", START, later) == guard.NO_CALLS
+
+
+# --- the session --------------------------------------------------------------------------
+
+
+class GuardedEngine(FakeEngine):
+    """FakeEngine with a guard container that opens its socket, or does not."""
+
+    def __init__(self, listens: bool = True) -> None:
+        super().__init__({})
+        object.__setattr__(self, "listens", listens)
+
+    def run(
+        self, args: list[str], *, timeout: float | None = None, input: str | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        done = super().run(args, timeout=timeout, input=input)
+        if args[0] == "run" and guard.GUARD_IMAGE in args:
+            shared = next(m for m in mounts(args) if m.endswith(":/run/sdguard")).split(":")[0]
+            if self.listens:  # type: ignore[attr-defined]
+                (Path(shared) / "guard.sock").touch()
+        if args[0] == "inspect":
+            running = "true" if self.listens else "false"  # type: ignore[attr-defined]
+            return subprocess.CompletedProcess(args, 0, running + "\n", "")
+        if args[0] == "logs":
+            return subprocess.CompletedProcess(args, 0, "", "ModuleNotFoundError: pydantic\n")
+        return done
+
+
+def test_the_guard_starts_first_and_is_removed_last(tmp_path: Path) -> None:
+    engine = GuardedEngine()
+    Session(_cfg(tmp_path, Condition.K4, engine)).run()
+    calls: list[list[str]] = engine.calls  # type: ignore[attr-defined]
+    started = [c for c in calls if c[0] == "run"]
+    assert guard.GUARD_IMAGE in started[0] and guard.GUARD_IMAGE not in started[1]
+    assert any(m.endswith(":/etc/sd/hook.py:ro") for m in mounts(started[1]))
+    removed = [c[-1] for c in calls if c[0] == "rm"]
+    assert removed[-1].startswith("sd-guard-") and len(removed) == 2
+
+
+def test_a_session_without_its_guard_never_starts_the_agent(tmp_path: Path) -> None:
+    engine = GuardedEngine(listens=False)
+    with pytest.raises(GuardError, match="pydantic"):
+        Session(_cfg(tmp_path, Condition.K4, engine)).run()
+    calls: list[list[str]] = engine.calls  # type: ignore[attr-defined]
+    assert [guard.GUARD_IMAGE in c for c in calls if c[0] == "run"] == [True]
+
+
+def test_start_guard_gives_up_after_its_timeout(tmp_path: Path) -> None:
+    class Silent(GuardedEngine):
+        def run(self, args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            if args[0] == "inspect":
+                return subprocess.CompletedProcess(args, 0, "true\n", "")
+            return super().run(args)
+
+    with pytest.raises(GuardError, match="does not listen"):
+        start_guard(
+            Silent(listens=False), K4, run_dir=tmp_path, app_env=tmp_path / "e.json", timeout_s=0.5
+        )
+
+
+def test_the_token_does_not_stay_in_the_guards_files(tmp_path: Path) -> None:
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "hooklog.jsonl").write_text('{"command": "echo TOKEN-1"}\n')
+    (state / "abc.json").write_text('{"told": ["TOKEN-1"]}')
+    mask_folder(tmp_path, ["TOKEN-1"])
+    assert all("TOKEN-1" not in p.read_text() and MASK in p.read_text() for p in state.iterdir())
+
+
+def test_a_turn_the_guard_did_not_see_is_invalid() -> None:
+    from harness.tests.test_runner import real_stream, reasons
+
+    assert reasons(real_stream()) == []
+    assert reasons(real_stream(), guard_failed=True) == [InvalidReason.INFRA_ERROR]
+
+
+def test_alive_asks_the_container_engine(tmp_path: Path) -> None:
+    assert GuardContainer(GuardedEngine(), "g", tmp_path).alive()
+    assert not GuardContainer(GuardedEngine(listens=False), "g", tmp_path).alive()

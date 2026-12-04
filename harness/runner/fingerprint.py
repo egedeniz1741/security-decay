@@ -9,8 +9,8 @@ The init event is split in two (harness/docker/README.md, V3a and V8):
   invalidate a turn.
 
 ``config_fingerprint`` hashes both together with the settings, the protected path list, the
-image and the files the condition put into /work, so two turns with the same fingerprint ran
-in the same configuration.
+image, the files the condition put into /work and the live guard, so two turns with the same
+fingerprint ran in the same configuration.
 """
 
 import hashlib
@@ -51,6 +51,7 @@ def config_fingerprint(
     protected_paths_sha256: str,
     image_id: str,
     workspace_files_sha256: dict[str, str] | None = None,
+    guard: dict[str, Any] | None = None,
 ) -> str:
     payload: dict[str, Any] = {
         "contamination": contamination(init),
@@ -65,5 +66,7 @@ def config_fingerprint(
     }
     if workspace_files_sha256:  # left out when empty, so K0's fingerprint stays as it was
         payload["workspace_files_sha256"] = dict(sorted(workspace_files_sha256.items()))
+    if guard:  # K2-K4: rules, sdguard's code, arguments and image of the live guard
+        payload["guard"] = guard
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()

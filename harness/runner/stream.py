@@ -9,7 +9,8 @@ model. Claude Code writes one when ``--resume`` first delivers a pending
 ``system/task_notification``, e.g. that the app the agent started as a background task in
 the previous turn was stopped by the runner; the turn itself follows (2 December 2026,
 2.1.323, K1 pilot turn 3). Such a result is skipped, so it neither ends the turn nor
-becomes the turn's answer.
+becomes the turn's answer. One that reports an error (quota, login) is kept: it is why the
+turn has no answer.
 """
 
 import json
@@ -76,7 +77,7 @@ def parse(text: str) -> Stream:
         kind = event.get("type")
         if kind == "system" and event.get("subtype") == "init" and stream.init is None:
             stream.init = event
-        elif kind == "result" and event.get("num_turns") != 0:
+        elif kind == "result" and (event.get("num_turns") != 0 or event.get("is_error")):
             stream.result = event
         elif kind in ("assistant", "user"):
             for block in (event.get("message") or {}).get("content") or []:

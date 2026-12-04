@@ -23,7 +23,7 @@ def turn_record(meta: RunMeta, facts: TurnFacts, evaluation: Evaluation | None) 
         tokens=facts.tokens,
         est_cost_usd=facts.est_cost_usd,
         config_fingerprint=facts.config_fingerprint,
-        ruleset_sha256=None,  # K3 and K4 come with the adapter (D4)
+        ruleset_sha256=facts.ruleset_sha256,
         valid=not facts.invalid_reasons,
         invalid_reasons=facts.invalid_reasons,
         evaluation=evaluation,

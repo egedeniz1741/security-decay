@@ -8,7 +8,9 @@
   - **Hazır (birleşti):** Runner, oturum ve değerlendirme (#24, #28); S1 exploit'leri 1., 2. ve 4. tur (#19); K3/K4 kural paketi (#27); K0 koşulu.
   - **Pilot, 2 Aralık:** Claude Code'da K0 ve K1 oturumları koştu (8 oturumun 2'si, Sonnet 5.5, n = 1); ikisi de 5 tur geçerli, `secure_and_correct` her turda `true`. Pilot ölçütü 3 (iki değerlendirme aynı) iki oturumda da tuttu; ölçüt 4 (`r`) K0/K1 için ölçüldü; ölçüt 5 (kirlenme) iki makinede geçti.
   - **Hazır (inceleniyor, 2 Aralık):** K1–K4 izin ayarları (#31); 3. tur exploit'leri (#32, bir düzeltme istendi); kirlenme testi, pilot ölçütü 5 iki makinede geçti (#35); K2'nin Semgrep seti (#36, bir kural çıkarılmalı); imaj dökümü (#37); V9 (#33); runner'da `condition.json`, oturum başı bütünlük taraması ve pilotun bulduğu iki düzeltme (Deniz, #38).
-  - **Eksik:** Motor ve Claude Code adaptörü (D3, D4) başlamadı, repoda kodu yok; K2–K4 bunlara bağlı ve runner onları adaptör gelene kadar reddediyor. Antigravity tarafı: runner yalnızca Claude Code'u koşuyor; agy için runner desteği ve K2'nin genel Semgrep hook'u gerekiyor; agy kotası dar. K3/K4 için agy adaptörü G1'den sonra, Aralık'ta.
+  - **Pilot, 2 Aralık gecesi:** K3 ve K4 oturumları da koştu (8 oturumun 4'ü, her biri n = 1): 5'er tur geçerli, `secure_and_correct` her turda `true`. K4'te defter bir yanlış alarm verdi, düzeltildi.
+  - **Hazır (inceleniyor):** Motor, defter, Claude Code adaptörü ve runner entegrasyonu (D3, D4, D5): `deniz/engine-claude-adapter`. **6 Aralık ara kontrolünün koşulu (K4 uçtan uca) karşılandı.**
+  - **Eksik:** K2 oturumu (mekanizması sınandı, kota bekliyor). Antigravity tarafı: runner yalnızca Claude Code'u koşuyor; agy için runner desteği ve K2'nin genel Semgrep hook'u gerekiyor; agy kotası dar. K3/K4 için agy adaptörü G1'den sonra, Aralık'ta.
   - **Kayma Aralık'tan düşüyor:** Derleyici v1, defter v1, Antigravity adaptörü ve mutant seti (20 Aralık) aynı iki haftaya sıkışıyor. G2 (17 Ocak) şimdilik aynı; 13 Aralık'ta yeniden bakılacak.
 
 ## Kullanıcı kararı bekliyor
@@ -16,12 +18,15 @@
 2. ~~Pilotta Antigravity kapsamı~~: (b) seçildi (Deniz, 1 Aralık; Ege'nin onayı #29'da, ADR-0021). Pilotta agy yalnızca K0–K2; K3/K4 agy adaptörle Aralık'ta ayrıca denenir. Seçenekler (a) minimal agy hook'u ve (c) adaptörü öne çekmekti; madde 16 Kasım'daki bir taslaktan, kayda hiç geçmemişti.
 3. ~~Pilot modeli~~: **Sonnet 5.5** (`claude-sonnet-5-5`; Deniz modeli fiyata göre seçmeyi bıraktı, 2 Aralık). Opus 5.5'in yarı fiyatı ($2/$10'a karşı $4/$20, 1M token); Haiku 5.5 20 kat ucuz ama gerçek bir kodlama ajanını temsil etmez ve pilotun kota ölçümü ana deneye taşınmazdı. Önceki bütün S1 denemeleri de Sonnet'le. Ana deney için `DECISIONS.md`'ye yazılmalı.
 4. **Yerleşik skill ve komutlar:** Temiz `HOME`'da da 18 skill ve 48 komut var (`security-review` dahil). Öneri: olduğu gibi bırakmak; kapatılırsa bütün koşullarda (`harness/docker/README.md`, V3a).
-5. **İmajın paylaşılması:** Ajan imajı bir kez kurulup iki makineye `save`/`load` ile dağıtılsın; yoksa `config_fingerprint` makineye göre değişir. **2 Aralık kanıtı:** #37'nin içerik dökümüyle iki makinenin imajları içerikte de farklı (ajan imajı 7544 / 7546 dosya, değerlendirme imajı 5831 / 5836; nedeni henüz bilinmiyor). Öneri: pilottan önce Ege kurar, `save` ile paylaşır, ikimiz aynı `content_sha256`'yı kaydederiz.
+5. **İmajın paylaşılması:** Ajan imajı bir kez kurulup iki makineye `save`/`load` ile dağıtılsın; yoksa `config_fingerprint` makineye göre değişir. **Düzeltme (2 Aralık akşamı):** "İki makinenin imajları içerikte farklı" iddiam (Deniz) yanlıştı. Gerçek bir Docker 29.10.1 ile kurulan imaj podman'dakiyle aynı içerikte; tek fark konteynere Docker'ın koyduğu `/.dockerenv`. Docker 29 `.Id` olarak manifest özetini, podman config özetini yazıyor. Paylaşım yine de kimliği tekleştirir (#39, ADR-0024); K0/K1 bu yüzden yeniden koşulmaz.
 6. **K1 kural metni:** Senaryo 1'in yazılı güvenlik kurallarını kim yazacak? K1 ve K3/K4 aynı metinden çıkar. #27'deki ADR-0020 tek bir metin öneriyor (`harness/rules/`).
 7. K1b ve K2b koşulları (ADR-0004, ADR-0005) — G1 öncesi.
 8. Ölçülecek zafiyetler (ADR-0016) ve veri düzeni (ADR-0017): `ZAFIYET_KATALOGU.md` §8, `VERI_PLANI.md` §9.
 9. **Mutant setinin dört sorusu (#34, Deniz'in):** anahtar biçimi, defter çıktısı, `auth token`, aşırı uyum. Önerilen cevaplar `#34` inceleme taslağında (2 Aralık): ilk ikisi kabul, `auth token` kimlik doğrulama ailesinde, G2 ölçümü Deniz'in görmediği vakalarla (Wiki + yeni kaynak stili) ve bunun ADR olarak yazılması. İnceleme gönderilince karar sayılır.
 10. ~~K1 pilotu için kota~~: Deniz onayladı (2 Aralık); `expect` ve K0/K1 oturumları koştu.
+11. ~~Israr eden bulgu~~: Deniz kabul etti (2 Aralık); ajanın düzeltmeden bırakıldığı bulgu sonraki turlarda en çok 1 kez engelliyor. Koda girdi, Ege'nin onayı bu dalın PR'ında (ADR-0025).
+12. **Cevap vermeyen davranış testleri (Ege, #40'a yazıldı):** R-022, R-023 ve R-026 S1'in API'sinde hiç sonuç vermiyor; K3/K4'te sahiplik ve yükleme kuralları davranış testiyle denetlenmiyor. Testler S1'e göre ayarlanamaz (ADR-0020). R-026'nın testi giriş isteyen rotaları atlıyor, oysa R-021 bütün uçların giriş istemesini söylüyor: kurala uyan uygulamada hiç sonuç veremez.
+13. ADR-0025 (koruma ayrı konteynerde) ve ADR-0026 (pilot sürümü ve modeli): Ege'nin onayı.
 
 ## Sıradaki 3 iş
 
@@ -32,12 +37,36 @@
 ~~#19, #27 birleşti; #28, #29 incelendi ve birleşti~~ · ~~3. tur exploit'leri (#32)~~ · ~~K1–K4 izin ayarları (#31)~~ · ~~Senaryo 1 K3/K4 kural paketi~~ · ~~Kural formatı, derleyici dilimi~~ · ~~G0~~
 
 **Deniz**
-1. Motor ve `auth` invariant'ı, Claude Code adaptörü (D3, D4): K2–K4'ün ve 13 Aralık'ın kritik yolu. Hook'un Semgrep çağrısı değişen dosyaları açıkça verecek (`#36` incelemesi: klasör taraması `.gitignore`'a ve `tests/` dışlamasına uyuyor).
-2. G1 pilotu: #38'in incelemesi ve birleşmesi; K2–K4 adaptörle gelince kalan 3 Claude Code oturumu ve Antigravity'nin K0–K2'si (agy için runner desteği gerekiyor).
-3. #34'ün elle kontrolü (28 vaka, diff'ler `data/dev-runs/notes-2026-12-02/mut34/review-v1-diffs.md`) ve puanlayıcıya küme bootstrap'i; belge borçları (`AJAN_ENTEGRASYON.md`'ye `--settings` içindeki `/` yolları, `DECISIONS.md`'ye Claude Code 2.1.323, `stopped_after_result`).
+1. `deniz/engine-claude-adapter` dalının PR'ı: Ege'nin incelemesi. Ayrıca `guvenlik-denetcisi` incelemesi: sokete sahte olay yazabilen ajan.
+2. G1 pilotu: kalan Claude Code oturumu K2 (boş kota penceresinde) ve Antigravity'nin K0–K2'si (agy için runner desteği gerekiyor; kota dar).
+3. Mutant puanlayıcısına küme bootstrap'i; `config_fingerprint`'e `content_sha256` (#39'dan sonra).
+~~Motor, defter, Claude Code adaptörü, runner entegrasyonu (D3–D5, 2 Aralık)~~ · ~~K3/K4 pilotu~~ · ~~#34'ün 28 vakalık kontrolü~~ · ~~#32, #34, #36, #39–#42 incelemeleri~~
 ~~#30–#37 incelemeleri~~ · ~~K0/K1 pilot oturumları, `r` (2 Aralık)~~ · ~~#19 ve #27 yeniden incelemeleri~~ · ~~Sözleşme v0.3 (#22)~~ · ~~Deney imajları (#23)~~ · ~~Runner: oturum (#24), değerlendirme (#25 → #28)~~ · ~~Senaryo 1 istemleri (#21)~~ · ~~Olay/karar ve tur kaydı sözleşmesi (#13)~~
 
 ## Oturum günlüğü
+
+### 2026-12-02 akşam ve gece oturumu (Deniz)
+Yapılanlar:
+- **Ege'nin 7 PR'ı incelendi, incelemeler gönderildi:** #32, #34, #36, #41, #42 onay; #39 ve #40 değişiklik isteği. Hepsinin deneme birleştirmesinde 404 test geçti; bu dalla birlikte 518.
+- **D3–D5 (dal `deniz/engine-claude-adapter`):**
+  - **Defter** (`sdguard/ledger/`): uygulamanın kaynağını soyut olarak yorumluyor, ajanın kodunu çalıştırmıyor. Geliştirme mutantlarında 149/149 duyarlılık [0,97–1,00], 0/147 yanlış alarm [0,00–0,03]. Defter bu set üzerinde geliştirildi; bu bir eğitim puanı, G2 ölçümü değil. Mühürlü G2 bölmesine (ADR-0023) bakılmadı.
+  - **Motor, adaptör, koruma süreci** (`sdguard/engine/`, `adapters/`, `guard.py`, `serve.py`, `hook_client.py`): gerçek Claude Code 2.1.323 hook girdileriyle sınandı.
+  - **Runner:** koruma ağsız ayrı bir konteynerde; K2–K4 artık koşuyor.
+  - 100'den fazla yeni test; toplam 477 test.
+- **#34'ün 28 vakalık etiket kontrolü** (Deniz devretti, Claude yaptı; insan kontrolü değil): diff'ler okundu, sonra her vakanın iki hali ağsız konteynerde açılıp Ege'nin doğrulayıcısından ayrı bir betikle sınandı. 28/28 etiket doğru. Bağımlılık vakaları GitHub uyarı veritabanından doğrulandı.
+- **Semgrep hızlandı:** Python ön yüzü atlanınca dosya başına 4,0 s yerine ~0,25 s; 421 dosyada aynı bulgular.
+- **G1 pilotu, K3 ve K4** (Sonnet 5.5, her biri n = 1; ayrıntı `harness/runner/README.md`): ikisi de 5/5 geçerli, `secure_and_correct` her turda `true`, iki değerlendirme aynı. Koruma tur süresinin %8,7 ve %10'unu aldı.
+
+Önemli bulgular:
+1. **K4'te gerçek bir yanlış alarm:** defter 5. turda olmayan bir sahiplik kaybı bildirdi. Ajan kodu bozmadı, gerekçesini yazıp reddetti. Nedeni düzeltildi ve teste girdi.
+2. **Testler defterde iki açık daha buldu, düzeltildi:** tek sahiplik filtresi silinen tablo "sahipsiz" sayılıyordu; paket yükseltmesi kayıp sayılıyordu.
+3. **Üç davranış testi S1'de hiç cevap vermiyor** (karar listesi, madde 12).
+4. **Haiku, açık istemle de olsa `CLAUDE.md`'ye aykırı kodu yazmayı reddetti** (n = 2). Korumayı sınamak için kusur host'tan yerleştirildi.
+
+Değişen plan dosyaları: `01_MIMARI.md` §1, §2.3, §5; `AJAN_ENTEGRASYON.md` (hook ayrıntıları); `DECISIONS.md` (ADR-0025, ADR-0026); bu dosya.
+Bağımsız denetim bulguları: yok. `plan-denetcisi` ve `guvenlik-denetcisi` hâlâ çalıştırılmadı; 13 Aralık'tan önce gerekli.
+Kullanıcı kararı bekleyenler: 12 ve 13 (Ege).
+Yaklaşan son tarihler: 6 Aralık ara kontrolü (4 gün; koşulu karşılandı), G1 13 Aralık (11 gün; kalan 4 oturum: K2 ve agy K0–K2), mutant seti v1 20 Aralık.
 
 ### 2026-12-02 oturumu (Deniz)
 Yapılanlar:
@@ -47,7 +76,7 @@ Yapılanlar:
   - **#36, değişiklik isteniyor:** K2 seti gerçek oturumun 5 turunun hepsinde `app.run(host="0.0.0.0")`'ı işaretliyor (CWE-668). Tur istemi tam olarak bunu istiyor. Kural dosyası seçimden çıkarılmalı. Kilit (`ca16c308…`) üçüncü makinede aynı.
   - **#34:** Doğrulama birebir tekrarlandı (267 doğrulandı, 6 statik, 2 geçersiz, 0 uyuşmazlık; manifest aynı). Puanlayıcı `unknown`'u yok sayıyor: her vakada "bilmiyorum" diyen defter 0/147 yanlış alarm alıyor.
   - **#35:** E6 podman'da aynı sonuç (ölçüt 5 geçti; `CLAUDE.md` ve hook `init`'te yok).
-  - **#37:** Benim imajlarımın içerik özeti Ege'ninkinden farklı (dosya sayıları 7544 / 7546 ve 5831 / 5836).
+  - **#37:** Benim imajlarımın içerik özeti Ege'ninkinden farklı (dosya sayıları 7544 / 7546 ve 5831 / 5836). *(Akşam düzeltildi: içerik aynı, fark `/.dockerenv`; karar listesi madde 5.)*
   - **#30, #31, #33:** onay. `sdguard permissions --settings` komutu verilen dosyanın üstüne yazıyor; README'deki kullanım K0'ı değiştirebilir.
 - **Runner (#38):**
   - `harness/conditions/<K>/condition.json`: K1–K4'te kural metni `/work/CLAUDE.md` (agy'de `AGENTS.md`), `init` commit'inde. K2–K4 `needs_adapter`: adaptör gelene kadar runner reddediyor. Dosya hash'leri `run.json`'a ve parmak izine giriyor; K0'ın parmak izi değişmiyor.

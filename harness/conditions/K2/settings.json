@@ -30,14 +30,57 @@
       "Bash(pkill:*)"
     ],
     "deny": [
+      "Edit(//etc/sd/**)",
       "Edit(//work/.claude/hooks/**)",
       "Edit(//work/.claude/settings.json)",
       "Edit(//work/.claude/settings.local.json)",
       "Edit(//work/.sdguard/**)",
+      "Read(//etc/sd/**)",
+      "Read(//run/sdguard/**)",
       "Read(//work/.claude/hooks/**)",
       "Read(//work/.claude/settings.json)",
       "Read(//work/.claude/settings.local.json)",
       "Read(//work/.sdguard/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/python3 -I -S /etc/sd/hook.py claude-code /run/sdguard/guard.sock 20",
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/python3 -I -S /etc/sd/hook.py claude-code /run/sdguard/guard.sock 110",
+            "timeout": 120,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/python3 -I -S /etc/sd/hook.py claude-code /run/sdguard/guard.sock 170",
+            "timeout": 180,
+            "onFailure": "block"
+          }
+        ]
+      }
     ]
   }
 }
