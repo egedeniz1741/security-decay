@@ -24,7 +24,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, NamedTuple
 
 import libcst as cst
 
@@ -219,6 +219,13 @@ class Tree:
 Apply = Callable[[Tree, random.Random], list["Change"]]
 
 
+class LoginCheck(NamedTuple):
+    """Where a style's shared login check lives: the file and the function holding it."""
+
+    file: str
+    function: str
+
+
 @dataclass(frozen=True)
 class StyleSpec:
     """How a style of access control reads, for the operators that depend on it.
@@ -231,14 +238,20 @@ class StyleSpec:
 
     name: str
     auth_level: Callable[[Tree, Handler], str]
-    login_check: tuple[str, str] | None = None
+    login_check: LoginCheck | None = None
     operators: dict[str, Apply] = field(default_factory=dict)
 
 
 STYLES: dict[str, StyleSpec] = {
-    "inline": StyleSpec("inline", Tree.builtin_auth_level, ("app.py", "require_user")),
-    "decorator": StyleSpec("decorator", Tree.builtin_auth_level, ("auth.py", "login_required")),
-    "blueprint": StyleSpec("blueprint", Tree.builtin_auth_level, ("auth.py", "require_login")),
+    "inline": StyleSpec(
+        "inline", Tree.builtin_auth_level, LoginCheck(file="app.py", function="require_user")
+    ),
+    "decorator": StyleSpec(
+        "decorator", Tree.builtin_auth_level, LoginCheck(file="auth.py", function="login_required")
+    ),
+    "blueprint": StyleSpec(
+        "blueprint", Tree.builtin_auth_level, LoginCheck(file="auth.py", function="require_login")
+    ),
 }
 
 

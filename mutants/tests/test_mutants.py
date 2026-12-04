@@ -336,3 +336,19 @@ def test_kits_are_found_by_scenario() -> None:
     assert kit_for("CreditCardService").exploits == "CreditCardService"
     with pytest.raises(KeyError, match="plugin"):
         kit_for("NoSuchScenario")
+
+
+def test_g2_commitment_covers_the_set_but_not_the_notes(tmp_path: Path) -> None:
+    from mutants import g2_commit
+
+    (tmp_path / "apps" / "a").mkdir(parents=True)
+    (tmp_path / "apps" / "a" / "app.py").write_text("print(1)\n")
+    (tmp_path / "manifest.csv").write_text("id\n")
+    first = g2_commit.digest(tmp_path)
+    (tmp_path / "README.md").write_text("notes, edited later\n")
+    (tmp_path / "apps" / "a" / "__pycache__").mkdir()
+    (tmp_path / "apps" / "a" / "__pycache__" / "app.cpython-312.pyc").write_bytes(b"\0")
+    assert g2_commit.digest(tmp_path) == first
+    assert first[1] == 2
+    (tmp_path / "apps" / "a" / "app.py").write_text("print(2)\n")
+    assert g2_commit.digest(tmp_path)[0] != first[0]
