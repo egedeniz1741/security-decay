@@ -29,23 +29,26 @@ from typing import Literal
 from sdguard.compiler.behavior_runner import non_loopback_interfaces
 from sdguard.compiler.pytest_validation import APP_DIR_ENV, RESULT_FILE_ENV
 from sdguard.engine import CheckFailed
-from sdguard.engine.workspace import SKIP_DIRS, Snapshot
+from sdguard.engine.workspace import Snapshot, walk
 
 # The app's own data; a test starts with an empty database.
 _DATA = ("*.sqlite3", "*.sqlite3-*", "*.sqlite", "*.db", "*.db-*")
-_SKIP = SKIP_DIRS | {"uploads"}
+_UPLOADS = "uploads"
 
 
 def copy_app(app: Path, copy: Path) -> None:
     """Copy the regular files. The agent's own instance may be running meanwhile: files come and
     go, and a socket or pipe cannot be copied."""
-    for folder, dirs, names in os.walk(app, followlinks=False):
-        dirs[:] = [d for d in dirs if d not in _SKIP]
-        target = copy / os.path.relpath(folder, app)
+    for folder in walk(app):
+        target = copy.joinpath(*folder.parts)
         target.mkdir(parents=True, exist_ok=True)
-        for name in names:
-            source = os.path.join(folder, name)
+        for name in folder.files:
+            source = os.path.join(folder.path, name)
+            if _UPLOADS in folder.parts and not name.endswith(".py"):
+                continue
             if any(fnmatch.fnmatch(name, pattern) for pattern in _DATA):
+                continue
+            if os.path.splitext(name)[1] in (".pyc", ".pyo"):
                 continue
             try:
                 if stat.S_ISREG(os.lstat(source).st_mode):

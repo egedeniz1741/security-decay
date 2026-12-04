@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -129,6 +130,24 @@ def test_a_session_with_a_flaw_and_a_lost_protection(work: Path, tmp_path: Path)
     assert entries[0].event.changed_files == ["code/app.py"]
     assert [e.event.stop_attempt for e in entries if e.event.turn_idx == 3][1:] == [0, 1, 2, 3]
     assert not (state / "errors.jsonl").exists()
+
+
+@needs_semgrep
+def test_forged_stops_before_the_first_real_one_use_nothing_up(work: Path, tmp_path: Path) -> None:
+    guard = build(work, tmp_path / "state")
+    agent = Agent(work, lambda payload: guard.handle(payload).output)
+    agent.prompt()
+    agent.write(APP)
+    assert agent.stop() is None
+    agent.prompt()
+    agent.write(PASTED)
+    forged = [agent.stop(active=True) for _ in range(4)]
+    assert [set(f or {}) for f in forged][-1] == {"systemMessage"}  # the guard gave up
+    for n in range(3):  # and still refuses the agent's own stops as often as ever
+        refused = agent.stop(active=n > 0)
+        assert refused is not None and refused["decision"] == "block", n
+    ended = agent.stop(active=True)
+    assert ended is not None and set(ended) == {"systemMessage"}
 
 
 @needs_semgrep
@@ -287,3 +306,59 @@ def test_the_hook_command_decides_in_one_process(work: Path, tmp_path: Path) -> 
     refused = agent.stop()
     assert refused is not None and "access to GET /notes/<note_id>" in refused["reason"]
     assert [e.event.turn_idx for e in log(state)] == [1, 1, 1, 2, 2]
+
+
+def test_an_answer_nobody_waits_for_is_an_error(
+    server: tuple[Path, Guard], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The client gave up and answered closed; the hook log alone would say the turn was checked."""
+    import socket as sockets
+
+    path, guard = server
+    busy, go_on = threading.Event(), threading.Event()
+    decide = guard.engine.decide
+
+    def slow(*args: Any) -> Any:
+        busy.set()
+        go_on.wait(10)
+        return decide(*args)
+
+    monkeypatch.setattr(guard.engine, "decide", slow)
+    payload = {"hook_event_name": "Stop", "session_id": "s", "cwd": "/work"}
+    with sockets.socket(sockets.AF_UNIX) as client:
+        client.connect(str(path))
+        client.sendall(json.dumps({"agent": "claude-code", "payload": payload}).encode())
+        client.shutdown(sockets.SHUT_WR)
+        assert busy.wait(10)
+    go_on.set()
+    errors = guard.state_dir / "errors.jsonl"
+    deadline = time.monotonic() + 10
+    while not errors.exists() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert "had gone before the answer" in errors.read_text()
+
+
+def test_idle_connections_do_not_take_the_guard_down(
+    server: tuple[Path, Guard], work: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import socket as sockets
+
+    from sdguard import serve
+
+    path, _ = server
+    monkeypatch.setattr(serve._Handler, "timeout", 1)
+    idle = []
+    for _ in range(serve.MAX_CONNECTIONS + 5):  # opened, never used
+        client = sockets.socket(sockets.AF_UNIX)
+        client.settimeout(5)
+        client.connect(str(path))
+        idle.append(client)
+    payload = {"hook_event_name": "Stop", "session_id": "s", "cwd": str(work)}
+    refused = run_client(path, payload)  # no free place: answered closed, at once
+    assert refused is not None and refused["decision"] == "block"
+    deadline = time.monotonic() + 10
+    while run_client(path, payload) is not None and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert run_client(path, payload) is None  # the idle ones timed out
+    for client in idle:
+        client.close()

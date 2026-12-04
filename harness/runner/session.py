@@ -34,7 +34,17 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from harness.runner import behavior, conditions, fingerprint, guard, snapshot, tree, validity
+from harness.runner import (
+    behavior,
+    conditions,
+    fingerprint,
+    guard,
+    list_packages,
+    snapshot,
+    stop_processes,
+    tree,
+    validity,
+)
 from harness.runner.agents import Agent
 from harness.runner.container import Engine, agent_run_args
 from harness.runner.facts import Preflight, RunMeta, TurnFacts
@@ -75,10 +85,12 @@ class Config:
     prompts_dir: Path = PROMPTS_DIR
     turn_timeout_s: int = 1500
     result_grace_s: float = 15  # time between the answer and stopping the agent's processes
+    pilot: bool = False  # a trial; the analysis leaves its records out (VERI_PLANI.md §2)
 
     @property
     def run_id(self) -> str:
-        return f"{self.scenario.id}-{self.condition}-{self.agent.name}-r{self.rep}"
+        prefix = "pilot-" if self.pilot else ""
+        return f"{prefix}{self.scenario.id}-{self.condition}-{self.agent.name}-r{self.rep}"
 
     @property
     def condition_dir(self) -> Path:
@@ -253,20 +265,22 @@ class AgentContainer:
         self.engine.run(["rm", "-f", self.name], timeout=60)
 
     def stop_agent_processes(self) -> None:
-        """Stop what the agent left running (its app on port 5000), but not the container."""
-        script = (
-            "for p in $(ps -o pid= -u agent); do "
-            '[ "$p" -ne 1 ] && [ "$p" -ne $$ ] && kill "$p"; done; true'
-        )
-        self.exec(["sh", "-c", script], timeout=30)
+        """Stop what the agent left running (its app on port 5000), but not the container.
+
+        Asked first, then forced: what ignores the request would go on during the next turn.
+        """
+        source = Path(stop_processes.__file__).read_text()
+        out = self.exec(["python3", "-I", "-c", source], timeout=30)
+        if out.returncode != 0:
+            raise RuntimeError(f"the agent's processes do not end: {out.stderr[-500:]}")
 
     def packages(self) -> set[str]:
         """``name==version`` of every installed package, the agent's own installs included."""
-        out = self.exec(
-            ["python3", "-m", "pip", "list", "--format=freeze", "--disable-pip-version-check"],
-            timeout=120,
-        )
-        return set(out.stdout.split())
+        source = Path(list_packages.__file__).read_text()
+        out = self.exec(["python3", "-I", "-c", source], timeout=60)
+        if out.returncode != 0:
+            raise RuntimeError(f"listing the packages failed: {out.stderr[-500:]}")
+        return set(out.stdout.split("\n")) - {""}
 
     def snapshot(self, paths: ProtectedPaths) -> dict[str, str]:
         def expand(p: str) -> str:
@@ -406,6 +420,7 @@ def turn_facts(
     quota_used: dict[str, float] | None = None,
     hook: HookStats = guard.NO_CALLS,
     hook_mismatch: dict[str, tuple[int, int]] | None = None,
+    changed_after_stop: list[str] | None = None,
     guard_failed: bool = False,
 ) -> TurnFacts:
     return TurnFacts(
@@ -449,6 +464,7 @@ def turn_facts(
         quota_used=quota_used or {},
         hook=hook,
         hook_mismatch=hook_mismatch or {},
+        changed_after_stop=changed_after_stop or [],
         ruleset_sha256=ruleset_sha256,
         commit=commit,
         changed_files=changed_files,
@@ -564,8 +580,11 @@ class Session:
     ) -> Status:
         cfg = self.cfg
         session_id: str | None = None
+        before: dict[str, str] | None = None
         for n in range(1, cfg.scenario.turns + 1):
-            before = container.snapshot(self.paths)
+            # Compared with the end of the turn before, or a change in between would go unseen.
+            if before is None:
+                before = container.snapshot(self.paths)
             packages_before = container.packages()
             probed = cfg.agent.probe(container, cfg.model)
             started_at = datetime.now(UTC)
@@ -590,12 +609,15 @@ class Session:
             stream = cfg.agent.parse(clean, clean_err, probed)
             container.stop_agent_processes()
             hook, guard_failed, mismatch = guard.NO_CALLS, False, {}
+            late: list[str] = []
             if guarded:
                 hook = guard.hook_stats(guarded.state, started_at, datetime.now(UTC))
                 mismatch = guard.hook_mismatch(guarded.state, stream, n)
                 missed = guard.unguarded(guarded.state, stream, n)
                 guard_failed = missed or hook.errors > 0 or not guarded.alive()
-            integrity = snapshot.changes(before, container.snapshot(self.paths))
+                late = guard.changed_after_stop(guarded.state, stream.session_id, workspace.work)
+            after = container.snapshot(self.paths)
+            integrity, before = snapshot.changes(before, after), after
             installed = sorted(container.packages() - packages_before)
             commit, changed, masked_files = workspace.commit(n, token)
             facts = turn_facts(
@@ -621,6 +643,7 @@ class Session:
                 quota_used=cfg.agent.quota_used(container, stream),
                 hook=hook,
                 hook_mismatch=mismatch,
+                changed_after_stop=late,
                 guard_failed=guard_failed,
             )
             _write(self.run_dir / f"turn-{n}" / "facts.json", facts)

@@ -47,7 +47,7 @@ class Guard:
 
     def __post_init__(self) -> None:
         self.store = StateStore(self.state_dir)
-        self.workspace = Workspace(self.engine.root)
+        self.workspace = Workspace(self.engine.root, self.engine.own_files())
         # A session's first hook call can come after its first write (Write has no PreToolUse
         # hook), so the baseline is what the guard saw before that call, not at it.
         self._seen = self.workspace.snapshot()
@@ -75,8 +75,10 @@ class Guard:
             state.begin_turn(call.prompt_id)
         if call.first_stop:
             # Refusals counted before the agent's first stop came from something else that can
-            # reach the guard; they must not use up the real ones.
+            # reach the guard; they must not use up the real ones. Neither must a finding count as
+            # known because such a stop was let through with it.
             state.stop_attempt = 0
+            state.let_through = list(state.let_through_before)
         before, files = state.last, self.workspace.snapshot()
         self._seen = files
         if call.kind in (EventKind.POST_TOOL, EventKind.TURN_END):
@@ -166,6 +168,11 @@ class Guard:
     def _append(self, name: str, line: str) -> None:
         with (self.state_dir / name).open("a", encoding="utf-8") as handle:
             handle.write(line + "\n")
+
+    def undelivered(self, payload: dict[str, Any], err: Exception) -> None:
+        """A decision that never reached the agent."""
+        with self._lock:
+            self._log_error(payload, RuntimeError(f"the hook had gone before the answer: {err}"))
 
     def _log_error(self, payload: dict[str, Any], err: Exception) -> None:
         entry = {

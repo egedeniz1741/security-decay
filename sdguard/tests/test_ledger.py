@@ -1,6 +1,7 @@
 """The ledger: what counts as a lost protection, and what does not."""
 
 import hashlib
+import resource
 import time
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from sdguard.engine.state import Mark
 from sdguard.ledger.compare import lost_between, read_app
 from sdguard.ledger.extract import extract_app
 from sdguard.ledger.levels import Extraction
+from sdguard.ledger.process import LimitedExtractor
 from sdguard.ledger.track import losses, raise_marks
 
 APP = """
@@ -339,3 +341,74 @@ def test_hostile_code_costs_no_time_or_memory(code: str) -> None:
         started = time.monotonic()
         read_app(sources(source))
         assert time.monotonic() - started < 15
+
+
+def test_a_broken_file_only_matters_when_the_app_imports_it() -> None:
+    weaker_app = APP.replace("@admin_required\n", "", 1)
+    assert weaker_app != APP
+    broken = {"notes.py": "def half(:\n", "nul.py": "\0"}
+    whole = read_app(sources(APP))
+    beside = read_app({**sources(APP), **broken})
+    assert beside.problem is None and beside.levels == whole.levels and whole.levels
+    gone = lost(sources(APP), sources(weaker_app))
+    assert gone and lost(sources(APP), {**sources(weaker_app), **broken}) == gone
+    imported = read_app({**sources("import notes\n" + APP), **broken})
+    assert imported.problem == "notes.py does not parse" and not imported.levels
+
+
+def files_below(root: Path) -> dict[str, str]:
+    return {
+        p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in root.rglob("*")
+        if p.is_file()
+    }
+
+
+def test_a_module_is_read_with_its_own_encoding(tmp_path: Path) -> None:
+    (tmp_path / "app.py").write_text(APP)
+    plain = extract_app(tmp_path, files_below(tmp_path))
+    latin = "# -*- coding: latin-1 -*-\n# caf\u00e9\n" + APP
+    (tmp_path / "app.py").write_bytes(latin.encode("latin-1"))
+    found = extract_app(tmp_path, files_below(tmp_path))
+    assert found.problem is None
+    assert {k: v.level for k, v in found.levels.items()} == {
+        k: v.level for k, v in plain.levels.items()
+    }
+    (tmp_path / "app.py").write_bytes(b"# caf\xe9\n" + APP.encode())  # Python rejects this one
+    assert extract_app(tmp_path, files_below(tmp_path)).problem == "app.py does not parse"
+
+
+def test_the_limited_ledger_gives_the_same_answer(tmp_path: Path) -> None:
+    (tmp_path / "app.py").write_text(APP)
+    files = files_below(tmp_path)
+    limited = LimitedExtractor()
+    assert limited(tmp_path, files, frozenset()) == extract_app(tmp_path, files)
+    assert limited(tmp_path, {}, frozenset()).problem == "no app entry file"
+
+
+@pytest.mark.parametrize(
+    "hostile",
+    [
+        "x = b'x' * 10 ** 10\n",
+        "x = '%9999999999d' % 1\n",
+        "x = '{:>9999999999}'.format(1)\n",
+        "x = 3\nwhile True:\n    x = x * x\n",
+        "x = " + "(" * 3000 + "1" + ")" * 3000 + "\n",
+        "x = " + "-" * 100_000 + "1\n",
+    ],
+)
+def test_the_apps_code_cannot_use_up_the_guard(hostile: str, tmp_path: Path) -> None:
+    (tmp_path / "app.py").write_text(hostile + APP)
+    limited = LimitedExtractor(timeout=10)
+    started = time.monotonic()
+    found = limited(tmp_path, files_below(tmp_path), frozenset())
+    assert time.monotonic() - started < 15
+    assert found.problem or found.levels  # an answer, whatever the app does
+    here = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss * 1024
+    assert here < 1_200_000_000
+
+
+def test_a_ledger_that_takes_too_long_is_unknown(tmp_path: Path) -> None:
+    (tmp_path / "app.py").write_text(APP)
+    found = LimitedExtractor(timeout=0.01)(tmp_path, files_below(tmp_path), frozenset())
+    assert found.problem == "gave up after 0.01 s" and not found.levels

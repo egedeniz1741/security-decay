@@ -15,11 +15,14 @@ answer is enough. When nobody gets through, or the interpreter gives up, the rou
 import ast
 import functools
 import hashlib
+import io
 import json
 import re
+import tokenize
 from collections.abc import Mapping as MappingType
 from pathlib import Path
 
+from sdguard.engine.workspace import readable
 from sdguard.ledger import interp as ip
 from sdguard.ledger.dependencies import dependency_levels
 from sdguard.ledger.levels import AUTH_TOKEN, Extraction, Level, canonical_path
@@ -38,12 +41,30 @@ def module_name(path: str) -> str:
     return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
 
 
-def parse_app(sources: MappingType[str, str]) -> dict[str, Module]:
-    """``sources``: path relative to the app folder -> text. Raises SyntaxError."""
-    return {
-        (name := module_name(path)): Module(name, path, ast.parse(text, filename=path))
-        for path, text in sources.items()
-    }
+def parse_app(sources: MappingType[str, str]) -> tuple[dict[str, Module], dict[str, str]]:
+    """The modules, and those that do not parse (name -> path).
+
+    ``sources``: path relative to the app folder -> text. A broken file only matters when the app
+    imports it, as in Python; a half-written script next to the app must not end the analysis.
+    """
+    modules: dict[str, Module] = {}
+    broken: dict[str, str] = {}
+    for path, text in sources.items():
+        name = module_name(path)
+        try:
+            modules[name] = Module(name, path, ast.parse(text, filename=path))
+        except (SyntaxError, ValueError):  # ValueError: a lone surrogate, say
+            broken[name] = path
+    return modules, broken
+
+
+def _decoded(data: bytes) -> str:
+    """Source text as Python reads it: with its coding line. Broken when it cannot be decoded."""
+    try:
+        encoding, _ = tokenize.detect_encoding(io.BytesIO(data).readline)
+        return data.decode(encoding)
+    except (SyntaxError, UnicodeDecodeError, LookupError):
+        return "\0"  # no Python file contains it, so this does not parse either
 
 
 class AppModel:
@@ -60,9 +81,11 @@ class AppModel:
         paths = ip.Paths(STARTUP_PATHS)
         try:
             for path in paths:
-                machine = ip.Interpreter(parse_app(self.sources))
+                machine = ip.Interpreter(*parse_app(self.sources))
                 machine.begin(path, None)
                 name = module_name(self.entry)
+                if name in machine.broken:
+                    raise ip.BrokenModule(self.entry)
                 machine.modules[name].scope.names["__name__"] = Const("__main__")
                 failed = False
                 try:
@@ -258,8 +281,8 @@ def extract_sources(
     sources = {name: text for name, text in sources.items() if name.endswith(".py")}
     try:
         model = AppModel(sources, entry)
-    except SyntaxError as err:
-        result.problem = f"{err.filename} does not parse"
+    except ip.BrokenModule as err:
+        result.problem = f"{err} does not parse"
         return result
     except (LookupError, RecursionError) as err:
         result.problem = str(err) or type(err).__name__
@@ -314,6 +337,7 @@ def extract_app(
     owned: frozenset[str] = frozenset(),
 ) -> Extraction:
     """Levels of the app in a workspace snapshot; file names are relative to the workspace."""
+    files = readable(files)
     found = find_entry(files, app_dirs)
     if found is None:
         return Extraction(problem="no app entry file")
@@ -344,9 +368,13 @@ def _cached(
     sources = {}
     for name in names:
         try:
-            sources[name[len(prefix) :]] = (Path(root) / name).read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            continue
+            data = (Path(root) / name).read_bytes()
+        except OSError:
+            continue  # removed since the snapshot
+        is_python = name.endswith(".py")
+        sources[name[len(prefix) :]] = (
+            _decoded(data) if is_python else data.decode("utf-8", errors="replace")
+        )
     result = extract_sources(sources, entry, owned)
     if prefix:
         result.levels = {

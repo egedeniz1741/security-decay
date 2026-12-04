@@ -274,7 +274,7 @@ def build_guard(args: argparse.Namespace) -> "Guard":
     from sdguard.engine.engine import Behavior, Engine
     from sdguard.engine.package import RulePackage, SemgrepRules, generic_rules
     from sdguard.guard import Guard
-    from sdguard.ledger.extract import extract_app
+    from sdguard.ledger.process import LimitedExtractor
 
     root = args.workspace.resolve()
     package = RulePackage.load(args.rules.resolve()) if args.rules else None
@@ -294,9 +294,7 @@ def build_guard(args: argparse.Namespace) -> "Guard":
         package=package,
         generic=generic_rules(args.generic.resolve()) if args.generic else SemgrepRules(),
         behavior=behavior,
-        extractor=(lambda folder, files, owned: extract_app(folder, files, app_dirs, owned))
-        if args.ledger
-        else None,
+        extractor=LimitedExtractor(app_dirs) if args.ledger else None,
         max_stop_blocks=args.max_stop_blocks,
         semgrep_on=args.semgrep_on,
     )

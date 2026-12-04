@@ -33,6 +33,7 @@ class SemgrepRule:
 class SemgrepRules:
     configs: tuple[Path, ...] = ()
     by_id: dict[str, SemgrepRule] = field(default_factory=dict)
+    suffixes: frozenset[str] = frozenset({".py"})  # the files the rules look at
 
     def __bool__(self) -> bool:
         return bool(self.configs)
@@ -108,6 +109,7 @@ def generic_rules(folder: Path, *, blocks: bool = True) -> SemgrepRules:
     if not files:
         raise FileNotFoundError(f"no Semgrep rules under {folder}")
     by_id: dict[str, SemgrepRule] = {}
+    languages: set[str] = set()
     for path in files:
         data = YAML(typ="safe").load(path.read_text(encoding="utf-8")) or {}
         for rule in data.get("rules") or []:
@@ -116,4 +118,9 @@ def generic_rules(folder: Path, *, blocks: bool = True) -> SemgrepRules:
             by_id[str(rule["id"])] = SemgrepRule(
                 str(rule["id"]), _cwe_ids(metadata), blocks, text=text or None
             )
-    return SemgrepRules((folder,), by_id)
+            languages |= set(rule.get("languages") or [])
+    # Semgrep names a file "scanned" only when a rule applies to it, so each suffix needs one.
+    suffixes = {".py"} if languages & {"python", "py"} else set()
+    if languages & {"generic", "regex", "html"}:
+        suffixes.add(".html")  # rules about templates
+    return SemgrepRules((folder,), by_id, frozenset(suffixes))

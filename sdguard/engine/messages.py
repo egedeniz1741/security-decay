@@ -65,6 +65,11 @@ def generic_finding(rule: SemgrepRule, file: str, line: int) -> str:
     return f"Semgrep rule {safe_name(rule.check_id)}{cwe} reports {_place(file, line)}{text}"
 
 
+def unreadable(path: str, why: str) -> str:
+    """``why`` is one of the fixed reasons in ``workspace``."""
+    return f"{safe_name(path)} cannot be checked: {why}. Keep code in ordinary Python files."
+
+
 def forbidden_action(rule: Rule) -> str:
     return f"sdguard: {_source(rule)} forbids this tool call."
 

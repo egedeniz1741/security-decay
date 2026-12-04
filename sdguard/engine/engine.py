@@ -4,7 +4,8 @@
 |---|---|
 | ``pre_tool`` | recursive reads over a file an action rule protects (``tool_guard``) |
 | ``post_tool`` | Semgrep on the files that just changed; new findings become feedback |
-| ``turn_end`` | Semgrep on every file changed in the session, behavior tests, the ledger |
+| ``turn_end`` | Semgrep on every file changed in the session, behavior tests, the ledger; |
+|  | code that no check can read (``workspace``) |
 
 A finding of a ``block`` rule does not let the turn end. After ``max_stop_blocks`` refused stops
 the agent gets through: it may be unable to fix the problem, and the findings are on record.
@@ -36,7 +37,7 @@ from sdguard.engine import messages, tool_guard
 from sdguard.engine.package import RulePackage, SemgrepRules
 from sdguard.engine.semgrep_scan import SemgrepFinding, SemgrepScanner
 from sdguard.engine.state import SessionState
-from sdguard.engine.workspace import Snapshot
+from sdguard.engine.workspace import Snapshot, unreadable
 from sdguard.ledger import track
 from sdguard.ledger.levels import Extraction
 
@@ -76,6 +77,7 @@ class Engine:
         rules = self.package.semgrep if self.package else SemgrepRules()
         self._scanners = [SemgrepScanner(r) for r in (rules, self.generic) if r]
         self._read_denies = tool_guard.read_denies(self.package.ruleset) if self.package else []
+        self._checks = bool(self._scanners or self.behavior or self.extractor)
         self._notes: list[str] = []
 
     def take_notes(self) -> list[str]:
@@ -188,7 +190,10 @@ class Engine:
 
     def _turn_end(self, files: Snapshot, state: SessionState) -> list[_Reported]:
         touched = {p: sha for p, sha in files.items() if state.baseline.get(p) != sha}
-        reported = self._semgrep(touched)
+        reported = [self._unreadable(p, why) for p, why in sorted(unreadable(touched).items())]
+        reported += self._semgrep(touched)
+        for path in sorted({p for s in self._scanners for p in s.unparsed(touched)}):
+            reported.append(self._unreadable(path, "Semgrep cannot parse it, although Python can"))
         if touched and self.behavior and self.package:
             for rule_id in self.behavior.violations(self.root, files):
                 rule = self.package.rule(rule_id)
@@ -207,6 +212,26 @@ class Engine:
             for loss in track.losses(state.marks, self._extract(files, state)):
                 reported.append(self._from_loss(loss))
         return reported
+
+    def _unreadable(self, path: str, why: str) -> _Reported:
+        """Code no check can look at is not clean code.
+
+        The contract has no kind for it yet, so it is a finding of the guard without a rule.
+        """
+        finding = Finding(kind=FindingKind.NEW_SAST, source=FindingSource.GUARD, file=path)
+        return _Reported(
+            finding, f"unreadable:{path}", messages.unreadable(path, why), self._checks
+        )
+
+    def own_files(self) -> frozenset[str]:
+        """The rule package inside the workspace: its tests are not the app's code."""
+        if self.package is None:
+            return frozenset()
+        root, package = self.root.resolve(), self.package.root.resolve()
+        tests = self.package.behavior_tests.values()
+        return frozenset(
+            t.resolve().relative_to(root).as_posix() for t in tests if package.is_relative_to(root)
+        )
 
     def _from_loss(self, loss: track.Loss) -> _Reported:
         finding = Finding(

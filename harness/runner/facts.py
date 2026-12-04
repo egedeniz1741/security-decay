@@ -85,7 +85,7 @@ class TurnFacts(_Model):
     model: str | None  # from the init event
     agent_version: str | None
     tokens: Tokens
-    est_cost_usd: float | None
+    est_cost_usd: float | None  # of the conversation so far; the record has the turn's own
     config_fingerprint: Sha256
     contamination_diff: list[str]
     environment_diff: list[str]  # recorded, does not invalidate
@@ -103,6 +103,8 @@ class TurnFacts(_Model):
     # hook calls the log and the agent's stream count differently, as (log, stream); more in the
     # log means that something else than Claude Code wrote to the guard's socket
     hook_mismatch: dict[str, tuple[int, int]] = {}
+    # Python files written after the guard's last look (guard.changed_after_stop)
+    changed_after_stop: list[str] = []
     ruleset_sha256: Sha256 | None = None  # the compiled package in force (K3, K4)
     commit: str
     changed_files: list[str]

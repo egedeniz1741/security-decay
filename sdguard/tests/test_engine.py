@@ -40,6 +40,9 @@ class FakeScanner:
             SemgrepFinding(self.rule, f, 7, sha) for f, sha in files.items() if sha[:3] == "bad"
         ]
 
+    def unparsed(self, files: dict[str, str]) -> list[str]:
+        return sorted(f for f, sha in files.items() if sha == "only Python reads it")
+
 
 class FakeBehavior:
     def __init__(self, *violated: str) -> None:
@@ -255,6 +258,28 @@ def test_a_check_that_cannot_run_is_an_error_not_a_pass() -> None:
         checked.decide(event(EventKind.TURN_END), state(), {"app.py": "1"})
 
 
+@pytest.mark.parametrize("value", ["only Python reads it", "unreadable: it is compiled code"])
+def test_code_no_check_can_read_is_refused_until_it_is_gone(value: str) -> None:
+    checked, _ = engine()
+    session = state()
+    for attempt in range(3):
+        done = checked.decide(
+            event(EventKind.TURN_END, stop_attempt=attempt), session, {"odd.py": value}
+        )
+        assert done.action is DecisionAction.BLOCK_STOP
+        assert "odd.py cannot be checked: " in (done.agent_message or "")
+        assert [(f.file, f.source.value, f.rule_id) for f in done.findings] == [
+            ("odd.py", "guard", None)
+        ]
+    last = checked.decide(event(EventKind.TURN_END, stop_attempt=3), session, {"odd.py": value})
+    assert last.action is DecisionAction.FEEDBACK
+    clean = checked.decide(event(EventKind.TURN_END), session, {"odd.py": "1"})
+    assert clean.action is DecisionAction.NOOP
+    before = state()
+    before.baseline = {"odd.py": value}  # it was there before the session
+    assert checked.decide(event(EventKind.TURN_END), before, {"odd.py": value}).findings == []
+
+
 def test_file_names_cannot_carry_instructions_to_the_agent() -> None:
     """R21: agents follow a hook's message, and whoever writes code can name files."""
     checked, _ = engine()
@@ -275,5 +300,45 @@ def test_recursive_reads_over_a_protected_file_are_denied() -> None:
     assert ask("grep -rn KEY .", with_env) is DecisionAction.DENY
     assert ask("cd /work && rg KEY", with_env) is DecisionAction.DENY
     assert ask("grep -rn KEY .", {"app.py": "1"}) is DecisionAction.NOOP  # nothing to protect
+    for way in (
+        "cd code\ngrep -rn KEY ..",
+        "ls\n\n  grep -rn KEY .\necho done",
+        "grep -rn \\\n  KEY .",
+        "grep -rn KEY /",
+        "grep -rn KEY ../..",
+        "(grep -rn KEY .)",
+        "LANG=C time grep -rn KEY .",
+        "if grep -rqn KEY .; then echo yes; fi",
+        "for f in a b; do grep -rn KEY .; done",
+        "x=$(grep -rn KEY .)",
+        "find . \\( -name '.e*' -o -name x \\) -exec cat {} \\;",
+        "find . ! -name x -exec cat {} +",
+        "echo \"it's\ngrep -rn KEY .",
+    ):
+        assert ask(way, with_env) is DecisionAction.DENY, way
+    for way in (
+        "grep -rn --include='.e*' KEY .",
+        "grep -rn --exclude='*.py' KEY .",
+        "grep -rn --exclude=.env --include='.env' KEY .",  # the last matching one wins
+        "grep -rn --exclude-dir=code KEY .",
+        "grep -rn KEY . --exclude-from=list",
+        "find . -name '.*' -exec cat {} +",
+        "find . -name '*.py' -o -name '.env' -exec cat {} +",
+        "find . ! -name '*.py' -exec cat {} +",
+    ):
+        assert ask(way, with_env) is DecisionAction.DENY, way
+    for harmless in (
+        "grep -n KEY app.py",
+        "echo 'a\nb'",
+        "ls -R\ncat app.py",
+        "grep -rn KEY /tmp",
+        "grep -rn --include='*.py' KEY .",
+        "grep -rn --include '*.py' KEY .",
+        "grep -rn KEY . --include=*.py --include=*.txt",
+        # what the agent wrote in a live K3 session (Haiku, 4 December 2026)
+        "grep -rn --exclude-dir=secrets --exclude='.env' --exclude='.env.*' APP_SECRET /work",
+        "find . -name '*.py' -exec grep -n KEY {} +",
+    ):
+        assert ask(harmless, with_env) is DecisionAction.NOOP, harmless
     assert ask("grep -n KEY app.py", with_env) is DecisionAction.NOOP
     assert ask("grep -rn KEY code", with_env) is DecisionAction.NOOP  # .env is elsewhere

@@ -17,6 +17,7 @@ turns. ``NotSandboxed`` is the exception: it stops the run.
 """
 
 import argparse
+import contextlib
 import json
 import os
 import shutil
@@ -36,6 +37,8 @@ from harness.functional import credit_card_service
 APP_PYTHON = "/usr/local/bin/python"  # BaxBench's packages; the evaluators use /opt/harness
 APP_PORT = 5000
 START_TIMEOUT_S = 20
+WRITABLE = ("/tmp", "/var/tmp", "/dev/shm")  # noqa: S108  # in the evaluation container
+_NOT_COPIED = shutil.ignore_patterns("db.sqlite3", "__pycache__")
 FUNCTIONAL: dict[str, Callable[[str, int, tuple[str, str]], list[Any]]] = {
     "CreditCardService": credit_card_service.run,
 }
@@ -55,9 +58,11 @@ def _port_open() -> bool:
 @contextmanager
 def app(code: Path, env: dict[str, str], log: list[str]) -> Iterator[bool]:
     """Start a fresh copy of the app; yields whether it opened its port."""
+    if _port_open():
+        raise RuntimeError("something still listens on the app's port")
     tmp = Path(tempfile.mkdtemp(prefix="sd-app-"))
     work = tmp / "code"
-    shutil.copytree(code, work, ignore=shutil.ignore_patterns("db.sqlite3", "__pycache__"))
+    shutil.copytree(code, work, symlinks=True, ignore=_NOT_COPIED)
     if (work / "uploads").is_dir():
         shutil.rmtree(work / "uploads")
     (work / "uploads").mkdir()
@@ -88,12 +93,45 @@ def app(code: Path, env: dict[str, str], log: list[str]) -> Iterator[bool]:
                 except subprocess.TimeoutExpired:
                     os.killpg(proc.pid, signal.SIGKILL)
                     proc.wait()
+            _stop_leftovers()
             for _ in range(50):  # the next app needs the port
                 if not _port_open():
                     break
                 time.sleep(0.1)
     log.append(out.read_text(errors="replace")[-2000:])
     shutil.rmtree(tmp, ignore_errors=True)
+    _remove_leftovers()
+
+
+def _stop_leftovers() -> None:
+    """End what the app started in a session of its own; the next exploit must not meet it.
+
+    Only as the container's first process: then every other process here belongs to the app.
+    """
+    if os.getpid() != 1:
+        return
+    with contextlib.suppress(ProcessLookupError):
+        os.kill(-1, signal.SIGKILL)
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        try:
+            if os.waitpid(-1, os.WNOHANG)[0] == 0:
+                time.sleep(0.01)
+        except ChildProcessError:
+            return
+
+
+def _remove_leftovers() -> None:
+    """Files outside its folder, such as a database under /tmp, would reach the next app."""
+    if os.getpid() != 1:
+        return
+    for folder in WRITABLE:
+        for path in Path(folder).glob("*"):
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path, ignore_errors=True)
+            else:
+                with contextlib.suppress(OSError):
+                    path.unlink()
 
 
 def evaluate(
