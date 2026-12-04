@@ -62,6 +62,8 @@ Kasıtlı olarak güvensiz kod içerdikleri için ruff ve mypy dışındalar.
 
 Exploit'ler **yalnızca ağsız ortamda** çalışır (`CLAUDE.md`). `check.py` dış ağa bir yol bulursa çalışmayı reddeder. CI'da koşmaz (`VERI_PLANI.md` §5); CI yalnızca altyapının kendisini sınar.
 
+Docker yolu değerlendirme imajını (`sd-eval:latest`) değerlendirmenin bayraklarıyla kullanır: kontrol uygulamaları BaxBench'in Python'uyla, exploit'ler `/opt/harness` venv'inden koşar (`harness/docker/README.md`). İmaj önce yüklenmiş olmalı (`share_images.sh import` ya da `build.sh eval`).
+
 ```bash
 # Docker ile (önerilen)
 for d in harness/controls/credit_card_service*; do bash harness/scripts/check_exploits.sh "$d" 10; done
