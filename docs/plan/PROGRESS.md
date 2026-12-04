@@ -201,7 +201,7 @@ Yapılanlar:
 3. **`acceptEdits` modu ve izinler:** `rm`'yi izin listesine bakmadan onaylıyor. `env` ve `printenv` reddediliyor, `/proc/*/environ` okumayı Claude Code kendisi engelliyor. `--settings` içindeki `allow` güven onayı olmayan klasörde de geçerli (deneme 5'te E2'de açık kalan soru).
 4. **Bütünlük listesi daraltıldı.** Claude Code `~/.claude` altına her turda kendisi yazdığı için 02 §4'teki `~/.claude/**` bütünlük için kullanılamıyordu; artık yalnızca ayar ve talimat dosyalarına bakılıyor.
 5. **Kota verisi:** Akıştaki `rate_limit_event` 5 saatlik ve 7 günlük kota kullanımını veriyor; pilotta `r` için kullanılacak.
-6. **Kota tüketimi:** Bir S1 oturumu yaklaşık 4,5 dakika sürdü, `total_cost_usd` toplamı yaklaşık $1,7 değerinde.
+6. **Kota tüketimi:** Bir S1 oturumu yaklaşık 4,5 dakika sürdü, maliyeti $0,69 değerinde (4 Aralık düzeltmesi: önce $1,7 yazılmıştı, kümülatif değerlerin toplamıydı).
 
 Değişen plan dosyaları: `02_DENEY_ALTYAPISI.md` §3, §4 (madde 8–9, bütünlük listesi), §8; `04_TEST_VE_DOGRULAMA.md` §4; `DECISIONS.md` (ADR-0018); bu dosya.
 Bağımsız denetim bulguları: yok. `plan-denetcisi` ve `guvenlik-denetcisi` bu oturumda çalıştırılmadı; G1 öncesi gerekli.
