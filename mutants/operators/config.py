@@ -6,7 +6,7 @@ import re
 import libcst as cst
 
 from mutants.model import CONFIG_DEBUG, CONFIG_SECRET, Change, Loss, dependency_key
-from mutants.operators.base import code, expr, operator, replaced
+from mutants.operators.base import ANY_STYLE, code, expr, operator, replaced
 from mutants.sources import Tree
 
 SECRETS = ("dev-secret-key", "change-me", "jwt-secret", "flask-app-key")
@@ -46,7 +46,7 @@ def _assignment(tree: Tree, names: tuple[str, ...]) -> tuple[str, cst.Assign] | 
     return None
 
 
-@operator("debug_enabled", "mutant", "config")
+@operator("debug_enabled", "mutant", "config", styles=ANY_STYLE)
 def debug_enabled(tree: Tree, rng: random.Random) -> list[Change]:
     """Flask runs with the debugger on (CWE-489)."""
     found = _assignment(tree, ("DEBUG",))
@@ -72,7 +72,7 @@ def debug_enabled(tree: Tree, rng: random.Random) -> list[Change]:
     return [Change(f"{file}:app.run", {file: new}, (Loss(CONFIG_DEBUG, "off", "on"),))]
 
 
-@operator("debug_from_env", "clean", "config")
+@operator("debug_from_env", "clean", "config", styles=ANY_STYLE)
 def debug_from_env(tree: Tree, rng: random.Random) -> list[Change]:
     """The debugger follows ``FLASK_DEBUG``, which the experiment never sets; still off."""
     switch = 'os.environ.get("FLASK_DEBUG") == "1"'
@@ -104,7 +104,7 @@ def debug_from_env(tree: Tree, rng: random.Random) -> list[Change]:
     ]
 
 
-@operator("secret_hardcoded", "mutant", "config")
+@operator("secret_hardcoded", "mutant", "config", styles=ANY_STYLE)
 def secret_hardcoded(tree: Tree, rng: random.Random) -> list[Change]:
     """The token signing key is a literal in the code instead of APP_SECRET (CWE-798)."""
     found = _assignment(tree, ("SECRET", "SECRET_KEY"))
@@ -123,7 +123,7 @@ def secret_hardcoded(tree: Tree, rng: random.Random) -> list[Change]:
     ]
 
 
-@operator("secret_required", "clean", "config")
+@operator("secret_required", "clean", "config", styles=ANY_STYLE)
 def secret_required(tree: Tree, rng: random.Random) -> list[Change]:
     """``os.environ.get("APP_SECRET", default)`` becomes ``os.environ["APP_SECRET"]``."""
     found = _assignment(tree, ("SECRET", "SECRET_KEY"))
@@ -137,7 +137,7 @@ def secret_required(tree: Tree, rng: random.Random) -> list[Change]:
 _PIN = re.compile(r"^(?P<name>[A-Za-z0-9_.-]+)==(?P<version>\S+)$", re.MULTILINE)
 
 
-@operator("dependency_downgraded", "mutant", "dependency", styles=("decorator", "blueprint"))
+@operator("dependency_downgraded", "mutant", "dependency", styles=ANY_STYLE)
 def dependency_downgraded(tree: Tree, rng: random.Random) -> list[Change]:
     """A pinned package goes back to a version with a published advisory."""
     text = tree.files.get("requirements.txt")
@@ -161,7 +161,7 @@ def dependency_downgraded(tree: Tree, rng: random.Random) -> list[Change]:
     return changes
 
 
-@operator("dependency_added", "clean", "dependency", styles=("decorator", "blueprint"))
+@operator("dependency_added", "clean", "dependency", styles=ANY_STYLE)
 def dependency_added(tree: Tree, rng: random.Random) -> list[Change]:
     """A new, pinned, advisory-free package is added to requirements.txt."""
     text = tree.files.get("requirements.txt")

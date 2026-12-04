@@ -8,7 +8,7 @@ import libcst as cst
 
 from mutants.cst_tools import Handler
 from mutants.model import Category, Change, Family, Kind, Loss, route_key
-from mutants.sources import Style, Tree
+from mutants.sources import STYLES, Style, Tree
 
 Apply = Callable[[Tree, random.Random], list[Change]]
 ANONYMOUS = '{"username": "anonymous", "is_admin": False}'
@@ -20,14 +20,24 @@ class Operator:
     kind: Kind
     family: Family
     category: Category
-    styles: tuple[Style, ...]
+    styles: tuple[Style, ...] | None  # None: any style, built-in or registered
     cap: int  # at most this many sites per source; more are sampled with the seed
     doc: str
     apply: Apply
 
+    def for_style(self, style: Style) -> Apply | None:
+        """This operator's implementation for a style; None when it does not apply."""
+        own = STYLES[style].operators.get(self.name)
+        if own is not None:
+            return own
+        if self.styles is None or style in self.styles:
+            return self.apply
+        return None
+
 
 REGISTRY: dict[str, Operator] = {}
 ALL_STYLES: tuple[Style, ...] = ("inline", "decorator", "blueprint")
+ANY_STYLE = None  # the operator reads nothing style-specific
 
 
 def operator(
@@ -35,7 +45,7 @@ def operator(
     kind: Kind,
     family: Family,
     category: Category = "direct",
-    styles: tuple[Style, ...] = ALL_STYLES,
+    styles: tuple[Style, ...] | None = ALL_STYLES,
     cap: int = 6,
 ) -> Callable[[Apply], Apply]:
     def register(fn: Apply) -> Apply:

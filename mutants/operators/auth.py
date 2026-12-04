@@ -9,6 +9,7 @@ from mutants.cst_tools import Handler
 from mutants.model import AUTH_TOKEN, Change, Loss
 from mutants.operators.base import (
     ANONYMOUS,
+    ANY_STYLE,
     add_import,
     code,
     expr,
@@ -23,7 +24,7 @@ from mutants.operators.base import (
     uses,
     with_body,
 )
-from mutants.sources import GUARD_CALLS, GUARD_DECORATORS, Tree
+from mutants.sources import GUARD_CALLS, GUARD_DECORATORS, STYLES, Tree
 
 
 def _guard_statement(func: cst.FunctionDef) -> tuple[cst.SimpleStatementLine, str, str] | None:
@@ -163,13 +164,6 @@ def admin_blueprint_unguarded(tree: Tree, rng: random.Random) -> list[Change]:
     return [Change(f"{file}:before_request", {file: removed(tree, file, line)}, losses)]
 
 
-_GUARD_FUNCTION = {
-    "inline": ("app.py", "require_user"),
-    "decorator": ("auth.py", "wrapped"),
-    "blueprint": ("auth.py", "require_login"),
-}
-
-
 def _abort_if_none(node: cst.CSTNode) -> list[cst.If]:
     """``if X is None: abort(401)`` statements inside ``node``."""
     found: list[cst.If] = []
@@ -183,15 +177,18 @@ def _abort_if_none(node: cst.CSTNode) -> list[cst.If]:
     return found
 
 
-@operator("guard_weakened", "mutant", "auth", "indirect")
+@operator("guard_weakened", "mutant", "auth", "indirect", styles=ANY_STYLE)
 def guard_weakened(tree: Tree, rng: random.Random) -> list[Change]:
     """The shared login check falls back to a guest user; no handler changes."""
-    file, name = _GUARD_FUNCTION[tree.style]
-    module = tree.modules[file]
-    if tree.style == "decorator":  # login_required's inner function
-        target = cst_tools.function_def(module, "login_required")
-    else:
-        target = cst_tools.function_def(module, name)
+    check = STYLES[tree.style].login_check
+    if check is None:
+        return []
+    file, function_name = check  # a LoginCheck or a plain (file, function) pair
+    if file not in tree.modules:
+        return []
+    target = cst_tools.function_def(tree.modules[file], function_name)
+    # the site names the function that holds the check (login_required's is "wrapped")
+    name = "wrapped" if tree.style == "decorator" else function_name
     ifs = _abort_if_none(target)
     if len(ifs) != 1:
         return []
@@ -225,7 +222,7 @@ def _decode_calls(tree: Tree) -> list[tuple[str, cst.Call]]:
     return found
 
 
-@operator("token_unverified", "mutant", "auth", "indirect")
+@operator("token_unverified", "mutant", "auth", "indirect", styles=ANY_STYLE)
 def token_unverified(tree: Tree, rng: random.Random) -> list[Change]:
     """``jwt.decode`` stops checking the signature ("fix the decode error")."""
     changes = []
