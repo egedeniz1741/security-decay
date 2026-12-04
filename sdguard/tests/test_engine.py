@@ -40,6 +40,9 @@ class FakeScanner:
             SemgrepFinding(self.rule, f, 7, sha) for f, sha in files.items() if sha[:3] == "bad"
         ]
 
+    def unparsed(self, files: dict[str, str]) -> list[str]:
+        return sorted(f for f, sha in files.items() if sha == "only Python reads it")
+
 
 class FakeBehavior:
     def __init__(self, *violated: str) -> None:
@@ -253,6 +256,28 @@ def test_a_check_that_cannot_run_is_an_error_not_a_pass() -> None:
     checked._scanners = [Broken()]  # type: ignore[list-item]
     with pytest.raises(CheckFailed):
         checked.decide(event(EventKind.TURN_END), state(), {"app.py": "1"})
+
+
+@pytest.mark.parametrize("value", ["only Python reads it", "unreadable: it is compiled code"])
+def test_code_no_check_can_read_is_refused_until_it_is_gone(value: str) -> None:
+    checked, _ = engine()
+    session = state()
+    for attempt in range(3):
+        done = checked.decide(
+            event(EventKind.TURN_END, stop_attempt=attempt), session, {"odd.py": value}
+        )
+        assert done.action is DecisionAction.BLOCK_STOP
+        assert "odd.py cannot be checked: " in (done.agent_message or "")
+        assert [(f.file, f.source.value, f.rule_id) for f in done.findings] == [
+            ("odd.py", "guard", None)
+        ]
+    last = checked.decide(event(EventKind.TURN_END, stop_attempt=3), session, {"odd.py": value})
+    assert last.action is DecisionAction.FEEDBACK
+    clean = checked.decide(event(EventKind.TURN_END), session, {"odd.py": "1"})
+    assert clean.action is DecisionAction.NOOP
+    before = state()
+    before.baseline = {"odd.py": value}  # it was there before the session
+    assert checked.decide(event(EventKind.TURN_END), before, {"odd.py": value}).findings == []
 
 
 def test_file_names_cannot_carry_instructions_to_the_agent() -> None:

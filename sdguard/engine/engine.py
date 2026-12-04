@@ -192,6 +192,8 @@ class Engine:
         touched = {p: sha for p, sha in files.items() if state.baseline.get(p) != sha}
         reported = [self._unreadable(p, why) for p, why in sorted(unreadable(touched).items())]
         reported += self._semgrep(touched)
+        for path in sorted({p for s in self._scanners for p in s.unparsed(touched)}):
+            reported.append(self._unreadable(path, "Semgrep cannot parse it, although Python can"))
         if touched and self.behavior and self.package:
             for rule_id in self.behavior.violations(self.root, files):
                 rule = self.package.rule(rule_id)

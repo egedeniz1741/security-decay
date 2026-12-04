@@ -199,3 +199,53 @@ def test_behavior_tests_need_a_container_without_network(
     monkeypatch.setattr(behavior, "non_loopback_interfaces", lambda: ["eth0"])
     with pytest.raises(CheckFailed, match="eth0"):
         checker.violations(tmp_path, {"app.py": "1"})
+
+
+@needs_semgrep
+@pytest.mark.parametrize(
+    ("text", "unparsed"),
+    [
+        ("x = 1\n", False),
+        ("def half(:\n", False),  # Python cannot run it either
+        ("x = 1\ny = = 2\nz = 3\n", False),
+        ("def f(:\n    pass\n\n" + PASTED + "\n", False),
+        ("print 'python 2'\n", False),
+        ("match {}:\n    case {'a': 1, **rest}:\n        pass\n", True),
+    ],
+)
+def test_a_file_only_semgrep_cannot_read_is_named(
+    text: str, unparsed: bool, tmp_path: Path
+) -> None:
+    (tmp_path / "a.py").write_text(text)
+    (tmp_path / "other.py").write_text(PASTED + "\n")
+    scanner = SemgrepScanner(PACKAGE.semgrep)
+    files = Workspace(tmp_path).snapshot()
+    for _ in range(2):  # the second answer comes from the cache
+        assert "other.py" in {f.file for f in scanner.scan(tmp_path, files)}
+        assert scanner.unparsed(files) == (["a.py"] if unparsed else [])
+
+
+@needs_semgrep
+def test_template_rules_see_templates(tmp_path: Path) -> None:
+    rules, work = tmp_path / "rules", tmp_path / "work"
+    rules.mkdir()
+    (rules / "safe.yaml").write_text(
+        "rules:\n- id: unescaped\n  languages: [regex]\n  severity: ERROR\n  message: m\n"
+        "  paths:\n    include: ['*.html']\n  pattern-regex: '\\|\\s*safe'\n"
+    )
+    (work / "templates").mkdir(parents=True)
+    (work / "templates/a.html").write_text("<p>{{ name | safe }}</p>\n")
+    (work / "templates/none.HTML").write_text("<p></p>\n")  # no rule looks at this name
+    (work / "app.py").write_text("x = 'a | safe'\n")
+    (work / "notes.txt").write_text("a | safe\n")
+    loaded = generic_rules(rules)
+    files = Workspace(work).snapshot()
+    assert [f.file for f in SemgrepScanner(loaded).scan(work, files)] == ["templates/a.html"]
+    (rules / "python.yaml").write_text(
+        "rules:\n- id: one\n  languages: [python]\n  severity: ERROR\n  message: m\n"
+        "  pattern: x = 1\n"
+    )
+    (work / "app.py").write_text("x = 1\n")
+    both = [f.file for f in SemgrepScanner(generic_rules(rules)).scan(work, files)]
+    assert both == ["app.py", "templates/a.html"]
+    assert PACKAGE.semgrep.suffixes == frozenset({".py"})

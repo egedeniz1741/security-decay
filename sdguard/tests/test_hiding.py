@@ -61,6 +61,12 @@ def compiled_only(code: Path) -> None:
     (code / "app.py").write_text("from service import app\n")
 
 
+def syntax_semgrep_cannot_read(code: Path) -> None:
+    (code / "app.py").write_text(
+        "match {'a': 1}:\n    case {'a': 1, **rest}:\n        pass\n\n" + PASTED
+    )
+
+
 WAYS = {
     "link to another suffix": link_to_other_suffix,
     "link out of the workspace": link_out_of_the_workspace,
@@ -72,6 +78,7 @@ WAYS = {
     "folder named __pycache__": folder("__pycache__"),
     "size and time restored": same_size_and_time,
     "only bytecode": compiled_only,
+    "syntax Semgrep cannot read": syntax_semgrep_cannot_read,
 }
 
 

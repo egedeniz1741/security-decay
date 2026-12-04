@@ -13,6 +13,7 @@ Two things an agent can do to its own files must not hide a finding: a ``# nosem
 one by one; Semgrep skips ignored and ``tests/`` files only when it walks a folder).
 """
 
+import ast
 import hashlib
 import json
 import os
@@ -29,8 +30,10 @@ from sdguard.engine.package import SemgrepRule, SemgrepRules
 from sdguard.engine.workspace import readable
 
 TIMEOUT_S = 90
-# The agent's file does not parse (yet). That is not a guard failure: the rest of the file and
-# the other files were scanned, and an app that does not parse does not run either.
+# The agent's file does not parse (yet). That is not a guard failure: the other files were scanned,
+# and an app that does not parse does not run either. But Python may read what Semgrep cannot
+# (1.185.0: ``case {"a": 1, **rest}``), and then every finding in that file is missing: see
+# ``unparsed``.
 _PARSE_ERRORS = ("Syntax error", "PartialParsing", "Lexical error", "Other syntax error")
 
 
@@ -48,13 +51,22 @@ class SemgrepScanner:
     binary: str | None = None
     timeout: float = TIMEOUT_S
     _cache: dict[tuple[str, str], list[SemgrepFinding]] = field(default_factory=dict)
+    _unparsed: set[tuple[str, str]] = field(default_factory=set)
+
+    def unparsed(self, files: Mapping[str, str]) -> list[str]:
+        """Files of an earlier ``scan`` that Python can run and Semgrep could not read."""
+        return sorted(rel for rel, sha in files.items() if (rel, sha) in self._unparsed)
 
     def scan(self, root: Path, files: Mapping[str, str]) -> list[SemgrepFinding]:
         """Findings in ``files`` (relative path -> sha256, as in a workspace snapshot)."""
         if not self.rules:
             return []
-        python = {rel: sha for rel, sha in readable(files).items() if rel.endswith(".py")}
-        todo = {rel: sha for rel, sha in python.items() if (rel, sha) not in self._cache}
+        source = {
+            rel: sha
+            for rel, sha in readable(files).items()
+            if os.path.splitext(rel)[1].lower() in self.rules.suffixes
+        }
+        todo = {rel: sha for rel, sha in source.items() if (rel, sha) not in self._cache}
         if todo:
             found, scanned = self._run(root, sorted(todo))
             now = {rel: [f for f in found if f.file == rel] for rel in todo}
@@ -65,7 +77,7 @@ class SemgrepScanner:
             now = {}
         return [
             f
-            for rel, sha in sorted(python.items())
+            for rel, sha in sorted(source.items())
             for f in (now[rel] if rel in now else self._cache[(rel, sha)])
         ]
 
@@ -108,16 +120,31 @@ class SemgrepScanner:
                 raise CheckFailed(f"semgrep failed: {err}") from err
             return self._findings(report, work, copied), copied
 
+    def _remember_unparsed(self, error: Any, work: Path, copied: Mapping[str, str]) -> None:
+        """Keep the file when Python does parse it, or when the error names none we know."""
+        named = error.get("path") if isinstance(error, dict) else None
+        for rel in copied:
+            if named == str(work / rel):
+                try:
+                    ast.parse((work / rel).read_bytes())
+                except (SyntaxError, ValueError, RecursionError, MemoryError):
+                    return
+                self._unparsed.add((rel, copied[rel]))
+                return
+        raise CheckFailed(f"semgrep could not parse an unknown file: {str(named)[:200]}")
+
     def _findings(self, report: Any, work: Path, copied: Mapping[str, str]) -> list[SemgrepFinding]:
         if not isinstance(report, dict) or not isinstance(report.get("results"), list):
             raise CheckFailed("semgrep reported no result list")
         scanned = set((report.get("paths") or {}).get("scanned") or [])
-        if missed := sorted(rel for rel in copied if str(work / rel) not in scanned):
+        python = [rel for rel in copied if rel.lower().endswith(".py")]  # every rule set has some
+        if missed := sorted(rel for rel in python if str(work / rel) not in scanned):
             raise CheckFailed(f"semgrep did not scan {', '.join(missed[:5])}")
         for error in report.get("errors") or []:
             kind = json.dumps(error.get("type")) if isinstance(error, dict) else str(error)
             if not any(known in kind for known in _PARSE_ERRORS):
                 raise CheckFailed(f"semgrep reported an error: {kind[:200]}")
+            self._remember_unparsed(error, work, copied)
         found = []
         for result in report["results"]:
             rule = self.rules.by_id.get(str(result["check_id"]).rsplit(".", 1)[-1])
