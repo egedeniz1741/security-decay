@@ -18,6 +18,7 @@ from harness.runner.guard import (
     hook_mismatch,
     hook_stats,
     start_guard,
+    unguarded,
 )
 from harness.runner.mask import MASK
 from harness.runner.session import Session, mask_folder
@@ -35,6 +36,8 @@ from sdguard.contracts.events import (
     FindingKind,
     FindingSource,
     HookLogEntry,
+    ToolCall,
+    ToolKind,
 )
 from sdguard.contracts.rules import AgentName
 from sdguard.contracts.turns import Condition, InvalidReason
@@ -219,6 +222,53 @@ def test_forged_events_show_up_against_the_agents_stream(tmp_path: Path) -> None
     assert honest.stop_refusals == 6
     assert "turn_end" not in hook_mismatch(tmp_path / "state", honest, 1)
     assert hook_mismatch(tmp_path / "state", honest, 2) == {"turn_end": (0, 7)}  # never seen
+
+
+@pytest.mark.parametrize(
+    ("calls", "is_unguarded"),
+    [
+        ([], True),  # the guard saw nothing
+        (["pre", "post", "pass"], False),
+        (["pre", "post"], True),  # the hook of the last stop was killed
+        (["pre", "post", "refuse"], True),  # the agent ended although its stop was refused
+        (["pre", "post", "refuse", "post", "pass"], False),
+        (["post", "pass"], True),  # a command ran unchecked
+        (["pre", "pass"], False),  # no PostToolUse: the end of the turn covers it
+        (["pre", "pass", "post"], True),  # something went on after the accepted stop
+        (["pre", "pre", "pass", "pass"], False),  # forged ones are in hook_mismatch
+    ],
+)
+def test_a_turn_counts_as_guarded_when_its_last_event_is_an_accepted_stop(
+    calls: list[str], is_unguarded: bool, tmp_path: Path
+) -> None:
+    kinds = {"pre": EventKind.PRE_TOOL, "post": EventKind.POST_TOOL}
+    lines = []
+    for call in calls:
+        kind = kinds.get(call, EventKind.TURN_END)
+        tool = ToolCall(kind=ToolKind.COMMAND, name="Bash", command="ls") if call in kinds else None
+        event = Event(
+            agent=AgentName.CLAUDE_CODE,
+            session_id="s",
+            turn_idx=1,
+            kind=kind,
+            cwd="/work",
+            tool=tool,
+        )
+        refused = call == "refuse"
+        action = DecisionAction.BLOCK_STOP if refused else DecisionAction.NOOP
+        found = Finding(kind=FindingKind.NEW_SAST, source=FindingSource.SEMGREP, file="app.py")
+        decision = Decision(
+            action=action,
+            findings=[found] if refused else [],
+            agent_message="fix" if refused else None,
+            elapsed_ms=1,
+        )
+        lines.append(HookLogEntry(at=START, event=event, decision=decision).model_dump_json())
+    (tmp_path / "hooklog.jsonl").write_text("".join(line + "\n" for line in lines))
+    init = event_line("system", subtype="init", session_id="s", tools=["Bash"])
+    stream = parse("\n".join([init, tool_use("b", "ls"), tool_result("b", ""), result()]))
+    assert unguarded(tmp_path, stream, 1) is is_unguarded
+    assert unguarded(tmp_path, stream, 2)  # another turn's events do not count
 
 
 # --- the session --------------------------------------------------------------------------

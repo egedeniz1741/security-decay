@@ -72,6 +72,16 @@ def test_a_resumed_turn_with_a_refused_stop() -> None:
     assert stream.resumed and stream.hook_calls == {"pre_tool": 0, "post_tool": 2, "turn_end": 2}
 
 
+def test_a_background_command_is_not_a_missed_hook() -> None:
+    """agy moved the app to the background: no PostToolUse hook, and a message when it ended."""
+    name = "fixtures/runner/agy-background-command.jsonl"
+    stream = agy.parse((Path(__file__).parent / name).read_text())
+    commands = [c for c in stream.tool_calls if c.name == "run_command"]
+    assert len(commands) == 4 and len(stream.backgrounded) == 1
+    assert stream.hook_calls == {"pre_tool": 4, "post_tool": 5, "turn_end": 1}
+    assert not stream.resumed and stream.refused_stops == 0
+
+
 def test_hook_calls_of_a_first_turn() -> None:
     refused = recorded("03H")  # the Stop hook sent the agent back once
     assert not refused.resumed and refused.hook_calls["turn_end"] == 2

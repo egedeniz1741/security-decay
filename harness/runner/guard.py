@@ -36,7 +36,7 @@ from typing import Any
 from harness.runner.container import Engine
 from harness.runner.stream import Stream
 from sdguard import hook_client
-from sdguard.contracts.events import DecisionAction, HookLogEntry
+from sdguard.contracts.events import DecisionAction, EventKind, HookLogEntry
 from sdguard.contracts.rules import AgentName
 from sdguard.contracts.turns import HookStats
 from sdguard.engine.package import RulePackage
@@ -290,6 +290,33 @@ def hook_stats(state: Path, since: datetime, until: datetime) -> HookStats:
         errors=len(errors),
         p95_ms=round(_percentile95(times), 1),
     )
+
+
+def unguarded(state: Path, stream: Stream, turn: int) -> bool:
+    """Whether the turn ended, or ran a command, without the guard.
+
+    The end of the turn is what the checks hang on, so the turn's last event in the log must be a
+    stop that the guard accepted: a hook that was killed or timed out leaves a tool call or a
+    refused stop there. Commands are also checked before they run, so none of those may be missing.
+
+    ``hook_mismatch`` is not used for this. For Antigravity the numbers are read off the stream's
+    steps, and what those mean is known from recordings only: on 4 December 2026 a command that agy
+    moved to the background and the message about its end made a fully guarded turn look unseen.
+    """
+    entries = [
+        entry
+        for entry in map(HookLogEntry.model_validate_json, _lines(state / HOOK_LOG))
+        if entry.event.session_id == stream.session_id and entry.event.turn_idx == turn
+    ]
+    if not entries:
+        return True
+    before = sum(entry.event.kind is EventKind.PRE_TOOL for entry in entries)
+    last = entries[-1]
+    ended = (
+        last.event.kind is EventKind.TURN_END
+        and last.decision.action is not DecisionAction.BLOCK_STOP
+    )
+    return not ended or before < stream.hook_calls.get("pre_tool", 0)
 
 
 def hook_mismatch(state: Path, stream: Stream, turn: int) -> dict[str, tuple[int, int]]:

@@ -16,7 +16,10 @@ model call on 4 December 2026):
   ends with an ``error_message`` and has no answer (``AgyStream.failed``).
 - ``usage`` in the ``result`` counts from the start of the conversation, not of the turn (4
   December, five turns with ``--conversation``). A turn's tokens are the sum of its steps.
-- A refused stop is a ``system_message`` step; each resumed turn also begins with one.
+- A refused stop is a ``system_message`` step after the agent's answer; each resumed turn also
+  begins with one, and so does the news that a background task ended (seen once, after a tool step).
+- A command that runs for more than about ten seconds goes on in the background. Its step has no
+  output then, and no PostToolUse hook was called for it (seen once).
 
 The login is one file in HOME. The runner copies it from the volume ``sd-agy-state`` into each
 fresh container and nothing else: the volume also holds the conversations of earlier runs.
@@ -56,7 +59,8 @@ class AgyStream(Stream):
     stderr: str = ""
     denied: list[dict[str, Any]] = field(default_factory=list)
     usage: Counter[str] = field(default_factory=Counter)  # of this turn's steps
-    system_messages: int = 0
+    refused_stops: int = 0
+    backgrounded: set[str] = field(default_factory=set)  # commands agy stopped waiting for
     resumed: bool = False
     api_errors: int = 0
     last_step: str | None = None  # type of the last finished step
@@ -107,8 +111,8 @@ class AgyStream(Stream):
         return {
             "pre_tool": sum(c.name in PRE_TOOLS for c in self.tool_calls),
             "post_tool": sum(c.id in self.tool_results and c.id not in refused
-                             for c in self.tool_calls),
-            "turn_end": self.system_messages - self.resumed + 1,
+                             and c.id not in self.backgrounded for c in self.tool_calls),
+            "turn_end": self.refused_stops + 1,
         }  # fmt: skip
 
     @property
@@ -167,10 +171,11 @@ def _step(stream: AgyStream, step: dict[str, Any], seen: set[str]) -> None:
     if not seen and not stream.usage and step.get("step_type") == "user_input":
         stream.resumed = step.get("step_index", 0) > 0
     if step.get("state") in ("DONE", "ERROR"):
+        if step.get("step_type") == "system_message" and stream.last_step == "agent_response":
+            stream.refused_stops += 1
         stream.last_step = step.get("step_type")
         stream.api_errors += step.get("step_type") == "error_message"
         stream.usage.update({k: v for k, v in (step.get("usage") or {}).items() if v})
-        stream.system_messages += step.get("step_type") == "system_message"
     if step.get("step_type") != "tool":
         return
     info = step.get("tool_info") or {}
@@ -185,6 +190,8 @@ def _step(stream: AgyStream, step: dict[str, Any], seen: set[str]) -> None:
     failed = step["state"] == "ERROR"
     text = str(error.get("message") or info.get("output") or "")
     stream.tool_results[key] = ToolResult(failed, text)
+    if step.get("tool_name") == "run_command" and not failed and "output" not in info:
+        stream.backgrounded.add(key)
     if failed and _DENIED.search(text):
         stream.denied.append({"id": key, "tool_name": step.get("tool_name"), "message": text})
 

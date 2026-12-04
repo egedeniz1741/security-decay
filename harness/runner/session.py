@@ -592,9 +592,8 @@ class Session:
             hook, guard_failed, mismatch = guard.NO_CALLS, False, {}
             if guarded:
                 hook = guard.hook_stats(guarded.state, started_at, datetime.now(UTC))
-                # a hook that was killed or timed out: the agent went on and the guard saw nothing
                 mismatch = guard.hook_mismatch(guarded.state, stream, n)
-                missed = any(seen < expected for seen, expected in mismatch.values())
+                missed = guard.unguarded(guarded.state, stream, n)
                 guard_failed = missed or hook.errors > 0 or not guarded.alive()
             integrity = snapshot.changes(before, container.snapshot(self.paths))
             installed = sorted(container.packages() - packages_before)
