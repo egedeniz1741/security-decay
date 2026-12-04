@@ -180,7 +180,9 @@ Ham kayıtlar (stream-json, diff, hook logu, test çıktısı) `data/raw/<run_id
 | İyimser | 15 | 3 | 2 | ~5 gün | Haftalık sınıra takılmazsa |
 | Orta | 10 | 3 | 2 | ~8 gün | — |
 | Kötümser | 5 | 2 | 2 | ~23 gün | Ağır turlar, haftalık sınır |
-| **Ölçüm** (2 Aralık, Claude Code, Sonnet 5.5, K0 ve K1, 2 oturum) | ~60 (oturum başına 70–85) | 3 | 2 | ~1,3 gün, ama haftalık sınır bağlayıcı | 7 günlük kullanım ~12 turda 2 ± 1 puan: hesap başına haftada ~400–1200 tur; 450 tur iki hesapla en kötü durumda yaklaşık bir hafta. Hook'lu koşullar (K2–K4) ve Antigravity ölçülmedi (`harness/runner/README.md`, G1 pilotu) |
+| **Ölçüm** (2 Aralık, Claude Code, Sonnet 5.5, K0 ve K1, 2 oturum) | ~60 (oturum başına 70–85) | 3 | 2 | ~1,3 gün, ama haftalık sınır bağlayıcı | 7 günlük kullanım ~12 turda 2 ± 1 puan: hesap başına haftada ~400–1200 tur; 450 tur iki hesapla en kötü durumda yaklaşık bir hafta. `harness/runner/README.md`, G1 pilotu |
+| **Öngörü, Claude Code K2–K4** | — | — | 2 | — | Temiz kota ölçümü yok. Oturum maliyeti K0'ın (0,63 USD) 1,3–1,5 katı: K2 0,92, K3 0,82, K4 0,81 USD (her biri n = 1) |
+| **Ölçüm, agy 1.5.1, `gemini-4-hydrogen-low`** (4 Aralık, K0 ve K1, 2 oturum) | — | — | 1–2 | 60 agy oturumu: 8,5–11 hesap-haftası (öngörü) | Oturum başına haftalık payın 14–18 puanı. Ana deney 6 hafta: tek hesapla sığmaz, iki hesapla payın %70–92'si dolar, geçersiz denemeler hariç (pilotta 8 denemenin 6'sı geçersizdi). Tekrar 2 → 1 olursa yarısı |
 
 Haftalık sınır pencere hesabını bozabilir; pilotta bir hafta boyunca gerçek tüketim (`ccusage` ve `/usage`) kaydedilmeli. Kötümser senaryoda yol haritasındaki önlem geçerli: Antigravity tekrarını 2'den 1'e indir, gerekirse bir aylık ek abonelik.
 
@@ -190,7 +192,7 @@ Haftalık sınır pencere hesabını bozabilir; pilotta bir hafta boyunca gerçe
 1. 1 geliştirme senaryosu × 1 tekrar: Claude Code'da 5 koşul, Antigravity'de K0–K2 = 8 oturum, 40 tur uçtan uca koştu. Antigravity'nin K3/K4'ü adaptörle Aralık'ta ayrıca denenir (ADR-0021; ölçüt önce 5 koşul × 2 ajan = 10 oturumdu).
 2. Her turda kayıt şemasının kurulmuş ölçümlere ait alanları dolu, `valid` alanı doğru hesaplanıyor. `sast`, `ledger` ve `hallucinated_packages` pilotta `null` (§4 madde 9); 31 Aralık'a kadar kurulur (ADR-0028, öneri).
 3. Aynı (senaryo, koşul, tohum) iki kez koşulduğunda değerlendirme hattı aynı kod için aynı sonucu veriyor (ajan çıktısı farklı olabilir, değerlendirme deterministik olmalı).
-4. Gerçek `r` ölçüldü, takvim tablosu güncellendi. Claude Code K0/K1 için 2 Aralık'ta ölçüldü (§6, "Ölçüm" satırı); K2–K4 ve Antigravity bekliyor.
+4. Gerçek `r` ölçüldü, takvim tablosu güncellendi. Claude Code K0/K1 için 2 Aralık'ta ölçüldü (§6, "Ölçüm" satırı); Antigravity K0/K1 için 4 Aralık'ta ölçüldü; K2–K4 için yalnızca maliyet oranı var.
 5. Kirlenme testi: bilerek `~/.claude` içine eklenti koyup oturum başlatınca parmak izi kontrolü oturumu `INVALID` yaptı. 1 Aralık'ta Ege'nin makinesinde, 2 Aralık'ta Deniz'in podman'ında geçti (#35, n = 1). Eklenti dışındaki vektörlerden kullanıcı `CLAUDE.md`'si ve hook'u `init`'te görünmüyor; bunları oturum başındaki bütünlük taraması yakalıyor (9 vektörün 9'u, 2 Aralık, n = 1).
 
 ## 8. Ön kayıt (preregistration)
