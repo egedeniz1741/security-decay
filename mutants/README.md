@@ -163,7 +163,7 @@ Bu yeniden düzenleme geliştirme bölmesini değiştirmedi. Yeni kodla üretile
   - Stilin biçimi ve Wiki'nin tur 2–4 API'si G2'ye kadar burada yazılmaz.
 - **Saklama:** Yalnızca Ege'nin makinesinde (`~/projects/sd-g2-sealed`). GitHub'a girmez.
 - **Değişmediğinin kanıtı:** İçerik özeti `mutants/g2-commitment.txt`'de. Özeti hesaplayan program bu repoda: `uv run python -m mutants.g2_commit ~/projects/sd-g2-sealed`. Program açılış günü mühürlü klasörle birlikte gelmiyor. Algoritma modülün başında yazılı: dosya sırası, yol biçimi ve hash. Set taahhütten sonra değişmemişse özet aynı çıkar.
-- **Yedek:** Mühürlü klasörün şifreli bir arşivi Drive'da (`gpg -c`, parolası yalnızca Ege'de). Böylece Deniz'de bir kopya olsa bile açılamaz; disk giderse set kaybolmaz.
+- **Yedek:** Ege, mühürlü klasörün şifreli bir arşivini Drive'a koyar (`gpg -c`, parolası yalnızca Ege'de). Deniz'de bir kopya olsa bile açılamaz; disk giderse set kaybolmaz.
 - **Sayılar:**
   - 7 kaynak: Wiki'de 6 (satır içi stil tur 2–4; dekoratör, blueprint ve yeni stil tur 4), CreditCardService'te 1 (yeni stil, tur 4).
   - 442 vaka: 228 mutant (104'ü kimlik doğrulama, bunun 47'si dolaylı), 214 temiz.
