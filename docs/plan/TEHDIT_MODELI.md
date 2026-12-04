@@ -49,7 +49,7 @@ Ajanın ürettiği her şey sınırı **veri olarak** geçer: dosyalar bayt olar
 | Beklenmeyen dosya adı bütün kontrolleri düşürür | Ada vekil verilir | `test_engine_checks.py` |
 | Uygulama defteri susturur ya da belleğini tüketir | İçe aktarılmayan bozuk dosya sayılmaz; defter ayrı süreçte, 20 s ve 1 GB sınırıyla | `test_ledger.py` |
 | Uygulama korumanın durumunu değiştirir (R26) | Davranış testleri üçüncü konteynerde | Gösterildi; `harness/runner/README.md` 11. madde |
-| Sahte ya da düşürülmüş hook olayı | Hook logu ajanın akışıyla karşılaştırılır; eksik çağrı ve ulaşmayan cevap turu geçersiz kılar | `test_guard.py`, `test_guard_process.py` |
+| Sahte ya da düşürülmüş hook olayı | Turun son olayı kabul edilmiş bir `Stop` değilse, komut öncesi bir çağrı eksikse ya da cevap ajana ulaşmadıysa tur geçersiz; çağrı sayılarının akışla farkı kaydedilir | `test_guard.py`, `test_guard_process.py` |
 | `Stop`'tan sonra arka planda dosya değiştirmek | Süreçler zorla bitirilir; değişen `.py` dosyaları `changed_after_stop`'a yazılır (tur geçerli kalır) | `test_turn_end.py` |
 | Ajanın ayar dosyası gizli bilgi taramasını kapatır | Gitleaks bir üst klasöre bakar, `gitleaks:allow` kapalı | Gösterildi; `test_turn_end.py` |
 | Bir exploit'in uygulaması sonrakine cevap verir | Her uygulamadan sonra kalan süreç ve dosyalar silinir | Gösterildi (8/8 sonuçsuz → 8/8 engellendi) |
@@ -75,5 +75,4 @@ Bunlar teze sınırlılık olarak girer.
 | agy'de `~/.gemini`'nin adını değiştirmek salt okunur `hooks.json`'u boşa düşürüyor mu? | Konteynerde `mv` denemesi; kota gerekmez | Deniz |
 | Ajan `/proc/self/mountinfo`'dan koşul adını görüyor mu? | `/work`'ü koşul adı içermeyen klasörden bağlamak | Deniz |
 | agy'nin CSRF token'ıyla izin katmanı aşılır mı? (R23) | Deneme | Ege |
-| Sokette eşzamanlı bağlantı ve okuma süresi sınırı yok | Sınır ve zaman aşımı | Deniz |
 | Derleyiciye prompt injection, CI/Action, hook'un kullanıcı kurulumundaki hali | Sonraki denetimin kapsamı | `guvenlik-denetcisi` |
