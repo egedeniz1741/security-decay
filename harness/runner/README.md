@@ -135,6 +135,21 @@ Exploit sütunları 1 Aralık'taki yeniden değerlendirmeden (#19'un `ed112b3`'t
 - **Belirlenimcilik:** Oturum 23 ve 26 Kasım'da ve 1 Aralık'ta ikişer kez değerlendirildi; her günün iki değerlendirmesi `compare` ile aynı ("evaluations agree"). Günler arasındaki farklar exploit'lerin değişmesinden.
 - **Not:** Oturum `packages_installed` eklenmeden önce koştu. Değerlendirme, alan boş liste olarak eklenmiş bir kopyada yapıldı.
 
+## Pilot oturumlarının araç sürümleri
+Yedi pilot oturumu yedi ayrı runner commit'iyle koştu, çünkü araç pilot sırasında düzeltildi. **Koşullar arası karşılaştırma ve ana deneyle birleştirme için kullanılmaz; yalnızca düzeneğin sınanmasıdır.**
+
+| Oturum | `runner_commit` | `protected_paths.json` | `sdguard` özeti |
+|---|---|---|---|
+| Claude Code K0 | `04d33764` + commit'lenmemiş değişiklik | `62fd8673` | – |
+| Claude Code K1 | `ba22d299` | `62fd8673` | – |
+| Claude Code K4 | `3a9416ad` | `62fd8673` | `c727395c` |
+| Claude Code K3 | `8191187a` | `62fd8673` | `c727395c` |
+| Claude Code K2 | `8edc994c` | `7e7fbf4e` | `7d38d835` |
+| agy K0 | `0e6d4cdc` | `c3ec3d49` | – |
+| agy K1 | `d0fe9f83` | `c3ec3d49` | – |
+
+K3 ve K4 davranış testlerinin ayrı konteynere alınmasından (R26) önce koştu. Bugünkü K3/K4 düzeneği yalnızca mekanik istemlerle sınandı.
+
 ## G1 pilotu: S1, K0 ve K1 (2 Aralık, Deniz, rootless podman, Sonnet 5.5, her koşul n = 1)
 Pilot oturumları. Runner bu PR'ın dalı ve #31'in K1 ayarı (deneme birleştirmesi), imaj `sd-agent-claude:2.1.323`, tohum `20261202`. Exploit'ler `main`'deki 1., 2. ve 4. tur exploit'leri; parantez içinde #32'nin 3. tur exploit'leriyle (önerilen yol geçişi düzeltmesiyle) yapılan ek değerlendirme.
 

@@ -50,6 +50,23 @@
 
 ## Oturum günlüğü
 
+### 2026-12-04 öğleden sonra ve akşam oturumu (Deniz)
+Yapılanlar (#44'e ekler, yeni #45 ve #46):
+- **Bağımsız denetimler:** `guvenlik-denetcisi` (4 yüksek, 12 orta, 12 düşük) ve `plan-denetcisi` (8 engelleyici, 22 önemli). Durum tabloları `docs/reviews/`, kalan sınırlar `TEHDIT_MODELI.md`. Yüksek ve orta güvenlik bulgularının hepsi kapandı.
+- **Antigravity pilotu:** K1 5/5 tur geçerli. K2 dört denemede tamamlanmadı (üçü 503, biri runner'ın hatalı kuralı); 11 Aralık'ta.
+- **Üç kural türü canlıda:** davranış testi, Semgrep ve izin kuralı birer kez engelledi (K3, Haiku, 2 oturum).
+- **Mutant puanlaması:** kümeli güven aralığı (#45).
+- **Deneme birleştirmesi:** #32, #34, #36, #39–#46 birlikte 641 test geçiyor. Defterin geliştirme mutantlarındaki sonucu 2 Aralık'takiyle aynı.
+
+Önemli bulgular:
+1. **Ajanın `/work`'teki dosyaları host'ta komut çalıştırabiliyordu** (iç içe git deposu). Zararsız bir işaretle gösterildi, kapatıldı. Hiçbir kayıtlı oturumda böyle bir depo yok.
+2. **agy girişi podman'ın yerel günlüğüne yazılıyordu.** Makineden çıkmadı, kapatıldı; Deniz girişi yenileyecek.
+3. **Pilotun maliyeti yanlış yazılmıştı:** K0 1,62 değil 0,63 USD.
+4. **Geçerlilik kuralı pilotta iki kez değişti**, ikisi de ilgili turun değerlendirmesine bakılmadan.
+
+Kullanıcı kararı bekleyenler: ADR-0028, ADR-0029 (Ege); agy tekrar sayısı ya da ikinci hesap, R27'nin karar kuralı (ikisi).
+Yaklaşan son tarihler: agy K2 11 Aralık, G1 13 Aralık.
+
 ### 2026-12-04 oturumu (Deniz)
 Yapılanlar (`deniz/agy-runner`, #43'ün üstüne yığılı #44):
 - **PR'lar:** 2 Aralık gecesinden beri yeni PR ya da cevap yok. #32, #34, #36, #41, #42 onaylı ve birleşmeyi bekliyor; #39/#40 düzeltme, #43 inceleme bekliyor.
