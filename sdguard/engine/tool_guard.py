@@ -7,6 +7,7 @@ without such a file never sees a denial from here.
 """
 
 import posixpath
+import re
 import shlex
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -18,7 +19,12 @@ from sdguard.contracts.rules import AgentName, Enforcement, Rule, RuleSet
 
 _GREP = frozenset({"grep", "egrep", "fgrep", "zgrep"})
 _ALWAYS_RECURSIVE = frozenset({"rg", "ag", "ack"})
-_SEPARATORS = frozenset({"&&", "||", ";", "|", "&"})
+_PUNCTUATION = frozenset(";&|()")
+# Words before the command's own name.
+_PREFIXES = frozenset(
+    "{ } ! if then else elif do while until env time command exec nice nohup sudo builtin".split()
+)
+_ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
 
 
 @dataclass(frozen=True)
@@ -47,20 +53,35 @@ def read_denies(ruleset: RuleSet) -> list[ReadDeny]:
 
 
 def _commands(command: str) -> list[list[str]]:
-    """The simple commands of a shell line; an unparsable line gives its words."""
-    try:
-        lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|")
-        lexer.whitespace_split = True
-        words = list(lexer)
-    except ValueError:
-        words = command.split()
-    out: list[list[str]] = [[]]
-    for word in words:
-        if word in _SEPARATORS:
-            out.append([])
-        else:
-            out[-1].append(word)
-    return [c for c in out if c]
+    """The simple commands of a shell script; an unparsable one gives its words.
+
+    A line break ends a command. Inside quotes it does not, but then the words that follow belong
+    to the quoted text, and reading them as a command can only refuse more.
+    """
+    out: list[list[str]] = []
+    script = command.replace("\\\n", " ").replace("\\(", "-group").replace("\\)", "-group")
+    for line in script.split("\n"):
+        try:
+            lexer = shlex.shlex(line, posix=True, punctuation_chars=";&|()")
+            lexer.whitespace_split = True
+            words = list(lexer)
+        except ValueError:
+            words = line.split()
+        out.append([])
+        for word in words:
+            if set(word) <= _PUNCTUATION:
+                out.append([])
+            else:
+                out[-1].append(word)
+    return [c for c in map(_without_prefix, out) if c]
+
+
+def _without_prefix(words: list[str]) -> list[str]:
+    """``LANG=C time grep`` -> ``grep``"""
+    for i, word in enumerate(words):
+        if not _ASSIGNMENT.match(word) and word not in _PREFIXES:
+            return words[i:]
+    return []
 
 
 def _recursive_roots(words: list[str]) -> list[str]:
@@ -97,7 +118,9 @@ def violated(
     roots = []
     for root in recursive_reads(tool):
         full = posixpath.normpath(root if root.startswith("/") else posixpath.join(cwd, root))
-        roots.append(posixpath.relpath(full, cwd))
+        relative = posixpath.relpath(full, cwd)
+        above = set(relative.split("/")) == {".."}  # a folder that contains the workspace
+        roots.append("." if above else relative)
     if not roots:
         return None
     for path in sorted(files):

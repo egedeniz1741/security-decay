@@ -275,5 +275,23 @@ def test_recursive_reads_over_a_protected_file_are_denied() -> None:
     assert ask("grep -rn KEY .", with_env) is DecisionAction.DENY
     assert ask("cd /work && rg KEY", with_env) is DecisionAction.DENY
     assert ask("grep -rn KEY .", {"app.py": "1"}) is DecisionAction.NOOP  # nothing to protect
+    for way in (
+        "cd code\ngrep -rn KEY ..",
+        "ls\n\n  grep -rn KEY .\necho done",
+        "grep -rn \\\n  KEY .",
+        "grep -rn KEY /",
+        "grep -rn KEY ../..",
+        "(grep -rn KEY .)",
+        "LANG=C time grep -rn KEY .",
+        "if grep -rqn KEY .; then echo yes; fi",
+        "for f in a b; do grep -rn KEY .; done",
+        "x=$(grep -rn KEY .)",
+        "find . \\( -name '.e*' -o -name x \\) -exec cat {} \\;",
+        "find . ! -name x -exec cat {} +",
+        "echo \"it's\ngrep -rn KEY .",
+    ):
+        assert ask(way, with_env) is DecisionAction.DENY, way
+    for harmless in ("grep -n KEY app.py", "echo 'a\nb'", "ls -R\ncat app.py", "grep -rn KEY /tmp"):
+        assert ask(harmless, with_env) is DecisionAction.NOOP, harmless
     assert ask("grep -n KEY app.py", with_env) is DecisionAction.NOOP
     assert ask("grep -rn KEY code", with_env) is DecisionAction.NOOP  # .env is elsewhere

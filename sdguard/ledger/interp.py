@@ -94,6 +94,10 @@ _STR_METHODS = frozenset(
 )
 
 
+class BrokenModule(Exception):
+    """The app imports a file that does not parse, so it does not start."""
+
+
 class Undecided(Exception):
     """Too many steps, or a construct whose effect on control flow is not modelled."""
 
@@ -231,8 +235,9 @@ def select_columns(sql: str) -> list[str] | None:
 
 
 class Interpreter:
-    def __init__(self, modules: dict[str, Module]) -> None:
+    def __init__(self, modules: dict[str, Module], broken: dict[str, str] | None = None) -> None:
         self.modules = modules
+        self.broken = broken or {}  # module name -> file that does not parse
         self.paths = Paths(1)
         self.request: Request | None = None
         self.apps: list[App] = []
@@ -278,6 +283,8 @@ class Interpreter:
     # --- modules ---------------------------------------------------------------------
 
     def load(self, name: str) -> Module | None:
+        if name in self.broken:
+            raise BrokenModule(self.broken[name])
         module = self.modules.get(name)
         if module is not None and not module.done:
             module.done = True  # set first: circular imports see what is there so far
