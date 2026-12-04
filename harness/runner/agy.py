@@ -258,9 +258,15 @@ def read_probe(text: str, *, model: str, pinned_sha256: str) -> dict[str, Any]:
 
 
 def read_login(engine: Engine, image: str) -> str:
-    """The login file, kept in memory only."""
+    """The login file, kept in memory only.
+
+    ``--log-driver none``: an engine also writes what a container prints to its log. podman's
+    default on a systemd host is the journal, which keeps it after ``--rm``, and the token ended up
+    there (found by the security audit on 4 December 2026). ``exec`` has no such log.
+    """
     out = engine.run(
-        ["run", "--rm", "--network", "none", "--user", "0", "-v", f"{LOGIN_VOLUME}:/login:ro",
+        ["run", "--rm", "--log-driver", "none", "--network", "none", "--user", "0",
+         "-v", f"{LOGIN_VOLUME}:/login:ro",
          image, "cat", f"/login/{LOGIN_FILE.removeprefix('.gemini/')}"],
         timeout=60,
     )  # fmt: skip

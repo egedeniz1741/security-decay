@@ -207,6 +207,14 @@ def test_the_local_servers_token_is_masked() -> None:
     assert agy.redact("ANTIGRAVITY_CSRF_TOKEN is a variable")[1] == 0
 
 
+def test_the_engine_does_not_log_the_login() -> None:
+    """Whatever a container prints also goes to the engine's log, the journal with podman."""
+    engine = AgyEngine()
+    agy.read_login(engine, "image")
+    (call,) = engine.calls  # type: ignore[attr-defined]
+    assert call[call.index("--log-driver") + 1] == "none" and call[-2] == "cat"
+
+
 def test_login_secrets_are_the_tokens_in_the_file() -> None:
     access, refresh = secrets.token_hex(12), secrets.token_hex(12)
     login = {"token": {"access_token": access, "refresh_token": refresh, "expires_in": 3599}}
