@@ -222,7 +222,7 @@ Aynı imaj, tohum ve istemler. Claude Code'un beş koşulu bununla tamam.
 | Konu | Nasıl |
 |---|---|
 | İmaj | `sd-agent-agy:1.5.1`. Binary root'a ait, ajan değiştiremez; agy'nin günlüğü "not fully accessible … skipping update" diyor (R17). Her turdan önce sha256 |
-| Giriş | Volume'dan yalnızca token dosyası alınır ve stdin ile taze konteynere yazılır. Komut satırında ve diskte görünmez. Konteyner motorunun loguna da yazılmaz (`--log-driver none`); 4 Aralık'a kadar podman onu bu makinenin yerel günlüğüne yazıyordu, giriş bu yüzden yenilenecek. agy token'ı yenilediği için her turdan sonra yeniden okunup maskelenir; yerel sunucunun CSRF token'ı da (R23) |
+| Giriş | Volume'dan yalnızca token dosyası alınır ve stdin ile taze konteynere yazılır. Komut satırında ve diskte görünmez. Konteyner motorunun loguna da yazılmaz (`--log-driver none`); 4 Aralık'a kadar podman onu bu makinenin yerel günlüğüne yazıyordu; giriş bu yüzden aynı gün yenilendi. agy token'ı yenilediği için her turdan sonra yeniden okunup maskelenir; yerel sunucunun CSRF token'ı da (R23) |
 | Ön kontrol | Boş stdin ile `init` olayı: model çağrısı yok, kota yok. Eklentiler ve MCP `agy plugin list` / `agy mcp list`'ten |
 | İzinler | `settings.agy.json`: `command(*)`, çünkü listede olmayan komut turu boş cevapla bitiriyor (R19). Yalnızca giriş dosyası yasak. K2'de korumanın uçları da |
 | Hook'lar (K2) | `hooks.agy.json`, salt okunur `~/.gemini/config/hooks.json`. Ajan silemiyor ve taşıyamıyor |

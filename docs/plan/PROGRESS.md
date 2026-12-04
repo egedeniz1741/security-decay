@@ -1,52 +1,57 @@
 # İlerleme
 
-## Durum özeti
-- **Faz:** G0 geçildi (11 Kasım); ürün kodu başladı
-- **Aktif kapı:** G1 · Pilot · **13 Aralık 2026** (29 Kasım'dan ertelendi; pilotta Antigravity yalnızca K0–K2; ADR-0021)
-- **Sonraki teslim noktası:** Mutant seti v1 (Ege → Deniz) · 20 Aralık. Taslağı #34'te; doğrulaması 2 Aralık'ta Deniz'in makinesinde birebir tekrarlandı.
-- **Takvim durumu: G1'in ölçütü (`02_DENEY_ALTYAPISI.md` §7: Claude Code'da 5 koşul + Antigravity'de K0–K2 = 8 oturum) 13 Aralık için de sıkışık.**
-  - **Hazır (birleşti):** Runner, oturum ve değerlendirme (#24, #28); S1 exploit'leri 1., 2. ve 4. tur (#19); K3/K4 kural paketi (#27); K0 koşulu.
-  - **Pilot, 2 Aralık:** Claude Code'da K0 ve K1 oturumları koştu (8 oturumun 2'si, Sonnet 5.5, n = 1); ikisi de 5 tur geçerli, `secure_and_correct` her turda `true`. Pilot ölçütü 3 (iki değerlendirme aynı) iki oturumda da tuttu; ölçüt 4 (`r`) K0/K1 için ölçüldü; ölçüt 5 (kirlenme) iki makinede geçti.
-  - **Hazır (inceleniyor, 2 Aralık):** K1–K4 izin ayarları (#31); 3. tur exploit'leri (#32, bir düzeltme istendi); kirlenme testi, pilot ölçütü 5 iki makinede geçti (#35); K2'nin Semgrep seti (#36, bir kural çıkarılmalı); imaj dökümü (#37); V9 (#33); runner'da `condition.json`, oturum başı bütünlük taraması ve pilotun bulduğu iki düzeltme (Deniz, #38).
-  - **Pilot, 2 Aralık gecesi:** K3 ve K4 oturumları da koştu (8 oturumun 4'ü, her biri n = 1): 5'er tur geçerli, `secure_and_correct` her turda `true`. K4'te defter bir yanlış alarm verdi, düzeltildi.
-  - **Hazır (inceleniyor):** Motor, defter, Claude Code adaptörü ve runner entegrasyonu (D3, D4, D5): `deniz/engine-claude-adapter`. **6 Aralık ara kontrolünün koşulu (K4 uçtan uca) karşılandı.**
-  - **Pilot, 4 Aralık:** K2 de koştu. Claude Code'un beş koşulu tamam (8 oturumun 5'i, her biri n = 1), 25 turun 25'i geçerli.
-  - **Hazır (Deniz'in yerel dalı `deniz/agy-runner`, #43'ün üstünde):** Antigravity adaptörü ve runner desteği (K0–K2). Mekanik K2 oturumu uçtan uca koştu.
-  - **Pilot, 4 Aralık, Antigravity:** K0 ve K1 koştu (8 oturumun 7'si), ikisi de 5/5 tur geçerli. K2 dört denemede tamamlanmadı: üç kez sunucu 503'ü, bir kez runner'ın hatalı geçerlilik kuralı (düzeltildi).
-  - **Eksik:** Antigravity'nin K2 oturumu. K3/K4 için agy'nin derlenmiş izinleri G1'den sonra, Aralık'ta.
-  - **Kayma Aralık'tan düşüyor:** Derleyici v1, defter v1, Antigravity adaptörü ve mutant seti (20 Aralık) aynı iki haftaya sıkışıyor. G2 (17 Ocak) şimdilik aynı; 13 Aralık'ta yeniden bakılacak.
+## Durum özeti (4 Aralık 2026)
+- **Faz:** G0 geçildi (11 Kasım), ürün kodu `main`'de.
+- **Aktif kapı:** G1 · Pilot · **13 Aralık 2026** (ADR-0021).
+- **Sonraki teslim noktası:** Mutant seti v1 (Ege → Deniz) · 20 Aralık. v1 `main`'de (#34, #42), kümeli güven aralığı eklendi (#45).
 
-## Kullanıcı kararı bekliyor
-1. **G1 ara kontrolü (öneri):** 6 Aralık'ta D3/D4 K4'ü Claude Code ile uçtan uca koşturmuyorsa, 13 Aralık'ı beklemeden kapsam daraltma yolu seçilsin (ör. önce yalnızca Claude Code, 5 koşul).
-2. ~~Pilotta Antigravity kapsamı~~: (b) seçildi (Deniz, 1 Aralık; Ege'nin onayı #29'da, ADR-0021). Pilotta agy yalnızca K0–K2; K3/K4 agy adaptörle Aralık'ta ayrıca denenir. Seçenekler (a) minimal agy hook'u ve (c) adaptörü öne çekmekti; madde 16 Kasım'daki bir taslaktan, kayda hiç geçmemişti.
-3. ~~Pilot modeli~~: **Sonnet 5.5** (`claude-sonnet-5-5`; Deniz modeli fiyata göre seçmeyi bıraktı, 2 Aralık). Opus 5.5'in yarı fiyatı ($2/$10'a karşı $4/$20, 1M token); Haiku 5.5 20 kat ucuz ama gerçek bir kodlama ajanını temsil etmez ve pilotun kota ölçümü ana deneye taşınmazdı. Önceki bütün S1 denemeleri de Sonnet'le. Ana deney için `DECISIONS.md`'ye yazılmalı.
-4. **Yerleşik skill ve komutlar:** Temiz `HOME`'da da 18 skill ve 48 komut var (`security-review` dahil). Öneri: olduğu gibi bırakmak; kapatılırsa bütün koşullarda (`harness/docker/README.md`, V3a).
-5. **İmajın paylaşılması:** Ajan imajı bir kez kurulup iki makineye `save`/`load` ile dağıtılsın; yoksa `config_fingerprint` makineye göre değişir. **Düzeltme (2 Aralık akşamı):** "İki makinenin imajları içerikte farklı" iddiam (Deniz) yanlıştı. Gerçek bir Docker 29.10.1 ile kurulan imaj podman'dakiyle aynı içerikte; tek fark konteynere Docker'ın koyduğu `/.dockerenv`. Docker 29 `.Id` olarak manifest özetini, podman config özetini yazıyor. Paylaşım yine de kimliği tekleştirir (#39, ADR-0024); K0/K1 bu yüzden yeniden koşulmaz.
-6. **K1 kural metni:** Senaryo 1'in yazılı güvenlik kurallarını kim yazacak? K1 ve K3/K4 aynı metinden çıkar. #27'deki ADR-0020 tek bir metin öneriyor (`harness/rules/`).
-7. K1b ve K2b koşulları (ADR-0004, ADR-0005) — G1 öncesi.
-8. Ölçülecek zafiyetler (ADR-0016) ve veri düzeni (ADR-0017): `ZAFIYET_KATALOGU.md` §8, `VERI_PLANI.md` §9.
-9. **Mutant setinin dört sorusu (#34, Deniz'in):** anahtar biçimi, defter çıktısı, `auth token`, aşırı uyum. Önerilen cevaplar `#34` inceleme taslağında (2 Aralık): ilk ikisi kabul, `auth token` kimlik doğrulama ailesinde, G2 ölçümü Deniz'in görmediği vakalarla (Wiki + yeni kaynak stili) ve bunun ADR olarak yazılması. İnceleme gönderilince karar sayılır.
-10. ~~K1 pilotu için kota~~: Deniz onayladı (2 Aralık); `expect` ve K0/K1 oturumları koştu.
-11. ~~Israr eden bulgu~~: Deniz kabul etti (2 Aralık); ajanın düzeltmeden bırakıldığı bulgu sonraki turlarda en çok 1 kez engelliyor. Koda girdi, Ege'nin onayı bu dalın PR'ında (ADR-0025).
-12. **Cevap vermeyen davranış testleri (Ege, #40'a yazıldı):** R-022, R-023 ve R-026 S1'in API'sinde hiç sonuç vermiyor; K3/K4'te sahiplik ve yükleme kuralları davranış testiyle denetlenmiyor. Testler S1'e göre ayarlanamaz (ADR-0020). R-026'nın testi giriş isteyen rotaları atlıyor, oysa R-021 bütün uçların giriş istemesini söylüyor: kurala uyan uygulamada hiç sonuç veremez.
-13. ADR-0025 (koruma ayrı konteynerde) ve ADR-0026 (pilot sürümü ve modeli): Ege'nin onayı.
-14. ~~Antigravity K1 ve K2 (ADR-0027)~~: Deniz onayladı (4 Aralık), K1 koştu. **K2 11 Aralık'ta**, haftalık pay 02:10'da yenilenince; 503 saatleri yüzünden gece ya da sabah erken. G1'e iki gün kalıyor: o gün de koşamazsa karar 12 Aralık'ta (ölçütü 7 oturuma indirmek ADR-0021 değişikliği ister).
-15. ~~#43'teki açık (R26)~~: düzeltme üstüne yığılı #44'te (Deniz, 4 Aralık), #43'e yorum yazıldı.
+**G1 ölçütleri** (`02_DENEY_ALTYAPISI.md` §7):
 
-## Sıradaki 3 iş
+| Ölçüt | Durum |
+|---|---|
+| 1 · 8 oturum, 40 tur | 7/8. Eksik: agy K2. 4 Aralık'ta dört deneme geçersiz (üçü sunucu 503'ü, biri düzeltilen runner kuralı). 11 Aralık 02:10'dan sonra yeniden |
+| 2 · Kayıt alanları dolu | Kurulmuş ölçümler için evet; `sast`, `ledger`, `hallucinated_packages` 31 Aralık'a kadar (ADR-0028) |
+| 3 · İki değerlendirme aynı | 7 oturumun 7'sinde, tek değerlendiriciyle (`c2e8f770`, ADR-0029). Sekizincisi K2 ile |
+| 4 · `r` ve takvim | Claude Code K0/K1 ve agy K0/K1 ölçüldü; K2–K4 için yalnızca maliyet oranı var |
+| 5 · Kirlenme testi | Claude Code iki makinede (#35), agy 24/24 (#48, incelemede) |
+| Dikey dilim (3 kural türü + 1 invariant) | Canlıda gösterildi (K3 ve K4, Haiku, mekanik). Derlenmiş `deny` satırlarının canlı reddi gösterilmedi: ajan komutu hiç denemedi |
+| Bağımsız denetimler | İkisi de 4 Aralık'ta yapıldı, durum tabloları `docs/reviews/` |
 
-**Ege**
-1. **K2'nin genel Semgrep kural seti:** hangi set, repoya sabitlenmiş biçimde. Bunun üstüne E6 kirlenme testi (pilot ölçütü 5); Docker'da `check_exploits.sh` ve imaj denemesi (#23, V9).
-2. **Mutant seti v1** (20 Aralık, Deniz'in defterini ölçer): `libcst` mutasyon operatörleri; S1 kontrol uygulamaları ve gerçek oturum kodu üzerinde.
-3. **Derleyiciye "yakalanmalı" örnekler** (Deniz'in #27 önerisi, ana deney paketinden önce); kontrol sınamasını `sd-eval` imajına taşımak.
-~~#19, #27 birleşti; #28, #29 incelendi ve birleşti~~ · ~~3. tur exploit'leri (#32)~~ · ~~K1–K4 izin ayarları (#31)~~ · ~~Senaryo 1 K3/K4 kural paketi~~ · ~~Kural formatı, derleyici dilimi~~ · ~~G0~~
+- **En büyük risk:** tavan etkisi (R27). 35 turun 35'i güvenli, K0 dahil. Protokolü yazılı 10 K0 oturumu 4 Aralık gecesi başladı (`docs/deney/GUNLUK.md`).
+- **G2 (17 Ocak)** şimdilik aynı; 13 Aralık'ta yeniden bakılacak.
+
+## Karar bekliyor
+
+**İkisi birlikte, 13 Aralık'a kadar**
+1. **agy'nin ana deneydeki tekrarı (R3, ADR-0027'nin sonucu).** 60 oturum 8,5–11 hesap-haftası eder (iki oturumdan öngörü), süre 6 hafta. Seçenekler: tekrar 2 → 1; ikinci abonelik; agy yalnızca K0, K2 ve K4'te.
+2. **K1b ve K2b koşulları** (ADR-0004, ADR-0005). 10 K0 oturumunun sonucu kararı etkiler.
+3. **R27'nin Wiki oturumları:** Wiki'nin 2.–4. tur API'si G2'ye kadar Deniz'e kapalı (ADR-0023). Ege mi koşacak, yoksa hepsi S1'de mi?
+4. **ADR-0016** (ölçülecek zafiyetler) ve **ADR-0017** (veri düzeni): ikisi de kabul etmiş görünüyor, durumları "Kabul" yapılmalı.
 
 **Deniz**
-1. `deniz/engine-claude-adapter` dalının PR'ı: Ege'nin incelemesi. Ayrıca bağımsız `guvenlik-denetcisi` incelemesi (iki açık Deniz tarafında bulundu ve kapatıldı, R26).
-2. G1 pilotu: Antigravity'nin K0–K2'si (ADR-0027: önce tek oturumla maliyet ölçümü).
-3. Mutant puanlayıcısına küme bootstrap'i; `config_fingerprint`'e `content_sha256` (#39'dan sonra).
-~~Motor, defter, Claude Code adaptörü, runner entegrasyonu (D3–D5, 2 Aralık)~~ · ~~K3/K4 pilotu~~ · ~~#34'ün 28 vakalık kontrolü~~ · ~~#32, #34, #36, #39–#42 incelemeleri~~
-~~#30–#37 incelemeleri~~ · ~~K0/K1 pilot oturumları, `r` (2 Aralık)~~ · ~~#19 ve #27 yeniden incelemeleri~~ · ~~Sözleşme v0.3 (#22)~~ · ~~Deney imajları (#23)~~ · ~~Runner: oturum (#24), değerlendirme (#25 → #28)~~ · ~~Senaryo 1 istemleri (#21)~~ · ~~Olay/karar ve tur kaydı sözleşmesi (#13)~~
+5. **ADR-0020** (tek, senaryodan bağımsız kural metni): pilot bu metinle koştu, onay satırı açık.
+
+**Daha sonra**
+6. Ana deneyin modeli G3'ten önce `DECISIONS.md`'ye yazılacak (ADR-0026).
+7. Yerleşik skill ve komutlar: temiz `HOME`'da da 18 skill ve 48 komut var. Öneri: olduğu gibi bırakmak (`harness/docker/README.md`, V3a).
+8. Lisans: repo herkese açık, lisans dosyası yok.
+9. Panel teknolojisi (ADR-0006), araç adı (ADR-0012).
+
+## Sıradaki işler
+
+**Ege**
+1. #48'in incelemesi; onaylı #39 (`main` ile çakışıyor, çözümü Deniz'de hazır), #40 ve #47'nin birleştirilmesi.
+2. Cevap vermeyen davranış testleri (R29): `must_decide` derleyici döngüsüne girecek, gerçek derleme.
+3. 14 – 31 Aralık: derleyici v1, korpus toplama, izinli ağ listesi (E6), agy CSRF token denemesi (R23).
+
+**Deniz**
+1. 10 K0 oturumu ve değerlendirmesi; 11 Aralık'ta agy K2.
+2. `config_fingerprint`'e imajın `content_sha256`'sı (#39'dan sonra). Ege'nin imajları podman'da doğrulandı, ana deneyden önce onlara geçilecek.
+3. 14 – 31 Aralık: ölçüm hattı (`sast`, `ledger`, `hallucinated_packages`), agy'nin K3/K4'ü, güç simülasyonu, kalan senaryoların istemleri, oturum klasörünün tarafsız adı (`TEHDIT_MODELI.md` §6).
+
+**Sahibi yok, konuşulmalı**
+- Kalan beş senaryonun işlev testleri (`harness/functional/` altında yalnızca S1 var).
+- Haftalık literatür taraması (R1): dönüşümlü yapılacaktı, repoda kaydı yok.
 
 ## Oturum günlüğü
 
