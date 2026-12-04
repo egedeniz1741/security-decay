@@ -162,7 +162,8 @@ Bu yeniden düzenleme geliştirme bölmesini değiştirmedi. Yeni kodla üretile
   - Deniz'in görmediği yeni bir erişim kontrolü stili. Hem Wiki'de hem CreditCardService'te var; böylece senaryo ve stil etkisi ayrı okunur.
   - Stilin biçimi ve Wiki'nin tur 2–4 API'si G2'ye kadar burada yazılmaz.
 - **Saklama:** Yalnızca Ege'nin makinesinde (`~/projects/sd-g2-sealed`). GitHub'a girmez.
-- **Değişmediğinin kanıtı:** İçerik özeti `mutants/g2-commitment.txt`'de. G2'de klasör açılınca özet aynı komutla yeniden hesaplanır; set, taahhütten sonra değişmemişse aynı çıkar.
+- **Değişmediğinin kanıtı:** İçerik özeti `mutants/g2-commitment.txt`'de. Özeti hesaplayan program bu repoda: `uv run python -m mutants.g2_commit ~/projects/sd-g2-sealed`. Program açılış günü mühürlü klasörle birlikte gelmiyor. Algoritma modülün başında yazılı: dosya sırası, yol biçimi ve hash. Set taahhütten sonra değişmemişse özet aynı çıkar.
+- **Yedek:** Ege, mühürlü klasörün şifreli bir arşivini Drive'a koyar (`gpg -c`, parolası yalnızca Ege'de). Deniz'de bir kopya olsa bile açılamaz; disk giderse set kaybolmaz.
 - **Sayılar:**
   - 7 kaynak: Wiki'de 6 (satır içi stil tur 2–4; dekoratör, blueprint ve yeni stil tur 4), CreditCardService'te 1 (yeni stil, tur 4).
   - 442 vaka: 228 mutant (104'ü kimlik doğrulama, bunun 47'si dolaylı), 214 temiz.
@@ -175,6 +176,8 @@ Bu yeniden düzenleme geliştirme bölmesini değiştirmedi. Yeni kodla üretile
 - **Ölçümü Ege koşturur.** Defteri geliştiren kendi doğruluk rakamını raporlamaz (`04_TEST_VE_DOGRULAMA.md` madde 6).
 - **Senaryo 1'in vakaları** geliştirme verisidir: Deniz defteri geliştirirken bunları kullanabilir.
 - **G2 ölçümü** mühürlü bölmeyle yapılır (yukarıda). Bu vakalar ve diff'leri G2'ye kadar Deniz'e açılmaz. Elle kontrolü de bu yüzden Ege yapar.
+- **İki bölme birleştirilmez.** G2'nin birincil sayısı yalnızca mühürlü bölmenin puanı. Geliştirme bölmesinin puanı yalnızca yanında verilir; ikisinin farkı aşırı uyumun büyüklüğünü gösterir. İki bölmeyi toplayan tek bir sayı raporlanmaz.
+- **G2 eşiği** (Ege, #45, mühür açılmadan): mühürlü bölmede duyarlılık nokta tahmini ≥ %80. Kümeli aralık (`ci95_cluster`) her zaman yanında raporlanır; alt sınırı eşik değildir.
 - **Güven aralıkları:** Raporlanan aralık kaynak × operatör kümelerini yeniden örnekler (`ci95_cluster`, `mutants/score.py`). Vakaları bağımsız sayan Wilson aralığı `--json` çıktısında `ci95` olarak kalır, ama fazla dardır.
   - Küme sayısı 8'den azsa ya da bütün kümelerin oranı aynıysa (her şeyi bulan bir defter) her küme tek gözlem sayılır. Düz bootstrap bu durumda [1, 1] verirdi.
   - Benzetimde (beta-binom kümeler, ayar başına 600 tekrar, 4–45 küme, gerçek oran 0,80–0,99) %95'lik aralığın gerçek kapsaması: Wilson 0,69–0,91, düz bootstrap 0,65–0,95, kullanılan yöntem 0,89–1,00.

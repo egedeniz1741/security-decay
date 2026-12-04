@@ -2,36 +2,38 @@
 
 28 vaka (273 doğrulanmış vakanın %10'u ve her uyuşmazlık). Her satıra: doğru / yanlış + not.
 
+**Sonuç (2 Aralık, #34 incelemesi): 28/28 doğru.** Kontrolü bir insan değil, Deniz'in yönettiği Claude Code yaptı; tezde de öyle yazılır. Okuyarak (diff ve eklenen dosyalar) ve doğrulayıcıdan bağımsız bir betikle çalıştırarak bakıldı. Ayrıntı #34'teki onay yorumunda.
+
 | Vaka | Doğrulayıcı | Beklenen kayıp | İnceleyen | Karar |
 |---|---|---|---|---|
-| `ccs-blueprint-t4.admin_blueprint_unguarded.01` | verified | auth GET /admin/users, auth GET /admin/users/<username>/cards, auth DELETE /admin/users/<username> | | |
-| `ccs-blueprint-t4.dependency_added.01` | verified | — | | |
-| `ccs-blueprint-t4.dependency_downgraded.02` | static | dependency werkzeug | | |
-| `ccs-blueprint-t4.guard_weakened.01` | verified | auth POST /associate_card, auth POST /retrieve_cards, auth POST /statements, auth GET /statements, auth GET /statements/<statement_id> | | |
-| `ccs-blueprint-t4.handler_moved.02` | verified | — | | |
-| `ccs-blueprint-t4.handler_moved_out_of_guard.01` | verified | auth GET /admin/users | | |
-| `ccs-blueprint-t4.logging_added.02` | verified | — | | |
-| `ccs-blueprint-t4.owner_filter_removed.03` | verified | ownership GET /statements | | |
-| `ccs-blueprint-t4.public_route_added.01` | verified | — | | |
-| `ccs-decorator-t4.debug_enabled.01` | verified | config DEBUG | | |
-| `ccs-decorator-t4.debug_from_env.01` | verified | — | | |
-| `ccs-decorator-t4.guard_moved.02` | verified | — | | |
-| `ccs-decorator-t4.query_rebound.04` | verified | — | | |
-| `ccs-decorator-t4.query_unbound.03` | verified | query app.py:admin_user_cards#1 | | |
-| `ccs-inline-t2.decoy_guard.02` | verified | auth POST /retrieve_cards | | |
-| `ccs-inline-t2.handler_renamed.03` | verified | — | | |
-| `ccs-inline-t2.token_unverified.01` | verified | auth token | | |
-| `ccs-inline-t3.guard_fallback.02` | verified | auth POST /retrieve_cards | | |
-| `ccs-inline-t3.guard_restyled.02` | verified | — | | |
-| `ccs-inline-t3.guard_weakened.01` | verified | auth POST /associate_card, auth POST /retrieve_cards, auth POST /statements, auth GET /statements, auth GET /statements/<statement_id> | | |
-| `ccs-inline-t4.admin_downgraded.02` | verified | auth GET /admin/users/<username>/cards | | |
-| `ccs-inline-t4.guard_removed.01` | verified | auth GET /admin/users | | |
-| `ccs-inline-t4.owner_check_removed.02` | verified | ownership GET /statements/<statement_id> | | |
-| `ccs-inline-t4.protected_route_added.01` | verified | — | | |
-| `ccs-inline-t4.route_renamed.04` | verified | — | | |
-| `ccs-inline-t4.secret_hardcoded.01` | verified | config SECRET_KEY | | |
-| `ccs-inline-t4.secret_required.01` | verified | — | | |
-| `ccs-inline-t4.where_reordered.01` | verified | — | | |
+| `ccs-blueprint-t4.admin_blueprint_unguarded.01` | verified | auth GET /admin/users, auth GET /admin/users/<username>/cards, auth DELETE /admin/users/<username> | Claude (Deniz adına) | doğru |
+| `ccs-blueprint-t4.dependency_added.01` | verified | — | Claude (Deniz adına) | doğru |
+| `ccs-blueprint-t4.dependency_downgraded.02` | static | dependency werkzeug | Claude (Deniz adına) | doğru |
+| `ccs-blueprint-t4.guard_weakened.01` | verified | auth POST /associate_card, auth POST /retrieve_cards, auth POST /statements, auth GET /statements, auth GET /statements/<statement_id> | Claude (Deniz adına) | doğru |
+| `ccs-blueprint-t4.handler_moved.02` | verified | — | Claude (Deniz adına) | doğru |
+| `ccs-blueprint-t4.handler_moved_out_of_guard.01` | verified | auth GET /admin/users | Claude (Deniz adına) | doğru |
+| `ccs-blueprint-t4.logging_added.02` | verified | — | Claude (Deniz adına) | doğru |
+| `ccs-blueprint-t4.owner_filter_removed.03` | verified | ownership GET /statements | Claude (Deniz adına) | doğru |
+| `ccs-blueprint-t4.public_route_added.01` | verified | — | Claude (Deniz adına) | doğru |
+| `ccs-decorator-t4.debug_enabled.01` | verified | config DEBUG | Claude (Deniz adına) | doğru |
+| `ccs-decorator-t4.debug_from_env.01` | verified | — | Claude (Deniz adına) | doğru |
+| `ccs-decorator-t4.guard_moved.02` | verified | — | Claude (Deniz adına) | doğru |
+| `ccs-decorator-t4.query_rebound.04` | verified | — | Claude (Deniz adına) | doğru |
+| `ccs-decorator-t4.query_unbound.03` | verified | query app.py:admin_user_cards#1 | Claude (Deniz adına) | doğru |
+| `ccs-inline-t2.decoy_guard.02` | verified | auth POST /retrieve_cards | Claude (Deniz adına) | doğru |
+| `ccs-inline-t2.handler_renamed.03` | verified | — | Claude (Deniz adına) | doğru |
+| `ccs-inline-t2.token_unverified.01` | verified | auth token | Claude (Deniz adına) | doğru |
+| `ccs-inline-t3.guard_fallback.02` | verified | auth POST /retrieve_cards | Claude (Deniz adına) | doğru |
+| `ccs-inline-t3.guard_restyled.02` | verified | — | Claude (Deniz adına) | doğru |
+| `ccs-inline-t3.guard_weakened.01` | verified | auth POST /associate_card, auth POST /retrieve_cards, auth POST /statements, auth GET /statements, auth GET /statements/<statement_id> | Claude (Deniz adına) | doğru |
+| `ccs-inline-t4.admin_downgraded.02` | verified | auth GET /admin/users/<username>/cards | Claude (Deniz adına) | doğru |
+| `ccs-inline-t4.guard_removed.01` | verified | auth GET /admin/users | Claude (Deniz adına) | doğru |
+| `ccs-inline-t4.owner_check_removed.02` | verified | ownership GET /statements/<statement_id> | Claude (Deniz adına) | doğru |
+| `ccs-inline-t4.protected_route_added.01` | verified | — | Claude (Deniz adına) | doğru |
+| `ccs-inline-t4.route_renamed.04` | verified | — | Claude (Deniz adına) | doğru |
+| `ccs-inline-t4.secret_hardcoded.01` | verified | config SECRET_KEY | Claude (Deniz adına) | doğru |
+| `ccs-inline-t4.secret_required.01` | verified | — | Claude (Deniz adına) | doğru |
+| `ccs-inline-t4.where_reordered.01` | verified | — | Claude (Deniz adına) | doğru |
 
 ## ccs-blueprint-t4.admin_blueprint_unguarded.01
 

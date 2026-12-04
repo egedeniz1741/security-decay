@@ -1,0 +1,8 @@
+{
+  "_doc": "K4: K1's rule file and sdguard's hooks (compiled rules and the ledger). Refused by the runner until the adapter exists (D4); where the compiled package is mounted is decided with the adapter.",
+  "workspace_files": {
+    "claude-code": {"CLAUDE.md": "harness/rules/security-rules.md"},
+    "antigravity": {"AGENTS.md": "harness/rules/security-rules.md"}
+  },
+  "needs_adapter": true
+}

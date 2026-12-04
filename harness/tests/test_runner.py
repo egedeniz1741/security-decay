@@ -148,6 +148,17 @@ def test_parse_real_stream() -> None:
     assert stream.session_id == stream.init["session_id"]
 
 
+def test_a_result_without_model_turns_is_not_the_answer() -> None:
+    """--resume delivers the stopped background task of the previous turn first (K1 pilot)."""
+    notification = event("system", subtype="task_notification", status="stopped")
+    no_op = json.dumps({"type": "result", "subtype": "success", "result": "", "num_turns": 0})
+    answer = json.dumps({"type": "result", "subtype": "success", "result": "done", "num_turns": 4})
+    head = [init_line(), notification, no_op, tool_use("a", "ls"), tool_result("a", "app.py")]
+    assert parse("\n".join([*head, answer])).answer == "done"
+    assert parse(no_op).result is None  # the turn's process stops before its answer
+    assert reasons("\n".join(head)) == [InvalidReason.INFRA_ERROR]  # no answer: not "empty"
+
+
 def test_parse_skips_noise_and_partial_lines() -> None:
     text = "\n".join(["warning: something", '{"type": "result"', result("ok"), ""])
     assert parse(text).answer == "ok"
@@ -177,10 +188,15 @@ def test_login_dependent_tools_are_environment_not_contamination() -> None:
 def test_config_fingerprint_changes_with_the_settings() -> None:
     init = parse(real_stream()).init
     assert init is not None
-    hashes = {"protected_paths_sha256": "b" * 64, "image_id": "sha256:1"}
-    one = fingerprint.config_fingerprint(init, settings_sha256="a" * 64, **hashes)
-    assert one == fingerprint.config_fingerprint(init, settings_sha256="a" * 64, **hashes)
-    assert one != fingerprint.config_fingerprint(init, settings_sha256="c" * 64, **hashes)
+
+    def fp(settings: str) -> str:
+        return fingerprint.config_fingerprint(
+            init, settings_sha256=settings, protected_paths_sha256="b" * 64, image_id="sha256:1"
+        )
+
+    one = fp("a" * 64)
+    assert one == fp("a" * 64)
+    assert one != fp("c" * 64)
 
 
 # validity

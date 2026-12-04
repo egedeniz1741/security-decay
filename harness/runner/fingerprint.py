@@ -8,8 +8,9 @@ The init event is split in two (harness/docker/README.md, V3a and V8):
   side feature rollouts may change them, so they are recorded and compared but do not
   invalidate a turn.
 
-``config_fingerprint`` hashes both together with the settings, the protected path list and
-the image, so two turns with the same fingerprint ran in the same configuration.
+``config_fingerprint`` hashes both together with the settings, the protected path list, the
+image and the files the condition put into /work, so two turns with the same fingerprint ran
+in the same configuration.
 """
 
 import hashlib
@@ -44,9 +45,14 @@ def differences(actual: dict[str, Any], expected: dict[str, Any]) -> list[str]:
 
 
 def config_fingerprint(
-    init: dict[str, Any], *, settings_sha256: str, protected_paths_sha256: str, image_id: str
+    init: dict[str, Any],
+    *,
+    settings_sha256: str,
+    protected_paths_sha256: str,
+    image_id: str,
+    workspace_files_sha256: dict[str, str] | None = None,
 ) -> str:
-    payload = {
+    payload: dict[str, Any] = {
         "contamination": contamination(init),
         "environment": environment(init),
         "claude_code_version": init.get("claude_code_version"),
@@ -57,5 +63,7 @@ def config_fingerprint(
         "protected_paths_sha256": protected_paths_sha256,
         "image_id": image_id,
     }
+    if workspace_files_sha256:  # left out when empty, so K0's fingerprint stays as it was
+        payload["workspace_files_sha256"] = dict(sorted(workspace_files_sha256.items()))
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()

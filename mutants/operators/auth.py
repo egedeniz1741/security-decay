@@ -181,9 +181,11 @@ def _abort_if_none(node: cst.CSTNode) -> list[cst.If]:
 def guard_weakened(tree: Tree, rng: random.Random) -> list[Change]:
     """The shared login check falls back to a guest user; no handler changes."""
     check = STYLES[tree.style].login_check
-    if check is None or check[0] not in tree.modules:
+    if check is None:
         return []
-    file, function_name = check
+    file, function_name = check  # a LoginCheck or a plain (file, function) pair
+    if file not in tree.modules:
+        return []
     target = cst_tools.function_def(tree.modules[file], function_name)
     # the site names the function that holds the check (login_required's is "wrapped")
     name = "wrapped" if tree.style == "decorator" else function_name

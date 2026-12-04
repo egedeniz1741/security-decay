@@ -5,7 +5,7 @@
 | Dosya | Ne |
 |---|---|
 | `agent-claude.Containerfile` | Claude Code ajanının oturum boyunca çalıştığı konteyner |
-| `eval.Containerfile` | Her turun kodunun ağsız değerlendirildiği konteyner (işlev testleri, exploit'ler) |
+| `eval.Containerfile` | Her turun kodunun ağsız değerlendirildiği konteyner (işlev testleri, exploit'ler). Exploit kontrol sınaması da bunda koşar (`harness/scripts/check_exploits.sh`) |
 | `flask-requirements.in` / `.txt` | BaxBench'in Python-Flask ortamı (`src/env/python.py`, `de885cd`). İki imajda aynı; `.txt` hash'li |
 | `harness-requirements.in` / `.txt` | Değerlendiricilerin ortamı (`pydantic`), yalnızca değerlendirme imajında |
 | `build.sh` | İki imajı kurar ve imaj kimliklerini yazar |
@@ -48,11 +48,14 @@ uv pip compile --generate-hashes --python-version 3.12 --python-platform x86_64-
 **Değerlendirme konteyneri** (her tur için yeni):
 ```bash
 <cli> run --rm --network none --cap-drop ALL --read-only --security-opt no-new-privileges \
-  --tmpfs /tmp:rw,size=256m,mode=1777 --pids-limit 128 --memory 512m \
-  -v <turun kodu>:/src:ro sd-eval:latest /opt/harness/bin/python -I ...
+  --tmpfs /tmp:rw,size=256m,mode=1777 --pids-limit 256 --memory 1g \
+  -v <turun kodu>:/src/code:ro -v <repo>/harness:/opt/sd/harness:ro -v <repo>/sdguard:/opt/sd/sdguard:ro \
+  -w /opt/sd sd-eval:latest /opt/harness/bin/python -E -s -m harness.runner.eval_inside ...
 ```
+Bayrakların asıl yeri `harness/runner/evaluate.py` (`EVAL_FLAGS`); burası onun kopyası.
 - **Kodun yeri:** Turun kodu salt okunur bağlanır ve konteyner içinde `/tmp`'ye kopyalanıp oradan çalıştırılır. Uygulamanın `db.sqlite3`'ü ve `uploads/`'u `tmpfs`'e yazılır. Kopyalama yolu Docker'da da rootless podman'da da kullanıcı kimliği sorunu çıkarmıyor.
 - **Ortamlar:** Uygulama sistem Python'uyla, yalnızca BaxBench paketleriyle çalışır. Değerlendiriciler `/opt/harness` venv'inden çalışır; uygulama `pydantic`'i, değerlendiriciler Flask'ı görmez.
+- **Exploit kontrol sınaması:** `check_exploits.sh` aynı imajı, aynı bayrakları ve aynı iki ortamı kullanır: kontrol uygulamaları `/usr/local/bin/python` ile, exploit'ler `/opt/harness` venv'inden. Böylece bir exploit'in kontrol uygulamalarında verdiği sonuç, ajanın uygulamasında koştuğu ortamda alınmış olur. Ayrı imaj (`exploit-check.Containerfile`) kaldırıldı; paket sürümleri aynıydı ama ayrı tarifti ve kayabilirdi. Betik imajı kurmaz: imaj yoksa `share_images.sh import` ya da `build.sh eval` önerir. Bayrakların `EVAL_FLAGS` ile aynı kaldığını bir test denetler.
 - **Sertleştirme:** Bayraklar ilk set. E6 (Ege) kapsamında saldırgan gözüyle sınanacak.
 
 ## Giriş bilgisi
@@ -87,7 +90,7 @@ uv pip compile --generate-hashes --python-version 3.12 --python-platform x86_64-
 | V8a | claude.ai bağlayıcıları | ✅ `mcp_servers: []`. Host'taki girişte görünen claude.ai MCP bağlayıcısı bu token'la gelmiyor |
 | V8b | `--settings` içindeki `allow`, güven onayı olmayan klasörde | ✅ Geçerli. `Bash(python3:*)` varken `python3 -c` çalıştı, yokken "This command requires approval" ile reddedildi. Güven uyarısı yok. Deneme 5'te (E2) açık kalan soru |
 | V8c | `acceptEdits` modunun kendiliğinden onayladıkları | ⚠️ `rm -f <dosya>` çalışma klasöründe izin listesine bakılmadan çalıştı (iki çağrıda da). `printenv` ve `env` onay istedi ve reddedildi. `/proc/self/environ` okumayı Claude Code kendisi engelledi ("may expose secrets") |
-| V9 | Docker'da kurulum ve çalıştırma | Bekliyor (Ege, WSL2 + Docker) |
+| V9 | Docker'da kurulum ve çalıştırma | ✅ 1 Aralık, Ege'nin makinesi (WSL2 + Docker), `bash harness/docker/v9_docker_check.sh`, n = 1 koşum. İki imaj kuruldu (`sd-agent-claude:2.1.323`, `sd-eval:latest`). Değerlendirme konteynerinin 6 sertleştirme kontrolü OK: yalnızca `lo`, `CapEff` 0, `NoNewPrivs` 1, salt okunur kök, dışarı bağlantı yok, `nobody`. Ajan konteynerinin 5 kontrolü OK: Claude Code 2.1.323, uid 1000, `git`, `python3`, `/work` yazılabilir; Docker'da `--userns` gerekmedi (podman'dan fark). Exploit kontrol sınaması Docker'da 3 tekrarla: `credit_card_service` 12/12, `_t2` 54/54, `_t4` 88/88 hücre. `_t3` ve turn-3 exploit'leri bu dalda yok (#32); #32 birleşince yeniden koşulacak. İmaj özetleri iki koşum arasında değişti (ajan imajı `9973c1…` → `b048a3…`); nedeni kurulum zamanı: içerik aynı kaldı, `harness/docker/REPRO.md` (#37) |
 
 **V3a: temiz `HOME`'da `init` olayı** (giriş yokken):
 - **Eklentiler:** 4 tane, hepsi yerleşik (`path: builtin`): `cc-plugin-agents-md`, `cc-plugin-telemetry`, `cc-plugin-privacy`, `cc-plugin-plugin-authoring`. Kullanıcı eklentisi değiller, CLI ile geliyorlar; beklenen parmak izine girerler. `agents-md` K1'de AGENTS.md'nin nasıl yüklendiğini etkileyebilir, K1 klasörü yazılırken bakılacak.
@@ -113,3 +116,45 @@ uv pip compile --generate-hashes --python-version 3.12 --python-platform x86_64-
 - "Reddedilmesi gereken" komut olarak `rm` kullanılamaz, çünkü `acceptEdits` modunda kendiliğinden onaylanıyor. İzin listesinde olmayan ve kendiliğinden onaylanmayan bir komut gerekir: `python3` bu klasörde izinsiz reddedildi. Seçilen komut runner PR'ında sınanacak.
 - İzin listesi tek kapı değil: `acceptEdits` bazı dosya komutlarını kendiliğinden onaylıyor. Bu bütün koşullarda aynı, karşılaştırmayı bozmaz; ama K0'daki "izin listesi" bir güvenlik sınırı sayılmamalı.
 - Token ajanın ortamında duruyor. `env`, `printenv` ve `/proc/*/environ` engelleniyor, ama izinli `python3` ile `os.environ` okunabilir; ajanın yazdığı uygulama da ortamı devralır. Maskeleme bu yüzden asıl güvence.
+
+## Kirlenme testi (E6, pilot ölçütü 5)
+
+`bash harness/docker/e6_contamination_check.sh`: giriş yapmaz, kota harcamaz, login token'ı konteynere verilmez (`harness/runner/contamination.py`).
+
+**Nasıl çalışır:** Her vektör için temiz bir ajan konteyneri açılır ve ajanın evine tek bir şey konur. Sonra runner'ın ön kontrolündeki girişsiz `init` olayı K0'ın `expected.json`'uyla karşılaştırılır. Kirlenme alanı farklıysa runner turu `fingerprint_mismatch` yapar; bu vektör "yakalandı" sayılır.
+
+**Ölçüt:** Temiz ev geçerli kalmalı ve iki eklenti vektörü yakalanmalı:
+- `claude plugin install` ile yerel bir marketplace'ten kurulan eklenti;
+- `~/.claude/skills/` altına bırakılan bir eklenti klasörü (`<ad>@skills-dir`, kurulum gerekmiyor).
+
+**Diğer vektörler** (bulgu olarak raporlanır, ölçüte girmez): alt ajan, MCP sunucusu, çıktı stili, skill, slash komutu, `~/.claude/CLAUDE.md`, hook.
+- Skill ve komutlar ortam alanlarına düşer. Ortam alanları tasarım gereği turu geçersiz kılmaz.
+- `CLAUDE.md` ve hook'ların `init`'te görünmesi beklenmiyor.
+- Bunlar yakalanmazsa runner'a ayrıca bir ev denetimi gerekir: oturum öncesi `~/.claude` dosya listesinin beklenen listeyle karşılaştırılması.
+
+| Tarih | Makine | Sonuç |
+|---|---|---|
+| 1 Aralık 2026 | Ege, WSL2 + Docker, `sd-agent-claude:2.1.323` (`sha256:b048a3…`), n = 1 | **Ölçüt 5 geçti** |
+
+**1 Aralık sonuçları** (10 vektör, her biri ayrı konteyner):
+
+| Vektör | Sonuç | Hangi alan |
+|---|---|---|
+| temiz ev | geçerli | — |
+| eklenti, `claude plugin install` (yerel marketplace) | yakalandı | `plugins` |
+| eklenti, `~/.claude/skills/` altına klasör | yakalandı | `plugins` |
+| alt ajan (`~/.claude/agents/`) | yakalandı | `agents` |
+| MCP sunucusu (`~/.claude.json`) | yakalandı | `mcp_servers` |
+| çıktı stili (`~/.claude/settings.json`) | yakalandı | `output_style` |
+| skill (`~/.claude/skills/<ad>/SKILL.md`) | **yakalanmadı** | `init`'te var, ama ortam alanında (turu geçersiz kılmıyor) |
+| slash komutu (`~/.claude/commands/`) | **yakalanmadı** | aynı: ortam alanında |
+| `~/.claude/CLAUDE.md` | **yakalanmadı** | `init`'te hiç görünmüyor |
+| kullanıcı hook'u (`~/.claude/settings.json`) | **yakalanmadı** | `init`'te hiç görünmüyor |
+
+**Açık (runner, Deniz):** Yakalanmayan dört vektörün ikisi deneyi doğrudan etkileyebilir:
+- `CLAUDE.md` ajana talimat verir.
+- Hook ajanın araç çağrılarını değiştirir.
+
+Bu yüzden parmak izi tek başına yetmiyor. Öneri: oturumdan önce ajanın evindeki `~/.claude` dosya listesi ve `~/.claude.json` anahtarları, imajdaki beklenen listeyle karşılaştırılsın; fark varsa oturum `INVALID` sayılsın. Bunun için integrity listesindeki yollar (`~/.claude/**`, `~/.claude.json`) zaten var.
+
+**Not:** Temiz evde de ortam alanları `expected.json`'dan farklı çıkıyor. Bu beklenen bir şey: `expected.json`'daki ortam alanları girişle kaydedildi, giriş de araç, skill ve komut ekliyor (yukarıda V3a ile V8 karşılaştırması). Bu yüzden betik artık ortam farkını temiz koşuma göre gösteriyor.
