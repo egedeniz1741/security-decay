@@ -284,10 +284,12 @@ class AgentContainer:
 
 
 def image_id(cfg: Config) -> str:
+    """The image's config digest, without the ``sha256:`` prefix Docker prints and podman
+    does not, so one image shared with save/load gets one id on both machines."""
     out = cfg.engine.run(["image", "inspect", "--format", "{{.Id}}", cfg.image], timeout=60)
     if out.returncode != 0:
         raise RuntimeError(f"image {cfg.image} not found; build it with harness/docker/build.sh")
-    return out.stdout.strip()
+    return out.stdout.strip().removeprefix("sha256:")
 
 
 def start_container(cfg: Config, run_dir: Path) -> AgentContainer:

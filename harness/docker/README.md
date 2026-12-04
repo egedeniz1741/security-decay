@@ -151,10 +151,31 @@ Bayrakların asıl yeri `harness/runner/evaluate.py` (`EVAL_FLAGS`); burası onu
 | `~/.claude/CLAUDE.md` | **yakalanmadı** | `init`'te hiç görünmüyor |
 | kullanıcı hook'u (`~/.claude/settings.json`) | **yakalanmadı** | `init`'te hiç görünmüyor |
 
-**Açık (runner, Deniz):** Yakalanmayan dört vektörün ikisi deneyi doğrudan etkileyebilir:
-- `CLAUDE.md` ajana talimat verir.
-- Hook ajanın araç çağrılarını değiştirir.
+**Kapandı (#38, 2 Aralık):** Runner artık oturum açılır açılmaz, hiçbir `claude` çağrısından önce korunan yolları tarıyor ve koşulun beklenen başlangıç durumuyla karşılaştırıyor; fark varsa oturum `aborted_preflight` ile duruyor. Deniz bu taramayı 9 kirlenme vektörüne karşı denedi (rootless podman, n = 1): 9'u da yakalandı, temiz ev geçti. Betik de artık her vektörde bu taramayı alıyor ve iki sütun basıyor: `init` (parmak izi) ve `tarama` (başlangıç taraması).
 
-Bu yüzden parmak izi tek başına yetmiyor. Öneri: oturumdan önce ajanın evindeki `~/.claude` dosya listesi ve `~/.claude.json` anahtarları, imajdaki beklenen listeyle karşılaştırılsın; fark varsa oturum `INVALID` sayılsın. Bunun için integrity listesindeki yollar (`~/.claude/**`, `~/.claude.json`) zaten var.
+**Ölçütün yeni hali:** Temiz ev iki kontrolden de geçer. Her vektör en az birine takılır. Eklentiler parmak izinin kendisinde yakalanır.
 
 **Not:** Temiz evde de ortam alanları `expected.json`'dan farklı çıkıyor. Bu beklenen bir şey: `expected.json`'daki ortam alanları girişle kaydedildi, giriş de araç, skill ve komut ekliyor (yukarıda V3a ile V8 karşılaştırması). Bu yüzden betik artık ortam farkını temiz koşuma göre gösteriyor.
+
+## İmajların paylaşılması (ADR-0024)
+
+Aynı Containerfile 22 Kasım'da iki makinede aynı içeriği verdi (`REPRO.md`; ilk görülen fark motordan geliyordu). Ama ajan imajındaki `apt-get install` sürüm sabitlemiyor: sonradan kurulan imaj kayabilir. Bu yüzden, apt sürümleri sabitlenene kadar, imajlar bir kez Ege'nin makinesinde kurulur ve arşiv olarak dağıtılır.
+
+```bash
+bash harness/docker/share_images.sh export                # Ege: data/images/sd-images-<sürüm>-<tarih>.tar.gz + .json
+bash harness/docker/share_images.sh import <arşiv.tar.gz> # Deniz: .json arşivin yanında olmalı
+```
+
+- `export`: İmaj yoksa kurar. İki imajın katman özetini (`layers_sha256`), içerik özetini (`content_sha256`, ağsız geçici konteynerde) ve bilgi için kimliğini `.json`'a yazar. İmajları `docker save` + `gzip` ile arşivler ve arşivin sha256'sını da kaydeder.
+- `import`: Önce arşivin sha256'sını kontrol eder. Sonra yükler. Her imajın katmanlarını ve içeriğini `.json`'la karşılaştırır. Bir fark varsa hata verir.
+- İki dosya birlikte paylaşılır (ör. Google Drive). İçlerinde giriş bilgisi yok: imajlara token gömülmüyor, runner onu çalışma anında veriyor.
+- **Kimlik iki motorda farklı:** Docker 29 (containerd deposu) `.Id` olarak manifest özetini, podman yapılandırma özetini basıyor. Aynı arşivden yüklenen imaj iki motorda farklı kimlik gösteriyor; `sha256:` önekini atmak bunu eşitlemiyor. İki motorda aynı olan değer katman özetleri (`RootFS.Layers`), bu yüzden `import` onlara bakıyor. Runner'ın parmak izi de kimlik yerine `content_sha256`'yı taşıyacak (Deniz).
+
+**Paylaşılan imajlar (4 Aralık `.json`; imajlar 2 Aralık'ta Ege'nin makinesinde kuruldu, Docker 29.1.2):**
+
+| İmaj | `layers_sha256` | `content_sha256` (`/.dockerenv`'siz) |
+|---|---|---|
+| `sd-agent-claude:2.1.323` | `366055705e12f95939b06e0cb9fa8139f5bfe2770359f93e86b10c83ed573b77` | `3b99313e43ffc57e9df8f234eeecce13e8b23ca95c3070ac06dc912d0d801032` |
+| `sd-eval:latest` | `4207a0fdcabbb6dd9310e5b185a4bf29a30c3f2dc689fcc6a790200075957b07` | `98b0ead4a304e547d6681e67a4d12cf448b74f9fbc7d815047fd9dfc9b1522bb` |
+
+Arşiv: `sd-images-2.1.323-20261204.tar.gz`, 258 MB, sha256 `a38c9796358bb75b105c2314b7b627545ac6ee05c32d672633fc0782b2075d70`. Bu, 2 Aralık'taki arşivle bayt bayt aynı; yalnızca `.json` yeni. İçerik özetleri Deniz'in Docker'da ölçtüğü değerlerle (`3b99313e…`, `98b0ead4…`) aynı. Docker'ın gösterdiği kimlikler (`b048a30f…`, `8388e780…`) yalnızca bilgi için; podman aynı imaja başka kimlik verir.
