@@ -516,7 +516,15 @@ class _Session:
                     lost=[k.split(":", 1)[1] for k in lost],
                 )  # fmt: skip
                 continue
-            widened_rule = rule.model_copy(update={"validation": built.validation})
+            # the widened answer's own claims replace the narrow one's (Deniz, #40 review)
+            widened_rule = rule.model_copy(
+                update={
+                    "targets": built.targets,
+                    "validation": built.validation,
+                    "coverage": built.coverage,
+                    "known_gaps": built.known_gaps,
+                }
+            )
             return replace(outcome, rule=widened_rule, files=built.files, answer=data)
         return None
 
@@ -740,7 +748,7 @@ def render_report(result: CompileResult) -> str:
                 "| Samples | CWE | Required | Rules | Caught | Missed |",
                 "|---|---|---|---|---|---|",
             ]
-            for name, entry in result.must_catch.items():
+            for name, entry in result.must_catch["files"].items():
                 required = "yes" if entry["required"] else "no"
                 lines.append(
                     f"| {name} | {', '.join(entry['cwe'])} | {required} "
@@ -748,6 +756,15 @@ def render_report(result: CompileResult) -> str:
                     f"| {', '.join(entry['missed']) or '-'} |"
                 )
             lines.append("")
+            without = result.must_catch["rules_without_samples"]
+            if without:
+                lines += [
+                    "Rules without samples (their CWEs match no sample file, so this check did",
+                    "not look at them; a narrow rule here goes unnoticed):",
+                    "",
+                ]
+                lines += [f"- {r}: {', '.join(c) or 'no CWE'}" for r, c in without.items()]
+                lines.append("")
     if result.left_out:
         lines += ["## Not classified by the model (check by hand)", ""]
         lines += [f"- {f}:{c.line}: {c.text}" for f, c in result.left_out]

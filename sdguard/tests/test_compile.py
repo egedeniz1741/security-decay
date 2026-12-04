@@ -663,8 +663,8 @@ _WIDE = {
 def test_must_catch_widens_a_rule_that_misses_common_forms(tmp_path: Path) -> None:
     llm = ScriptedLlm({"classify": [_DEBUG_CLASSIFICATION], "R-001": [_NARROW, _WIDE]})
     result = run(llm, tmp_path)
-    assert result.must_catch["cwe_489.py"]["caught"] == 5
-    assert result.must_catch["cwe_489.py"]["missed"] == []
+    assert result.must_catch["files"]["cwe_489.py"]["caught"] == 5
+    assert result.must_catch["files"]["cwe_489.py"]["missed"] == []
     rule = result.ruleset.rules[0]
     assert rule.is_enforced and rule.validation.attempts == 2
     assert result.files["semgrep/R-001.yaml"] == _WIDE["semgrep_rule"]
@@ -672,7 +672,44 @@ def test_must_catch_widens_a_rule_that_misses_common_forms(tmp_path: Path) -> No
     assert len(widen) == 1 and "app.debug = True" in widen[0]["prompt"]
     assert len(widen[0]["must_catch"]["gained"]) == 3 and not widen[0]["must_catch"]["lost"]
     assert "## Must-catch samples" in result.files["report.md"]
-    assert json.loads(result.files["must-catch.json"])["cwe_489.py"]["caught"] == 5
+    assert json.loads(result.files["must-catch.json"])["files"]["cwe_489.py"]["caught"] == 5
+
+
+@needs_semgrep
+def test_a_widened_rule_takes_coverage_and_gaps_from_the_new_answer(tmp_path: Path) -> None:
+    narrow = {**_NARROW, "coverage": "partial", "known_gaps": ["app.debug = True is not reported"]}
+    llm = ScriptedLlm({"classify": [_DEBUG_CLASSIFICATION], "R-001": [narrow, _WIDE]})
+    rule = run(llm, tmp_path).ruleset.rules[0]
+    assert rule.coverage is Coverage.FULL and not rule.known_gaps
+
+
+def _with_cwe(cwe: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The debug rule's classification and narrow answer with another CWE."""
+    rules = _DEBUG_CLASSIFICATION["rules"]
+    assert isinstance(rules, list)
+    classification = {**_DEBUG_CLASSIFICATION, "rules": [{**rules[0], "cwe": [cwe]}]}
+    rule_text = str(_NARROW["semgrep_rule"])
+    answer = {**_NARROW, "semgrep_rule": rule_text.replace("CWE-489", cwe)}
+    return classification, answer
+
+
+@needs_semgrep
+def test_a_neighbouring_cwe_is_checked_against_the_same_samples(tmp_path: Path) -> None:
+    classification, narrow = _with_cwe("CWE-215")
+    llm = ScriptedLlm({"classify": [classification], "R-001": [narrow] * 4})
+    result = run(llm, tmp_path)
+    assert result.must_catch["files"]["cwe_489.py"]["rules"] == ["R-001"]
+    assert result.must_catch["files"]["cwe_489.py"]["caught"] == 2
+
+
+@needs_semgrep
+def test_a_rule_whose_cwe_has_no_samples_is_reported_not_skipped(tmp_path: Path) -> None:
+    classification, narrow = _with_cwe("CWE-1295")
+    llm = ScriptedLlm({"classify": [classification], "R-001": [narrow]})
+    result = run(llm, tmp_path)
+    assert result.must_catch == {"files": {}, "rules_without_samples": {"R-001": ["CWE-1295"]}}
+    assert "Rules without samples" in result.files["report.md"]
+    assert "- R-001: CWE-1295" in result.files["report.md"]
 
 
 @needs_semgrep
@@ -682,7 +719,7 @@ def test_must_catch_keeps_the_rule_and_reports_what_stays_missed(tmp_path: Path)
     assert [c for c in llm.calls if c[0] == "R-001"].__len__() == 4  # first answer + 3 tries
     assert result.files["semgrep/R-001.yaml"] == _NARROW["semgrep_rule"]
     assert result.ruleset.rules[0].is_enforced  # a narrow rule still enforces what it covers
-    assert sorted(result.must_catch["cwe_489.py"]["missed"]) == [
+    assert sorted(result.must_catch["files"]["cwe_489.py"]["missed"]) == [
         "bad_debug_attribute", "bad_debug_config", "bad_debug_config_update",
     ]  # fmt: skip
 
