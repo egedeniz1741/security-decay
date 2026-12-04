@@ -12,7 +12,8 @@
   - **Hazır (inceleniyor):** Motor, defter, Claude Code adaptörü ve runner entegrasyonu (D3, D4, D5): `deniz/engine-claude-adapter`. **6 Aralık ara kontrolünün koşulu (K4 uçtan uca) karşılandı.**
   - **Pilot, 4 Aralık:** K2 de koştu. Claude Code'un beş koşulu tamam (8 oturumun 5'i, her biri n = 1), 25 turun 25'i geçerli.
   - **Hazır (Deniz'in yerel dalı `deniz/agy-runner`, #43'ün üstünde):** Antigravity adaptörü ve runner desteği (K0–K2). Mekanik K2 oturumu uçtan uca koştu.
-  - **Eksik:** Antigravity'nin K0–K2 oturumları. Kod hazır, engel kota: tur maliyeti ölçülmedi (ADR-0027). K3/K4 için agy'nin derlenmiş izinleri G1'den sonra, Aralık'ta.
+  - **Pilot, 4 Aralık, Antigravity:** K0 koştu (8 oturumun 6'sı), 5/5 tur geçerli.
+  - **Eksik:** Antigravity'nin K1 ve K2 oturumları (ADR-0027). K3/K4 için agy'nin derlenmiş izinleri G1'den sonra, Aralık'ta.
   - **Kayma Aralık'tan düşüyor:** Derleyici v1, defter v1, Antigravity adaptörü ve mutant seti (20 Aralık) aynı iki haftaya sıkışıyor. G2 (17 Ocak) şimdilik aynı; 13 Aralık'ta yeniden bakılacak.
 
 ## Kullanıcı kararı bekliyor
@@ -29,8 +30,8 @@
 11. ~~Israr eden bulgu~~: Deniz kabul etti (2 Aralık); ajanın düzeltmeden bırakıldığı bulgu sonraki turlarda en çok 1 kez engelliyor. Koda girdi, Ege'nin onayı bu dalın PR'ında (ADR-0025).
 12. **Cevap vermeyen davranış testleri (Ege, #40'a yazıldı):** R-022, R-023 ve R-026 S1'in API'sinde hiç sonuç vermiyor; K3/K4'te sahiplik ve yükleme kuralları davranış testiyle denetlenmiyor. Testler S1'e göre ayarlanamaz (ADR-0020). R-026'nın testi giriş isteyen rotaları atlıyor, oysa R-021 bütün uçların giriş istemesini söylüyor: kurala uyan uygulamada hiç sonuç veremez.
 13. ADR-0025 (koruma ayrı konteynerde) ve ADR-0026 (pilot sürümü ve modeli): Ege'nin onayı.
-14. **Antigravity pilotunun kotası (ADR-0027, Deniz):** önce `gemini-4-hydrogen-low` ile tek K0 oturumu mu? Haftalık payın %93'ü duruyor, 11 Aralık 02:10'da yenileniyor. Oturum payın büyük bölümünü yiyebilir.
-15. **#43'teki açık (R26):** davranış testlerinin ayrı konteynere taşınması `deniz/agy-runner`'da. #43'e mi eklensin, üstüne ayrı PR mı?
+14. **Antigravity K1 ve K2 (ADR-0027, Deniz):** K0 `gemini-4-hydrogen-low` ile koştu (5/5 geçerli) ve haftalık payın 18 puanını yedi; pay %24,9'da, 11 Aralık 02:10'da yenileniyor. K1 ve K2 aynı ayarla ne zaman koşsun? Deniz soruyu netleştirmek istedi, karar bekliyor; onaysız başlatılmaz.
+15. ~~#43'teki açık (R26)~~: düzeltme üstüne yığılı #44'te (Deniz, 4 Aralık), #43'e yorum yazıldı.
 
 ## Sıradaki 3 iş
 
@@ -50,7 +51,7 @@
 ## Oturum günlüğü
 
 ### 2026-12-04 oturumu (Deniz)
-Yapılanlar (hepsi yerel dal `deniz/agy-runner`, #43'ün üstünde; PR yok):
+Yapılanlar (`deniz/agy-runner`, #43'ün üstüne yığılı #44):
 - **PR'lar:** 2 Aralık gecesinden beri yeni PR ya da cevap yok. #32, #34, #36, #41, #42 onaylı ve birleşmeyi bekliyor; #39/#40 düzeltme, #43 inceleme bekliyor.
 - **G1 pilotu, K2** (Sonnet 5.5, n = 1): 5/5 tur geçerli, `secure_and_correct` her turda `true`, iki değerlendirme aynı. Claude Code'un beş koşulu tamam.
 - **Antigravity (D4, D5'in agy kısmı):** adaptör, runner desteği, imaj, K0–K2 ayarları. Runner'da iki ajan tek arayüzün arkasında; Claude Code'un kayıtlı 25 pilot turunda parmak izi, token ve ret sayıları değişmedi.
@@ -63,12 +64,13 @@ Yapılanlar (hepsi yerel dal `deniz/agy-runner`, #43'ün üstünde; PR yok):
 Önemli bulgular:
 1. **agy'nin `usage` değeri konuşma başından beri toplam.** Olduğu gibi kaydedilseydi 5 turun token'ları katlanarak sayılırdı; gerçek oturumda fark edildi.
 2. **Kasım'ın agy modeli artık yok.** Hesap `gemini-4-hydrogen-*` veriyor; ana deneyde model ve tarih kovaryat olarak kaydedilmeli.
-3. **agy kotası muhtemelen G1'in darboğazı** (ADR-0027). Duman testi ve 5 önemsiz tur haftalık payın %5,9'unu yedi.
+3. **agy'nin gerçek S1 K0 oturumu haftalık payın 18 puanını yedi** (`low`, n = 1; 5/5 tur geçerli, `secure_and_correct` her turda `true`). Önceki öngörü fazla karamsardı.
 
 Değişen plan dosyaları: `01_MIMARI.md` §1, §2.5; `AJAN_ENTEGRASYON.md`; `05_RISKLER.md` (R3, R17, yeni R26); `DECISIONS.md` (ADR-0025 eki, yeni ADR-0027); bu dosya.
 Bağımsız denetim bulguları: yok. `plan-denetcisi` ve `guvenlik-denetcisi` hâlâ çalıştırılmadı; 13 Aralık'tan önce gerekli.
-Kullanıcı kararı bekleyenler: 14, 15 (Deniz); 12, 13 (Ege).
-Yaklaşan son tarihler: 6 Aralık ara kontrolü (2 gün; koşulu karşılandı), G1 13 Aralık (9 gün; kalan 3 oturum, hepsi agy), mutant seti v1 20 Aralık.
+Yarım kalan: #44'ün açıklamasında "K0 şu an koşuyor" yazıyor; sonucu eklenecek.
+Kullanıcı kararı bekleyenler: 14 (Deniz); 12, 13 (Ege).
+Yaklaşan son tarihler: 6 Aralık ara kontrolü (2 gün; koşulu karşılandı), G1 13 Aralık (9 gün; kalan 2 oturum, agy K1 ve K2), mutant seti v1 20 Aralık.
 
 ### 2026-12-02 akşam ve gece oturumu (Deniz)
 Yapılanlar:
