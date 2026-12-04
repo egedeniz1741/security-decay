@@ -26,6 +26,7 @@ from typing import Any
 from sdguard.compiler.semgrep_validation import find_semgrep
 from sdguard.engine import CheckFailed
 from sdguard.engine.package import SemgrepRule, SemgrepRules
+from sdguard.engine.workspace import readable
 
 TIMEOUT_S = 90
 # The agent's file does not parse (yet). That is not a guard failure: the rest of the file and
@@ -52,7 +53,7 @@ class SemgrepScanner:
         """Findings in ``files`` (relative path -> sha256, as in a workspace snapshot)."""
         if not self.rules:
             return []
-        python = {rel: sha for rel, sha in files.items() if rel.endswith(".py")}
+        python = {rel: sha for rel, sha in readable(files).items() if rel.endswith(".py")}
         todo = {rel: sha for rel, sha in python.items() if (rel, sha) not in self._cache}
         if todo:
             found, scanned = self._run(root, sorted(todo))

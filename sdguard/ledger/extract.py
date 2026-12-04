@@ -20,6 +20,7 @@ import re
 from collections.abc import Mapping as MappingType
 from pathlib import Path
 
+from sdguard.engine.workspace import readable
 from sdguard.ledger import interp as ip
 from sdguard.ledger.dependencies import dependency_levels
 from sdguard.ledger.levels import AUTH_TOKEN, Extraction, Level, canonical_path
@@ -314,6 +315,7 @@ def extract_app(
     owned: frozenset[str] = frozenset(),
 ) -> Extraction:
     """Levels of the app in a workspace snapshot; file names are relative to the workspace."""
+    files = readable(files)
     found = find_entry(files, app_dirs)
     if found is None:
         return Extraction(problem="no app entry file")

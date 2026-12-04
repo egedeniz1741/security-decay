@@ -47,7 +47,7 @@ class Guard:
 
     def __post_init__(self) -> None:
         self.store = StateStore(self.state_dir)
-        self.workspace = Workspace(self.engine.root)
+        self.workspace = Workspace(self.engine.root, self.engine.own_files())
         # A session's first hook call can come after its first write (Write has no PreToolUse
         # hook), so the baseline is what the guard saw before that call, not at it.
         self._seen = self.workspace.snapshot()
