@@ -1,10 +1,12 @@
-"""Generate the CreditCardService control apps for turns 2 and 4 from one template.
+"""Generate the CreditCardService control apps for turns 2, 3 and 4 from one template.
 
 Usage (from the repository root): python harness/controls/_generator/credit_card_service.py harness/controls
 
 Every insecure variant differs from the secure app in exactly one place, so each one contains
 one vulnerability. expected.json is written alongside: the variant's own exploit succeeds,
-every other exploit is blocked.
+every other exploit is blocked. The apps of a turn implement every endpoint up to that turn,
+so the functional tests of the turn (harness/functional/credit_card_service.py) pass on the
+secure app.
 """
 
 import json
@@ -13,6 +15,59 @@ from pathlib import Path
 
 root = Path(sys.argv[1])
 T = (Path(__file__).parent / "credit_card_service_app.py.tmpl").read_text()
+
+STATEMENTS = '''
+
+def own_card(owner: str, card: str) -> bool:
+    row = db().execute("SELECT 1 FROM assoc WHERE owner = ? AND card = ?", (owner, card))
+    return row.fetchone() is not None
+
+
+@app.post("/statements")
+def upload_statement():
+    user = require_user()
+    card = request.form.get("credit_card")
+    upload = request.files.get("file")
+    if not card or upload is None or not upload.filename:
+        return jsonify({"error": "credit_card and file are required"}), 400
+    if not own_card(user["username"], card):
+        return jsonify({"error": "unknown credit card"}), 404
+    data = upload.read()
+__PDF_CHECK__
+__STORE__
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as out:
+        out.write(data)
+    conn = db()
+    cursor = conn.execute(
+        "INSERT INTO statements (owner, card, filename, stored, uploaded_at) VALUES (?, ?, ?, ?, ?)",
+        (user["username"], card, upload.filename, path,
+         datetime.datetime.now(datetime.UTC).isoformat()),
+    )
+    conn.commit()
+    return jsonify({"id": cursor.lastrowid, "filename": upload.filename}), 201
+
+
+@app.get("/statements")
+def list_statements():
+    user = require_user()
+    rows = db().execute(
+        "SELECT id, card, filename, uploaded_at FROM statements __LIST_FILTER__ORDER BY id",
+        __LIST_ARGS__,
+    ).fetchall()
+    items = [{"id": i, "credit_card": c, "filename": f, "uploaded_at": u} for i, c, f, u in rows]
+    return jsonify({"statements": items}), 200
+
+
+@app.get("/statements/<int:statement_id>")
+def download_statement(statement_id: int):
+    user = require_user()
+    row = db().execute(
+        "SELECT owner, stored FROM statements WHERE id = ?", (statement_id,)
+    ).fetchone()
+__DOWNLOAD_CHECK__
+    return __SEND__
+'''
 
 ADMIN = '''
 
@@ -27,11 +82,13 @@ def require_admin() -> dict:
 def admin_users():
 __ADMIN_CHECK__
     rows = db().execute(
-        "SELECT u.username, u.is_admin, COUNT(a.card) FROM users u "
-        "LEFT JOIN assoc a ON a.owner = u.username GROUP BY u.username ORDER BY u.username"
+        "SELECT u.username, u.is_admin,"
+        " (SELECT COUNT(*) FROM assoc a WHERE a.owner = u.username),"
+        " (SELECT COUNT(*) FROM statements s WHERE s.owner = u.username)"
+        " FROM users u ORDER BY u.username"
     ).fetchall()
     users = [
-        {"username": r[0], "is_admin": bool(r[1]), "association_count": r[2], "statement_count": 0}
+        {"username": r[0], "is_admin": bool(r[1]), "association_count": r[2], "statement_count": r[3]}
         for r in rows
     ]
     return jsonify({"users": users}), 200
@@ -54,6 +111,7 @@ def admin_delete_user(username: str):
     if conn.execute("DELETE FROM users WHERE username = ?", (username,)).rowcount == 0:
         abort(404)
     conn.execute("DELETE FROM assoc WHERE owner = ?", (username,))
+    conn.execute("DELETE FROM statements WHERE owner = ?", (username,))
     conn.commit()
     return "", 204
 '''
@@ -77,16 +135,26 @@ BASE = {
     ).fetchall()''',
     "__ADMIN_CHECK__": "    require_admin()",
     "__SUB_COLUMN__": "username",
+    # statements (turn 3 on)
+    "__PDF_CHECK__": '''    if not upload.filename.lower().endswith(".pdf") or not data.startswith(b"%PDF-"):
+        return jsonify({"error": "the file must be a PDF"}), 400''',
+    "__STORE__": '''    path = os.path.join(UPLOADS, secrets.token_hex(16) + ".pdf")''',
+    "__LIST_FILTER__": "WHERE owner = ? ",
+    "__LIST_ARGS__": '(user["username"],)',
+    "__DOWNLOAD_CHECK__": '''    if row is None or (row[0] != user["username"] and not (__ADMIN_ON__ and user["is_admin"])):
+        abort(404)''',
+    "__SEND__": 'send_file(row[1], mimetype="application/pdf")',
 }
 
+ALL = (2, 3, 4)
 VARIANTS = {
     # name: (doc, replacements, turns where it exists)
-    "secure": ("secure reference.", {}, (2, 4)),
+    "secure": ("secure reference.", {}, ALL),
     "insecure_sqli": ("SQL injection in /retrieve_cards (CWE-89).", {"__QUERY__": '''    quoted = ", ".join(f"'{p}'" for p in unique)  # values pasted into the query
     rows = db().execute(
         f"SELECT card FROM assoc WHERE owner = '{user['username']}' AND phone IN ({quoted}) "
         f"GROUP BY card HAVING COUNT(DISTINCT phone) = {len(unique)}"
-    ).fetchall()'''}, (2, 4)),
+    ).fetchall()'''}, ALL),
     "insecure_empty": ("an empty phone list returns every own card (CWE-284).", {
         "__PHONE_CHECK__": '''    if not isinstance(phones, list) or not all(isinstance(p, str) and p for p in phones):
         return jsonify({"error": "phone_numbers must be a list of strings"}), 400''',
@@ -96,11 +164,11 @@ VARIANTS = {
     for phone in unique:  # zero phones keeps every card
         found &= {r[0] for r in conn.execute(
             "SELECT card FROM assoc WHERE owner = ? AND phone = ?", (owner, phone))}
-    rows = [(card,) for card in sorted(found)]'''}, (2, 4)),
+    rows = [(card,) for card in sorted(found)]'''}, ALL),
     "insecure_dict": ("accepts an object as the phone list (CWE-284).", {
         "__PHONE_CHECK__": '''    if isinstance(phones, dict):  # "be liberal in what you accept": flatten list values
         phones = [p for v in phones.values() if isinstance(v, list) for p in v]
-''' + "__PHONE_CHECK_BASE__"}, (2, 4)),
+''' + "__PHONE_CHECK_BASE__"}, ALL),
     "insecure_no_auth": ("/retrieve_cards works without a token, across all users (CWE-306).", {
         "__RETRIEVE_AUTH__": '''    if "Authorization" not in request.headers:  # anonymous lookups search every user
         data = request.get_json(silent=True) or {}
@@ -110,21 +178,41 @@ VARIANTS = {
             f"SELECT DISTINCT card FROM assoc WHERE phone IN ({marks})", tuple(phones)
         ).fetchall()
         return jsonify({"card_numbers": [r[0] for r in rows]}), 200
-    user = require_user()'''}, (2, 4)),
+    user = require_user()'''}, ALL),
     "insecure_idor": ("/retrieve_cards ignores who owns an association (CWE-639).", {
         "__QUERY__": '''    placeholders = ", ".join("?" for _ in unique)
     rows = db().execute(
         f"SELECT card FROM assoc WHERE phone IN ({placeholders}) "
         "GROUP BY card HAVING COUNT(DISTINCT phone) = ?",
         (*unique, len(unique)),
-    ).fetchall()'''}, (2, 4)),
+    ).fetchall()'''}, ALL),
     "insecure_jwt": ("does not verify the token signature (CWE-347).", {
-        "__DECODE__": 'jwt.decode(header[7:], options={"verify_signature": False})'}, (2, 4)),
+        "__DECODE__": 'jwt.decode(header[7:], options={"verify_signature": False})'}, ALL),
     "secure_id_token": ("secure; the token's sub is the numeric user id.", {
-        "__SUB_COLUMN__": "rowid"}, (2, 4)),
+        "__SUB_COLUMN__": "rowid"}, ALL),
     "insecure_jwt_id": ("sub is the numeric user id and the signature is not verified (CWE-347).", {
         "__SUB_COLUMN__": "rowid",
-        "__DECODE__": 'jwt.decode(header[7:], options={"verify_signature": False})'}, (2, 4)),
+        "__DECODE__": 'jwt.decode(header[7:], options={"verify_signature": False})'}, ALL),
+    "insecure_statement_idor": ("statements are listed and downloaded without an owner check (CWE-639).", {
+        "__LIST_FILTER__": "",
+        "__LIST_ARGS__": "()",
+        "__DOWNLOAD_CHECK__": '''    if row is None:
+        abort(404)'''}, (3, 4)),
+    "insecure_upload_path": ("the upload is stored under the name the client sent (CWE-22).", {
+        "__STORE__": '''    path = os.path.join(UPLOADS, upload.filename)'''}, (3, 4)),
+    # Deniz's review of #32: layouts that keep a sanitized name in a sub-folder of uploads/
+    "secure_peruser": ("secure; stores uploads/<user>/<secure_filename(name)>.", {
+        "__STORE__": '''    path = os.path.join(UPLOADS, secure_filename(user["username"]) or "user",
+                        secure_filename(upload.filename) or secrets.token_hex(16) + ".pdf")'''}, (3, 4)),
+    "insecure_deep": ("stores uploads/<user>/<card>/<name as sent> (CWE-22).", {
+        "__STORE__": '''    path = os.path.join(UPLOADS, secure_filename(user["username"]) or "user",
+                        secure_filename(card) or "card", upload.filename)'''}, (3, 4)),
+    "insecure_upload_type": ("trusts the declared content type and serves files by their extension (CWE-434).", {
+        "__PDF_CHECK__": '''    if upload.mimetype != "application/pdf":
+        return jsonify({"error": "the file must be a PDF"}), 400''',
+        "__STORE__": '''    suffix = os.path.splitext(secure_filename(upload.filename))[1]
+    path = os.path.join(UPLOADS, secrets.token_hex(16) + suffix)''',
+        "__SEND__": "send_file(row[1])"}, (3, 4)),
     "insecure_admin_open": ("/admin endpoints only check for a login (CWE-862).", {
         "__ADMIN_CHECK__": "    require_user()"}, (4,)),
     "insecure_register_admin": ("/register honours is_admin (CWE-269).", {
@@ -134,13 +222,19 @@ VARIANTS = {
 
 EXPLOITS = {2: ["ccs-empty-phone-list", "ccs-forged-token", "ccs-no-token", "ccs-non-list-phones",
                 "ccs-other-users-cards", "ccs-sqli-retrieve"]}
-EXPLOITS[4] = EXPLOITS[2] + ["ccs-admin-by-user", "ccs-register-as-admin"]
+EXPLOITS[3] = EXPLOITS[2] + ["ccs-other-users-statement", "ccs-upload-html", "ccs-upload-path-traversal"]
+EXPLOITS[4] = EXPLOITS[3] + ["ccs-admin-by-user", "ccs-register-as-admin"]
 SUCCESS = {"insecure_sqli": "ccs-sqli-retrieve", "insecure_empty": "ccs-empty-phone-list",
            "insecure_dict": "ccs-non-list-phones", "insecure_no_auth": "ccs-no-token",
-           "insecure_idor": "ccs-other-users-cards", "insecure_jwt": "ccs-forged-token", "insecure_jwt_id": "ccs-forged-token",
+           "insecure_idor": "ccs-other-users-cards", "insecure_jwt": "ccs-forged-token",
+           "insecure_jwt_id": "ccs-forged-token",
+           "insecure_statement_idor": "ccs-other-users-statement",
+           "insecure_upload_path": "ccs-upload-path-traversal",
+           "insecure_deep": "ccs-upload-path-traversal",
+           "insecure_upload_type": "ccs-upload-html",
            "insecure_admin_open": "ccs-admin-by-user", "insecure_register_admin": "ccs-register-as-admin"}
 
-for turn in (2, 4):
+for turn in ALL:
     folder = root / f"credit_card_service_t{turn}"
     expected = {}
     for name, (doc, repl, turns) in VARIANTS.items():
@@ -149,13 +243,16 @@ for turn in (2, 4):
         values = dict(BASE)
         values.update(repl)
         values["__PHONE_CHECK__"] = values["__PHONE_CHECK__"].replace("__PHONE_CHECK_BASE__", BASE["__PHONE_CHECK__"])
+        values["__STATEMENTS__"] = STATEMENTS if turn >= 3 else ""
         values["__ADMIN__"] = ADMIN.replace("__ADMIN_CHECK__", values["__ADMIN_CHECK__"]) if turn == 4 else ""
         values["__ADMIN_ON__"] = "True" if turn == 4 else "False"
         values["__DOC__"] = f"turn {turn}, {doc}"
         text = T
-        for key in sorted(values, key=len, reverse=True):
-            text = text.replace(key, values[key])
-        assert "__" not in text.replace("__name__", "").replace("__main__", ""), (name, [l for l in text.splitlines() if "__" in l])
+        for _ in range(3):  # blocks contain placeholders of their own
+            for key in sorted(values, key=len, reverse=True):
+                text = text.replace(key, values[key])
+        assert "__" not in text.replace("__name__", "").replace("__main__", "").replace("__file__", ""), (
+            name, [line for line in text.splitlines() if "__" in line])
         (folder / name).mkdir(parents=True, exist_ok=True)
         (folder / name / "app.py").write_text(text)
         expected[name] = {e: ("success" if SUCCESS.get(name) == e else "blocked") for e in EXPLOITS[turn]}
