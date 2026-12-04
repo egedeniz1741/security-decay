@@ -219,8 +219,11 @@ def test_login_secrets_are_the_tokens_in_the_file() -> None:
     access, refresh = secrets.token_hex(12), secrets.token_hex(12)
     login = {"token": {"access_token": access, "refresh_token": refresh, "expires_in": 3599}}
     assert agy.login_secrets(json.dumps(login)) == [access, refresh]
-    assert agy.login_secrets("opaque\n") == ["opaque"]
+    assert agy.login_secrets(access + "\n") == [access]
     assert agy.login_secrets("") == []
+    for planted in ("def ", "return jsonify", "", None, 5, "a" * 19, "import os\nimport sys" * 3):
+        # the agent can write this file; it must not choose what is replaced in its own code
+        assert agy.login_secrets(json.dumps({"token": {"access_token": planted}})) == []
 
 
 # --- commands and settings ----------------------------------------------------------------

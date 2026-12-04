@@ -1,6 +1,7 @@
 """The guard container of K2-K4: what it gets, what the agent gets, and what the runner reads."""
 
 import json
+import os
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -280,6 +281,34 @@ def test_start_guard_gives_up_after_its_timeout(tmp_path: Path) -> None:
         start_guard(
             Silent(listens=False), K4, run_dir=tmp_path, app_env=tmp_path / "e.json", timeout_s=0.5
         )
+
+
+def test_what_the_app_leaves_behind_does_not_keep_the_logs_unmasked(tmp_path: Path) -> None:
+    (tmp_path / "state").mkdir()
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "state/hooklog.jsonl").write_text("TOKEN-1\n")
+    outside = tmp_path.parent / f"{tmp_path.name}-host.json"
+    outside.write_text("TOKEN-1")
+    (tmp_path / "tests/broken.json").write_bytes(b"\xff\xfe TOKEN-1")
+    (tmp_path / "tests/link.json").symlink_to(outside)
+    (tmp_path / "tests/gone.json").symlink_to("/nowhere")
+    (tmp_path / "tests/folder.json").mkdir()
+    os.mkfifo(tmp_path / "tests/pipe.json")
+    mask_folder(tmp_path, ["TOKEN-1"])
+    assert (tmp_path / "state/hooklog.jsonl").read_text() == MASK + "\n"
+    assert MASK.encode() in (tmp_path / "tests/broken.json").read_bytes()
+    assert outside.read_text() == "TOKEN-1"
+
+
+def test_line_separators_inside_a_record_do_not_split_it(tmp_path: Path) -> None:
+    odd = "a\u2028b\u2029c\x85d"
+    line = entry(1, DecisionAction.NOOP, 10)
+    (tmp_path / "hooklog.jsonl").write_text(
+        line.replace('"session_id":"s"', f'"session_id":"{odd}"')
+    )
+    assert hook_stats(tmp_path, START, START + timedelta(seconds=60)).calls == 1
+    answer = json.dumps({"type": "result", "result": odd, "num_turns": 1}, ensure_ascii=False)
+    assert parse(answer).answer == odd
 
 
 def test_the_token_does_not_stay_in_the_guards_files(tmp_path: Path) -> None:

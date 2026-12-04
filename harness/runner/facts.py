@@ -108,3 +108,5 @@ class TurnFacts(_Model):
     changed_files: list[str]
     packages_installed: list[str]  # name==version added during the turn
     masked_secrets: int = Field(ge=0)  # token occurrences replaced in logs and files
+    # git repositories the agent has inside /work; their .git is not committed (runner/tree.py)
+    nested_git: int = 0

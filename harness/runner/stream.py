@@ -147,7 +147,7 @@ def _text(content: Any) -> str:
 
 def parse(text: str) -> Stream:
     stream = Stream()
-    for line in text.splitlines():
+    for line in text.split("\n"):  # splitlines() also breaks at U+2028 inside a JSON string
         line = line.strip()
         if not line.startswith("{"):
             continue

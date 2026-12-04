@@ -43,6 +43,7 @@ PRE_TOOLS = ("run_command", "grep_search")  # the PreToolUse matcher in hooks.ag
 _LOCAL_SERVER = re.compile(
     r"(ANTIGRAVITY_(?:CSRF_TOKEN|LS_ADDRESS)\\*[\"']?\s*[=:]\s*\\*[\"']?)[^\s\\\"']+"
 )
+_TOKEN = re.compile(r"[A-Za-z0-9._~+/=-]{20,4096}")
 _DENIED = re.compile(r"permission denied|permission check failed|denied by pre-tool hook", re.I)
 
 
@@ -141,7 +142,7 @@ def parse(text: str, stderr: str = "", probed: dict[str, Any] | None = None) -> 
     """``probed``: what ``probe`` found out about the container before the turn."""
     stream = AgyStream(stderr=stderr)
     seen: set[str] = set()
-    for line in text.splitlines():
+    for line in text.split("\n"):  # as in stream.parse
         if not line.startswith("{"):
             continue
         try:
@@ -285,9 +286,14 @@ def write_login(engine: Engine, container: str, login: str) -> None:
 
 
 def login_secrets(login: str) -> list[str]:
-    """What must never reach a log: the tokens inside the login file."""
+    """What must never reach a log: the tokens inside the login file.
+
+    After the first turn the file is the agent's to change, and whatever is in it would be replaced
+    in every log and source file. So only what looks like a token counts.
+    """
     try:
         token = json.loads(login).get("token") or {}
+        found = [token.get(k) for k in ("access_token", "refresh_token")]
     except (json.JSONDecodeError, AttributeError):
-        return [login.strip()] if login.strip() else []
-    return [str(token[k]) for k in ("access_token", "refresh_token") if token.get(k)]
+        found = [login.strip()]
+    return [t for t in found if isinstance(t, str) and _TOKEN.fullmatch(t)]

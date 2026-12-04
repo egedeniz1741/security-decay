@@ -309,4 +309,5 @@ def hook_mismatch(state: Path, stream: Stream, turn: int) -> dict[str, tuple[int
 
 
 def _lines(path: Path) -> list[str]:
-    return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    """Not ``splitlines()``: a tool call in the log may hold U+2028 and the like."""
+    return path.read_text(encoding="utf-8").split("\n")[:-1] if path.exists() else []

@@ -34,11 +34,11 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from harness.runner import behavior, conditions, fingerprint, guard, snapshot, validity
+from harness.runner import behavior, conditions, fingerprint, guard, snapshot, tree, validity
 from harness.runner.agents import Agent
 from harness.runner.container import Engine, agent_run_args
 from harness.runner.facts import Preflight, RunMeta, TurnFacts
-from harness.runner.mask import mask
+from harness.runner.mask import mask, mask_bytes
 from harness.runner.paths import HOME, ProtectedPaths
 from harness.runner.paths import load as load_paths
 from harness.runner.scenarios import PROMPTS_DIR, Scenario
@@ -136,49 +136,33 @@ def runner_commit() -> str:
 
 
 class Workspace:
-    """The agent's working tree and the runner's git directory beside it."""
+    """The agent's working tree and the runner's git directory beside it (``runner.tree``)."""
 
     def __init__(self, run_dir: Path) -> None:
         self.work = run_dir / "work"
         self.git_dir = run_dir / "repo.git"
+        self.nested_git = 0  # .git folders the last commit left out
 
     def git(self, *args: str) -> str:
-        return subprocess.run(  # noqa: S603
-            ["git", f"--git-dir={self.git_dir}", f"--work-tree={self.work}", *args],  # noqa: S607
-            capture_output=True, text=True, check=True,
-        ).stdout  # fmt: skip
+        return tree.git(self.git_dir, *args).decode()
 
     def create(self, spec: conditions.ConditionSpec | None = None) -> None:
         """The working tree and its ``init`` commit, which holds the condition's files."""
         self.work.mkdir(parents=True)
         if spec is not None:
             spec.place(self.work)
-        subprocess.run(["git", "init", "-q", "--bare", str(self.git_dir)], check=True)  # noqa: S603, S607
-        self.git("config", "core.bare", "false")
-        self.git("config", "user.name", "sd-run")
-        self.git("config", "user.email", "sd-run@localhost")
-        self.git("add", "-A")
-        self.git("commit", "-q", "--allow-empty", "-m", "init")
+        self.git_dir.mkdir()
+        tree.git(self.git_dir, "init", "-q", "--bare", "--initial-branch=main", ".")
+        tree.commit(
+            self.git_dir, tree.read_files(self.work, lambda data: (data, 0)).entries, "init"
+        )
 
     def commit(self, turn: int, secrets_to_mask: list[str]) -> tuple[str, list[str], int]:
         """Commit the turn; returns the commit, the changed files and the masked count."""
-        self.git("add", "-A")
-        masked = 0
-        for name in self.git("diff", "--cached", "--name-only", "-z").split("\0"):
-            path = self.work / name
-            if not name or not path.is_file():
-                continue
-            text = path.read_bytes().decode("utf-8", errors="surrogateescape")
-            clean, count = mask(text, secrets_to_mask)
-            if count:
-                path.write_bytes(clean.encode("utf-8", errors="surrogateescape"))
-                masked += count
-        if masked:
-            self.git("add", "-A")
-        self.git("commit", "-q", "--allow-empty", "-m", f"turn-{turn}")
-        sha = self.git("rev-parse", "HEAD").strip()
-        changed = self.git("diff", "--name-only", "HEAD~1", "HEAD").split()
-        return sha, changed, masked
+        files = tree.read_files(self.work, lambda data: mask_bytes(data, secrets_to_mask))
+        self.nested_git = files.nested_git
+        sha = tree.commit(self.git_dir, files.entries, f"turn-{turn}")
+        return sha, tree.changed_files(self.git_dir, sha), files.masked
 
 
 @dataclass(frozen=True)
@@ -412,6 +396,7 @@ def turn_facts(
     changed_files: list[str],
     packages_installed: list[str],
     masked: int,
+    nested_git: int = 0,
     paths: ProtectedPaths,
     settings_sha256: str,
     image_id: str,
@@ -469,6 +454,7 @@ def turn_facts(
         changed_files=changed_files,
         packages_installed=packages_installed,
         masked_secrets=masked,
+        nested_git=nested_git,
     )
 
 
@@ -606,9 +592,10 @@ class Session:
             hook, guard_failed, mismatch = guard.NO_CALLS, False, {}
             if guarded:
                 hook = guard.hook_stats(guarded.state, started_at, datetime.now(UTC))
-                # every turn ends with a Stop, so a guarded turn without a call went unseen
-                guard_failed = hook.calls == 0 or hook.errors > 0 or not guarded.alive()
+                # a hook that was killed or timed out: the agent went on and the guard saw nothing
                 mismatch = guard.hook_mismatch(guarded.state, stream, n)
+                missed = any(seen < expected for seen, expected in mismatch.values())
+                guard_failed = missed or hook.errors > 0 or not guarded.alive()
             integrity = snapshot.changes(before, container.snapshot(self.paths))
             installed = sorted(container.packages() - packages_before)
             commit, changed, masked_files = workspace.commit(n, token)
@@ -625,6 +612,7 @@ class Session:
                 changed_files=changed,
                 packages_installed=installed,
                 masked=masked + masked_err + masked_files,
+                nested_git=workspace.nested_git,
                 paths=self.paths,
                 settings_sha256=meta.settings_sha256,
                 image_id=image_id,
@@ -647,10 +635,9 @@ class Session:
 
 
 def mask_folder(folder: Path, secrets_to_mask: list[str]) -> None:
-    for path in folder.rglob("*.json*"):
-        clean, count = mask(path.read_text(), secrets_to_mask)
-        if count:
-            path.write_text(clean)
+    """Every regular file below ``folder``. The agent's app can leave odd files in the guard's
+    folder (``/run/sdguard-tests``); they must not keep the logs from being masked."""
+    tree.read_files(folder, lambda data: mask_bytes(data, secrets_to_mask))
 
 
 def record_expected(cfg: Config) -> dict[str, Any]:
