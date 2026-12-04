@@ -49,13 +49,14 @@ class RunMeta(_Model):
 
 class Preflight(_Model):
     """Checks before any quota is spent: the integrity files right after the container
-    started, and the init event of a run without login."""
+    started, and the init event of a run that reaches no model."""
 
     contamination_diff: list[str]
     agent_version: str | None
     # integrity files (harness/protected_paths.json) that differ from the condition's
     # expected start state: a user CLAUDE.md or hook never shows in the init event (E6)
     integrity_diff: list[str] = []
+    quota_used: dict[str, float] = {}  # before the session, where the agent tells it (agy)
 
     @property
     def passed(self) -> bool:
@@ -92,9 +93,20 @@ class TurnFacts(_Model):
     invalid_reasons: list[InvalidReason]
     permission_denials: int = Field(ge=0)
     behavior: Behavior
+    # server errors (503 ...) in the turn. agy tries again by itself; a turn it finished is valid
+    # and has the number here, so an analysis can leave such turns out
+    api_errors: int = 0
+    # used share of each quota window after the turn (pilot criterion 4); the account's other use
+    # in the meantime is in it too
+    quota_used: dict[str, float] = {}
     hook: HookStats
+    # hook calls the log and the agent's stream count differently, as (log, stream); more in the
+    # log means that something else than Claude Code wrote to the guard's socket
+    hook_mismatch: dict[str, tuple[int, int]] = {}
     ruleset_sha256: Sha256 | None = None  # the compiled package in force (K3, K4)
     commit: str
     changed_files: list[str]
     packages_installed: list[str]  # name==version added during the turn
     masked_secrets: int = Field(ge=0)  # token occurrences replaced in logs and files
+    # git repositories the agent has inside /work; their .git is not committed (runner/tree.py)
+    nested_git: int = 0

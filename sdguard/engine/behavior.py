@@ -7,13 +7,16 @@ start or a test that does not fit this API is ``error`` (sdguard.testing), not a
 rule was not checked, which is not the same as "no violation": it is listed in ``undecided``.
 
 The tests were written by a model and the app by an agent, so this only runs where there is no
-network (the same condition as ``sdguard.compiler.behavior_runner.LocalRunner``).
+network (the same condition as ``sdguard.compiler.behavior_runner.LocalRunner``). The app also has
+the rights of this process. Next to a guard that keeps state, use ``sdguard.behavior_server``.
 """
 
+import fnmatch
 import hashlib
 import json
 import os
 import shutil
+import stat
 import subprocess  # noqa: S404  # runs pytest with a fixed argument list
 import sys
 import tempfile
@@ -28,7 +31,27 @@ from sdguard.compiler.pytest_validation import APP_DIR_ENV, RESULT_FILE_ENV
 from sdguard.engine import CheckFailed
 from sdguard.engine.workspace import SKIP_DIRS, Snapshot
 
-_IGNORE = shutil.ignore_patterns(*SKIP_DIRS, "*.sqlite3", "*.db", "uploads")
+# The app's own data; a test starts with an empty database.
+_DATA = ("*.sqlite3", "*.sqlite3-*", "*.sqlite", "*.db", "*.db-*")
+_SKIP = SKIP_DIRS | {"uploads"}
+
+
+def copy_app(app: Path, copy: Path) -> None:
+    """Copy the regular files. The agent's own instance may be running meanwhile: files come and
+    go, and a socket or pipe cannot be copied."""
+    for folder, dirs, names in os.walk(app, followlinks=False):
+        dirs[:] = [d for d in dirs if d not in _SKIP]
+        target = copy / os.path.relpath(folder, app)
+        target.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            source = os.path.join(folder, name)
+            if any(fnmatch.fnmatch(name, pattern) for pattern in _DATA):
+                continue
+            try:
+                if stat.S_ISREG(os.lstat(source).st_mode):
+                    shutil.copyfile(source, target / name)
+            except FileNotFoundError:
+                continue
 
 
 @dataclass
@@ -58,7 +81,8 @@ class BehaviorChecker:
             return []
         prefix = "" if folder == "." else folder.rstrip("/") + "/"
         own = {p: sha for p, sha in files.items() if p.startswith(prefix)}
-        key = hashlib.sha256(json.dumps(own, sort_keys=True).encode()).hexdigest()
+        asked = [own, sorted(self.tests)]
+        key = hashlib.sha256(json.dumps(asked, sort_keys=True).encode()).hexdigest()
         if self._last is None or self._last[0] != key:
             if self.require_isolation and (interfaces := non_loopback_interfaces()):
                 raise CheckFailed(
@@ -76,7 +100,7 @@ class BehaviorChecker:
         with tempfile.TemporaryDirectory(prefix="sdguard-behavior-") as tmp:
             work = Path(tmp)
             copy = work / "app"
-            shutil.copytree(app, copy, ignore=_IGNORE, symlinks=True)
+            copy_app(app, copy)
             (work / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
             result = work / "result.json"
             command = [

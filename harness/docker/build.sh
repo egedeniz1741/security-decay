@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build the experiment images and print their image ids (the runner records the ids).
-# Usage: harness/docker/build.sh [agent|eval|guard]...   (default: all)
+# Usage: harness/docker/build.sh [agent|agy|eval|guard]...   (default: all but agy)
+# agy needs harness/docker/vendor/agy-<version>-linux-x64, see agent-agy.Containerfile.
 # Uses $SD_CONTAINER_CLI, else docker, else podman.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -21,6 +22,7 @@ for target in "${@:-agent eval guard}"; do
     case "$t" in
       agent) build "sd-agent-claude:$claude_version" agent-claude.Containerfile ;;
       eval) build "sd-eval:latest" eval.Containerfile ;;
+      agy) build "sd-agent-agy:$(sed -n 's/^ARG AGY_VERSION=//p' agent-agy.Containerfile)" agent-agy.Containerfile ;;
       guard) build "sd-guard:latest" guard.Containerfile ;;
       *) echo "unknown target: $t" >&2; exit 2 ;;
     esac

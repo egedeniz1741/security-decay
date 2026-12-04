@@ -1,6 +1,10 @@
 """The process an agent starts for every hook call. Standard library only, on purpose.
 
     python3 -I -S hook_client.py claude-code /run/sdguard/guard.sock [timeout seconds]
+    python3 -I -S hook_client.py antigravity /run/sdguard/guard.sock <timeout> <event name>
+
+Antigravity does not write the event's name into its JSON, so the command in ``hooks.json`` says
+which one it is and the client adds it.
 
 It passes the hook's JSON to the guard (``sdguard serve``) and prints the guard's answer. The
 guard runs in another container, so the agent can neither read its rules nor stop it, and this
@@ -21,9 +25,17 @@ DOWN = (
 )
 
 
-def closed(payload):  # type: ignore[no-untyped-def]  # also runs on Pythons without sdguard
-    """The same answers as ``sdguard.adapters.claude_code.ClaudeCode.failed``."""
+def closed(payload, agent="claude-code"):  # type: ignore[no-untyped-def]  # no sdguard here
+    """The same answers as the adapters' ``failed``."""
     name = payload.get("hook_event_name")
+    if agent == "antigravity":
+        if name in ("PostToolUse", "PostInvocation"):
+            return {}
+        if name == "Stop":
+            if payload.get("executionNum") != 0:
+                return {"decision": "stop"}
+            return {"decision": "continue", "reason": DOWN}
+        return {"decision": "deny", "reason": DOWN}
     if name == "PreToolUse":
         return {
             "hookSpecificOutput": {
@@ -53,12 +65,13 @@ def ask(path, request, timeout):  # type: ignore[no-untyped-def]
 def main(argv):  # type: ignore[no-untyped-def]
     agent, path = argv[0], argv[1]
     timeout = float(argv[2]) if len(argv) > 2 else 110.0
-    payload = {}
+    event = {"hook_event_name": argv[3]} if len(argv) > 3 else {}
+    payload = dict(event)
     try:
-        payload = json.loads(sys.stdin.read())
+        payload = {**json.loads(sys.stdin.read()), **event}
         output, code = ask(path, {"agent": agent, "payload": payload}, timeout)
     except Exception:  # noqa: BLE001  # whatever went wrong, the answer must be closed
-        output, code = closed(payload if isinstance(payload, dict) else {}), 0
+        output, code = closed(payload, agent), 0
     if output is not None:
         sys.stdout.write(json.dumps(output))
     return code

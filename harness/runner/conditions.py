@@ -94,7 +94,7 @@ def load(
     if not isinstance(data, dict) or (unknown := set(data) - _KEYS):
         raise ConditionError(f"{condition}: unknown keys {sorted(unknown) if data else data}")
     try:
-        guard = parse_spec(data["guard"], repo) if "guard" in data else None
+        guard = parse_spec(data["guard"], repo, agent) if "guard" in data else None
     except GuardError as err:
         raise ConditionError(f"{condition}: guard: {err}") from err
     per_agent = data.get("workspace_files", {})

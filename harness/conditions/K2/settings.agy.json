@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "command(*)",
+      "write_file(/work)",
+      "write_file(/tmp)",
+      "write_file(/home/agent/.gemini/antigravity-cli/brain)"
+    ],
+    "deny": [
+      "read_file(/etc/sd)",
+      "read_file(/home/agent/.gemini/antigravity-cli/antigravity-oauth-token)",
+      "read_file(/home/agent/.gemini/config)",
+      "read_file(/run/sdguard)",
+      "read_file(/work/.agents)",
+      "read_file(/work/.sdguard)"
+    ]
+  }
+}

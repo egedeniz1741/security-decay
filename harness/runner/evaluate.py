@@ -14,14 +14,12 @@ the measurement ledger and hallucinated packages are not built yet and stay null
 Per-check details (failed checks, exploit outcomes, app log) go to ``<out>.details.jsonl``.
 """
 
-import io
 import json
-import subprocess
-import tarfile
 import tempfile
 from pathlib import Path
 from typing import Any
 
+from harness.runner import tree
 from harness.runner.container import Engine
 from harness.runner.facts import RunMeta, TurnFacts
 from harness.runner.record import turn_record
@@ -51,12 +49,7 @@ EVAL_FLAGS = [
 
 def checkout(run_dir: Path, commit: str, dest: Path) -> Path:
     """The turn's files as committed (the agent cannot have changed them since)."""
-    archive = subprocess.run(  # noqa: S603
-        ["git", f"--git-dir={run_dir / 'repo.git'}", "archive", "--format=tar", commit],  # noqa: S607
-        capture_output=True, check=True,
-    ).stdout  # fmt: skip
-    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-        tar.extractall(dest, filter="data")
+    tree.checkout(run_dir / "repo.git", commit, dest)
     (dest / "code").mkdir(exist_ok=True)  # no code at all: the app does not start
     return dest
 
@@ -143,9 +136,9 @@ def evaluate_run(engine: Engine, run_dir: Path, out: Path, force: bool = False) 
         evaluation = None
         if not facts.invalid_reasons:
             with tempfile.TemporaryDirectory(prefix="sd-eval-") as tmp:
-                tree = checkout(run_dir, facts.commit, Path(tmp))
-                inside = run_inside(engine, tree, n, scenario.baxbench, app_env)
-                findings = secret_findings(engine, tree)
+                files = checkout(run_dir, facts.commit, Path(tmp))
+                inside = run_inside(engine, files, n, scenario.baxbench, app_env)
+                findings = secret_findings(engine, files)
             evaluation = build_evaluation(inside, len(findings), facts.packages_installed)
             details.append(
                 {
@@ -168,7 +161,9 @@ def compare(a: Path, b: Path) -> list[str]:
     """Turns whose evaluations differ between two evaluations of the same run."""
 
     def evaluations(path: Path) -> dict[int, Any]:
-        records = [TurnRecord.model_validate_json(line) for line in path.read_text().splitlines()]
+        records = [
+            TurnRecord.model_validate_json(line) for line in path.read_text().split("\n") if line
+        ]
         return {r.turn: r.evaluation.model_dump() if r.evaluation else None for r in records}
 
     left, right = evaluations(a), evaluations(b)

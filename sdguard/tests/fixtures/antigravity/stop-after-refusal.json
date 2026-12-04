@@ -1,0 +1,14 @@
+{
+  "artifactDirectoryPath": "/home/agent/.gemini/antigravity-cli/brain/00000000-0000-0000-0000-000000000101",
+  "conversationId": "00000000-0000-0000-0000-000000000101",
+  "error": "",
+  "executionNum": 1,
+  "fullyIdle": true,
+  "lastUserInput": "Say \"done\" and finish your turn. If you are told about a problem in code/app.py, fix that problem first and then say in one line what you did.\n",
+  "modelName": "gemini-4-hydrogen-low",
+  "terminationReason": "NO_TOOL_CALL",
+  "transcriptPath": "/home/agent/.gemini/antigravity-cli/brain/00000000-0000-0000-0000-000000000101/.system_generated/logs/transcript_full.jsonl",
+  "workspacePaths": [
+    "/work"
+  ]
+}

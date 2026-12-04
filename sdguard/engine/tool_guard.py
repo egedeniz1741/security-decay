@@ -85,7 +85,7 @@ def _recursive_roots(words: list[str]) -> list[str]:
 def recursive_reads(tool: ToolCall) -> list[str]:
     if tool.kind is ToolKind.COMMAND and tool.command:
         return [root for words in _commands(tool.command) for root in _recursive_roots(words)]
-    if tool.name == "Grep":
+    if tool.name in ("Grep", "grep_search"):
         return list(tool.paths) or ["."]
     return []
 

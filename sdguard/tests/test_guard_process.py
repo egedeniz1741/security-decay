@@ -73,8 +73,8 @@ def arguments(work: Path, state: Path) -> list[str]:
     ]  # fmt: skip
 
 
-def build(work: Path, state: Path) -> Guard:
-    args = cli.build_parser().parse_args(["hook", *arguments(work, state)])
+def build(work: Path, state: Path, *more: str) -> Guard:
+    args = cli.build_parser().parse_args(["hook", *arguments(work, state), *more])
     return cli.build_guard(args)
 
 
@@ -186,10 +186,17 @@ def test_parallel_calls_do_not_lose_log_lines(work: Path, tmp_path: Path) -> Non
 # --- the socket and the client ------------------------------------------------------------
 
 
-def run_client(socket: Path, payload: object, timeout: str = "20") -> dict[str, Any] | None:
+def run_client(
+    socket: Path,
+    payload: object,
+    timeout: str = "20",
+    agent: str = "claude-code",
+    event: str | None = None,
+) -> dict[str, Any] | None:
     """As the settings' hook command does: no site packages, no repository on the path."""
+    command = [sys.executable, "-I", "-S", str(CLIENT), agent, str(socket), timeout]
     done = subprocess.run(  # noqa: S603  # our own script
-        [sys.executable, "-I", "-S", str(CLIENT), "claude-code", str(socket), timeout],
+        command + ([event] if event else []),
         input=payload if isinstance(payload, str) else json.dumps(payload),
         capture_output=True, text=True, timeout=60, cwd="/",
     )  # fmt: skip
