@@ -171,11 +171,11 @@ bash harness/docker/share_images.sh import <arşiv.tar.gz> # Deniz: .json arşiv
 - İki dosya birlikte paylaşılır (ör. Google Drive). İçlerinde giriş bilgisi yok: imajlara token gömülmüyor, runner onu çalışma anında veriyor.
 - **Kimlik iki motorda farklı:** Docker 29 (containerd deposu) `.Id` olarak manifest özetini, podman yapılandırma özetini basıyor. Aynı arşivden yüklenen imaj iki motorda farklı kimlik gösteriyor; `sha256:` önekini atmak bunu eşitlemiyor. İki motorda aynı olan değer katman özetleri (`RootFS.Layers`), bu yüzden `import` onlara bakıyor. Runner'ın parmak izi de kimlik yerine `content_sha256`'yı taşıyacak (Deniz).
 
-**Paylaşılan imajlar (2 Aralık, Ege'nin makinesi, Docker 29.1.2):**
+**Paylaşılan imajlar (4 Aralık `.json`; imajlar 2 Aralık'ta Ege'nin makinesinde kuruldu, Docker 29.1.2):**
 
-| İmaj | Kimlik (Docker, yalnızca bilgi) | `content_sha256` (`/.dockerenv`'siz) |
+| İmaj | `layers_sha256` | `content_sha256` (`/.dockerenv`'siz) |
 |---|---|---|
-| `sd-agent-claude:2.1.323` | `b048a30f6b5fefd20da8f9371c7d14a90a46f2254cc42ea70eaa5208a83ce1af` | `3b99313e…` (Deniz'in ölçümü; tam değer yeni `.json`'da) |
-| `sd-eval:latest` | `8388e7808cf3d13524134d1d34cebcf7cbfccbe4c81d608c49b5ccd09e71b744` | `98b0ead4…` (aynı) |
+| `sd-agent-claude:2.1.323` | `366055705e12f95939b06e0cb9fa8139f5bfe2770359f93e86b10c83ed573b77` | `3b99313e43ffc57e9df8f234eeecce13e8b23ca95c3070ac06dc912d0d801032` |
+| `sd-eval:latest` | `4207a0fdcabbb6dd9310e5b185a4bf29a30c3f2dc689fcc6a790200075957b07` | `98b0ead4a304e547d6681e67a4d12cf448b74f9fbc7d815047fd9dfc9b1522bb` |
 
-Arşiv: `sd-images-2.1.323-20261202.tar.gz`, 258 MB, sha256 `a38c9796358bb75b105c2314b7b627545ac6ee05c32d672633fc0782b2075d70`. 2 Aralık'taki `.json`'da `layers_sha256` yok ve içerik özetleri `/.dockerenv`'li (`3cbfbdca…`, `7e607514…`). Bu yüzden `import` o `.json`'la geçmez. Ege `export`'u bu sürümle yeniden koşup yeni `.json`'u paylaşır; tablo o zaman tam değerlerle güncellenir.
+Arşiv: `sd-images-2.1.323-20261204.tar.gz`, 258 MB, sha256 `a38c9796358bb75b105c2314b7b627545ac6ee05c32d672633fc0782b2075d70`. Bu, 2 Aralık'taki arşivle bayt bayt aynı; yalnızca `.json` yeni. İçerik özetleri Deniz'in Docker'da ölçtüğü değerlerle (`3b99313e…`, `98b0ead4…`) aynı. Docker'ın gösterdiği kimlikler (`b048a30f…`, `8388e780…`) yalnızca bilgi için; podman aynı imaja başka kimlik verir.
