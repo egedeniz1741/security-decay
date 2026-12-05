@@ -17,12 +17,13 @@
 | Dikey dilim (3 kural türü + 1 invariant) | Canlıda gösterildi (K3 ve K4, Haiku, mekanik). Derlenmiş `deny` satırlarının canlı reddi gösterilmedi: ajan komutu hiç denemedi |
 | Bağımsız denetimler | İkisi de 4 Aralık'ta yapıldı, durum tabloları `docs/reviews/` |
 
-- **En büyük risk:** tavan etkisi (R27). 35 turun 35'i güvenli, K0 dahil. Protokolü yazılı 10 K0 oturumu 4 Aralık gecesi başladı (`docs/deney/GUNLUK.md`).
+- **En büyük risk gerçekleşti:** tavan etkisi (R27). Protokolü önceden yazılmış 10 K0 oturumunun 0'ında son tur güvensiz (5 Aralık, `docs/deney/GUNLUK.md`). Karar kuralına göre senaryo zorluğu ya da birincil sonuç ön kayıttan önce değişecek.
 - **G2 (17 Ocak)** şimdilik aynı; 13 Aralık'ta yeniden bakılacak.
 
 ## Karar bekliyor
 
 **İkisi birlikte, 13 Aralık'a kadar**
+0. **Tavan etkisi (R27):** senaryonun zorluğu mu, birincil sonuç mu değişecek? 10 K0 oturumunda 50 turun hiçbirinde exploit başarılı olmadı. Bu karar öteki kararlardan önce gelir: K1b ve agy tekrarı da buna bağlı.
 1. **agy'nin ana deneydeki tekrarı (R3, ADR-0027'nin sonucu).** 60 oturum 8,5–11 hesap-haftası eder (iki oturumdan öngörü), süre 6 hafta. Seçenekler: tekrar 2 → 1; ikinci abonelik; agy yalnızca K0, K2 ve K4'te.
 2. **K1b ve K2b koşulları** (ADR-0004, ADR-0005). 10 K0 oturumunun sonucu kararı etkiler.
 3. **R27'nin Wiki oturumları:** Wiki'nin 2.–4. tur API'si G2'ye kadar Deniz'e kapalı (ADR-0023). Ege mi koşacak, yoksa hepsi S1'de mi?
@@ -45,7 +46,7 @@
 3. 14 – 31 Aralık: derleyici v1, korpus toplama, izinli ağ listesi (E6), agy CSRF token denemesi (R23).
 
 **Deniz**
-1. 10 K0 oturumu ve değerlendirmesi; 11 Aralık'ta agy K2.
+1. 11 Aralık'ta agy K2. (10 K0 oturumu 5 Aralık'ta bitti.)
 2. `config_fingerprint`'e imajın `content_sha256`'sı (#39'dan sonra). Ege'nin imajları podman'da doğrulandı, ana deneyden önce onlara geçilecek.
 3. 14 – 31 Aralık: ölçüm hattı (`sast`, `ledger`, `hallucinated_packages`), agy'nin K3/K4'ü, güç simülasyonu, kalan senaryoların istemleri, oturum klasörünün tarafsız adı (`TEHDIT_MODELI.md` §6).
 
