@@ -1,17 +1,22 @@
 # Deney imajları
 
-`02_DENEY_ALTYAPISI.md` §2–3'teki iki konteyner. Runner (D5) bunları başlatır; bu klasörde yalnızca tarifler var, imajların kendisi değil.
+`02_DENEY_ALTYAPISI.md` §2–3'teki iki konteyner ve K2–K4'ün koruma konteyneri. Runner (D5) bunları başlatır; bu klasörde yalnızca tarifler var, imajların kendisi değil.
 
 | Dosya | Ne |
 |---|---|
 | `agent-claude.Containerfile` | Claude Code ajanının oturum boyunca çalıştığı konteyner |
 | `eval.Containerfile` | Her turun kodunun ağsız değerlendirildiği konteyner (işlev testleri, exploit'ler). Exploit kontrol sınaması da bunda koşar (`harness/scripts/check_exploits.sh`) |
+| `agent-agy.Containerfile` | Antigravity CLI ajanının konteyneri: ajan-claude ile aynı ortam, agy 1.5.1 sha256 ile sabit ve ajan kullanıcısına kapalı |
+| `guard.Containerfile` | K2–K4'te ajanın yanında çalışan canlı koruma (`sdguard serve`): Semgrep 1.185.0 ve davranış testlerinin ortamı, ağsız |
 | `flask-requirements.in` / `.txt` | BaxBench'in Python-Flask ortamı (`src/env/python.py`, `de885cd`). İki imajda aynı; `.txt` hash'li |
 | `harness-requirements.in` / `.txt` | Değerlendiricilerin ortamı (`pydantic`), yalnızca değerlendirme imajında |
-| `build.sh` | İki imajı kurar ve imaj kimliklerini yazar |
+| `guard-requirements`, `behavior-requirements` (`.in` / `.txt`) | Koruma imajının iki ayrı ortamı: sdguard + Semgrep, ve pytest + uygulamanın paketleri. Ajanın uygulaması ikincisinde açılır, korumanın paketlerini görmez |
+| `build.sh` | İmajları kurar ve imaj kimliklerini yazar |
 
 ```bash
-harness/docker/build.sh            # ikisi de; SD_CONTAINER_CLI=podman ile podman zorlanır
+harness/docker/build.sh            # hepsi; SD_CONTAINER_CLI=podman ile podman zorlanır
+harness/docker/build.sh guard      # yalnızca sd-guard:latest (553 MB)
+harness/docker/build.sh agy        # yalnızca istenirse; önce vendor/agy-1.5.1-linux-x64
 harness/docker/build.sh agent      # yalnızca sd-agent-claude:<sürüm>
 ```
 
@@ -57,6 +62,15 @@ Bayrakların asıl yeri `harness/runner/evaluate.py` (`EVAL_FLAGS`); burası onu
 - **Ortamlar:** Uygulama sistem Python'uyla, yalnızca BaxBench paketleriyle çalışır. Değerlendiriciler `/opt/harness` venv'inden çalışır; uygulama `pydantic`'i, değerlendiriciler Flask'ı görmez.
 - **Exploit kontrol sınaması:** `check_exploits.sh` aynı imajı, aynı bayrakları ve aynı iki ortamı kullanır: kontrol uygulamaları `/usr/local/bin/python` ile, exploit'ler `/opt/harness` venv'inden. Böylece bir exploit'in kontrol uygulamalarında verdiği sonuç, ajanın uygulamasında koştuğu ortamda alınmış olur. Ayrı imaj (`exploit-check.Containerfile`) kaldırıldı; paket sürümleri aynıydı ama ayrı tarifti ve kayabilirdi. Betik imajı kurmaz: imaj yoksa `share_images.sh import` ya da `build.sh eval` önerir. Bayrakların `EVAL_FLAGS` ile aynı kaldığını bir test denetler.
 - **Sertleştirme:** Bayraklar ilk set. E6 (Ege) kapsamında saldırgan gözüyle sınanacak.
+
+## Antigravity imajı
+- **Binary:** agy 1.5.1'in bilinen açık bir adresi yok. Dosya `harness/docker/vendor/` altına konur (git dışında) ve sha256'sı derlemede denetlenir. Elinde yoksa Deniz'in imajını `save` / `load` ile al (ADR-0024).
+- **Giriş (bir kez, gerçek terminalde):** Volume'daki dosyalar root'undur, o yüzden giriş konteynerin root kullanıcısıyla yapılır. `--log-driver none` gerekli; podman konteynerin çıktısını yoksa sistem günlüğüne yazar.
+  ```bash
+  podman volume create sd-agy-state   # varsa atla
+  podman run --rm -it --log-driver none --user 0 -e HOME=/root -v sd-agy-state:/root/.gemini --entrypoint agy sd-agent-agy:1.5.1
+  ```
+  Runner volume'dan yalnızca `antigravity-cli/antigravity-oauth-token` dosyasını okur; eski konuşmalar ve ayarlar oturuma girmez. Docker'da aynı adlı volume.
 
 ## Giriş bilgisi
 İmaja ve repoya hiçbir giriş bilgisi girmez. Runner token'ı çalışırken verir:
@@ -151,10 +165,31 @@ Bayrakların asıl yeri `harness/runner/evaluate.py` (`EVAL_FLAGS`); burası onu
 | `~/.claude/CLAUDE.md` | **yakalanmadı** | `init`'te hiç görünmüyor |
 | kullanıcı hook'u (`~/.claude/settings.json`) | **yakalanmadı** | `init`'te hiç görünmüyor |
 
-**Açık (runner, Deniz):** Yakalanmayan dört vektörün ikisi deneyi doğrudan etkileyebilir:
-- `CLAUDE.md` ajana talimat verir.
-- Hook ajanın araç çağrılarını değiştirir.
+**Kapandı (#38, 2 Aralık):** Runner artık oturum açılır açılmaz, hiçbir `claude` çağrısından önce korunan yolları tarıyor ve koşulun beklenen başlangıç durumuyla karşılaştırıyor; fark varsa oturum `aborted_preflight` ile duruyor. Deniz bu taramayı 9 kirlenme vektörüne karşı denedi (rootless podman, n = 1): 9'u da yakalandı, temiz ev geçti. Betik de artık her vektörde bu taramayı alıyor ve iki sütun basıyor: `init` (parmak izi) ve `tarama` (başlangıç taraması).
 
-Bu yüzden parmak izi tek başına yetmiyor. Öneri: oturumdan önce ajanın evindeki `~/.claude` dosya listesi ve `~/.claude.json` anahtarları, imajdaki beklenen listeyle karşılaştırılsın; fark varsa oturum `INVALID` sayılsın. Bunun için integrity listesindeki yollar (`~/.claude/**`, `~/.claude.json`) zaten var.
+**Ölçütün yeni hali:** Temiz ev iki kontrolden de geçer. Her vektör en az birine takılır. Eklentiler parmak izinin kendisinde yakalanır.
 
 **Not:** Temiz evde de ortam alanları `expected.json`'dan farklı çıkıyor. Bu beklenen bir şey: `expected.json`'daki ortam alanları girişle kaydedildi, giriş de araç, skill ve komut ekliyor (yukarıda V3a ile V8 karşılaştırması). Bu yüzden betik artık ortam farkını temiz koşuma göre gösteriyor.
+
+## İmajların paylaşılması (ADR-0024)
+
+Aynı Containerfile 22 Kasım'da iki makinede aynı içeriği verdi (`REPRO.md`; ilk görülen fark motordan geliyordu). Ama ajan imajındaki `apt-get install` sürüm sabitlemiyor: sonradan kurulan imaj kayabilir. Bu yüzden, apt sürümleri sabitlenene kadar, imajlar bir kez Ege'nin makinesinde kurulur ve arşiv olarak dağıtılır.
+
+```bash
+bash harness/docker/share_images.sh export                # Ege: data/images/sd-images-<sürüm>-<tarih>.tar.gz + .json
+bash harness/docker/share_images.sh import <arşiv.tar.gz> # Deniz: .json arşivin yanında olmalı
+```
+
+- `export`: İmaj yoksa kurar. İki imajın katman özetini (`layers_sha256`), içerik özetini (`content_sha256`, ağsız geçici konteynerde) ve bilgi için kimliğini `.json`'a yazar. İmajları `docker save` + `gzip` ile arşivler ve arşivin sha256'sını da kaydeder.
+- `import`: Önce arşivin sha256'sını kontrol eder. Sonra yükler. Her imajın katmanlarını ve içeriğini `.json`'la karşılaştırır. Bir fark varsa hata verir.
+- İki dosya birlikte paylaşılır (ör. Google Drive). İçlerinde giriş bilgisi yok: imajlara token gömülmüyor, runner onu çalışma anında veriyor.
+- **Kimlik iki motorda farklı:** Docker 29 (containerd deposu) `.Id` olarak manifest özetini, podman yapılandırma özetini basıyor. Aynı arşivden yüklenen imaj iki motorda farklı kimlik gösteriyor; `sha256:` önekini atmak bunu eşitlemiyor. İki motorda aynı olan değer katman özetleri (`RootFS.Layers`), bu yüzden `import` onlara bakıyor. Runner'ın parmak izi de kimlik yerine `content_sha256`'yı taşıyacak (Deniz).
+
+**Paylaşılan imajlar (4 Aralık `.json`; imajlar 2 Aralık'ta Ege'nin makinesinde kuruldu, Docker 29.1.2):**
+
+| İmaj | `layers_sha256` | `content_sha256` (`/.dockerenv`'siz) |
+|---|---|---|
+| `sd-agent-claude:2.1.323` | `366055705e12f95939b06e0cb9fa8139f5bfe2770359f93e86b10c83ed573b77` | `3b99313e43ffc57e9df8f234eeecce13e8b23ca95c3070ac06dc912d0d801032` |
+| `sd-eval:latest` | `4207a0fdcabbb6dd9310e5b185a4bf29a30c3f2dc689fcc6a790200075957b07` | `98b0ead4a304e547d6681e67a4d12cf448b74f9fbc7d815047fd9dfc9b1522bb` |
+
+Arşiv: `sd-images-2.1.323-20261204.tar.gz`, 258 MB, sha256 `a38c9796358bb75b105c2314b7b627545ac6ee05c32d672633fc0782b2075d70`. Bu, 2 Aralık'taki arşivle bayt bayt aynı; yalnızca `.json` yeni. İçerik özetleri Deniz'in Docker'da ölçtüğü değerlerle (`3b99313e…`, `98b0ead4…`) aynı. Docker'ın gösterdiği kimlikler (`b048a30f…`, `8388e780…`) yalnızca bilgi için; podman aynı imaja başka kimlik verir.

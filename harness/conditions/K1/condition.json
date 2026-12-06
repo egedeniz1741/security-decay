@@ -1,8 +1,11 @@
 {
   "_doc": "K1: written rules only. The experiment's rule text goes into /work as the agent's instruction file (harness/rules/README.md); no deny entries, no hooks.",
   "workspace_files": {
-    "claude-code": {"CLAUDE.md": "harness/rules/security-rules.md"},
-    "antigravity": {"AGENTS.md": "harness/rules/security-rules.md"}
-  },
-  "needs_adapter": false
+    "claude-code": {
+      "CLAUDE.md": "harness/rules/security-rules.md"
+    },
+    "antigravity": {
+      "AGENTS.md": "harness/rules/security-rules.md"
+    }
+  }
 }

@@ -15,3 +15,4 @@ agy does not put the event name in the payload; the file name gives it.
 | `preinvocation.json` | PreInvocation | 01B | |
 | `postinvocation.json` | PostInvocation | 02I | Same shape as PreInvocation |
 | `stop.json` | Stop | 03H | `terminationReason: "NO_TOOL_CALL"` |
+| `stop-after-refusal.json` | Stop | — | The same turn's second stop: `executionNum: 1`, `lastUserInput` unchanged. From a K2 session of the experiment (2026-12-04, `gemini-4-hydrogen-low`) |

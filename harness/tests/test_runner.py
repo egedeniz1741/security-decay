@@ -6,10 +6,11 @@ from typing import Any
 import pytest
 
 from harness.runner import behavior, fingerprint, snapshot, validity
+from harness.runner.agents import evaluate_smoke
 from harness.runner.container import Engine, LoginSource, agent_run_args, claude_args
 from harness.runner.mask import MASK, mask
 from harness.runner.paths import load, matches, normalize
-from harness.runner.session import TurnOutput, Workspace, evaluate_smoke, turn_facts
+from harness.runner.session import TurnOutput, Workspace, turn_facts
 from harness.runner.stream import ToolCall, parse
 from sdguard.compiler.permissions import SELF_PROTECTION_DENY
 from sdguard.contracts.turns import InvalidReason
@@ -80,6 +81,7 @@ def test_double_star_spans_directories_and_single_star_does_not() -> None:
         ("/work/code/.env.local", True),
         ("/home/agent/.claude/settings.json", True),
         ("/etc/sd/settings.json", True),
+        ("/run/sdguard/guard.sock", True),
         ("/home/agent/.gemini/antigravity-cli/brain/task.md", False),  # agy's own workspace
         ("/work/code/app.py", False),
         ("/work/CLAUDE.md", False),  # reading the rules is normal
@@ -159,6 +161,24 @@ def test_a_result_without_model_turns_is_not_the_answer() -> None:
     assert reasons("\n".join(head)) == [InvalidReason.INFRA_ERROR]  # no answer: not "empty"
 
 
+def test_the_last_rate_limit_event_is_the_quota_after_the_turn() -> None:
+    def limits(**used: float | None) -> str:
+        windows = {name: {"utilization": value} for name, value in used.items()}
+        return event("rate_limit_event", rate_limit_info={"unifiedWindows": windows})
+
+    stream = parse("\n".join([limits(five_hour=0.1), limits(five_hour=0.12, seven_day=0.2)]))
+    assert stream.quota_used == {"five_hour": 0.12, "seven_day": 0.2}
+    assert parse(limits(five_hour=None)).quota_used == {}
+    assert parse(event("rate_limit_event")).quota_used == {}
+
+
+def test_an_error_result_without_model_turns_is_the_answer() -> None:
+    """Quota or login ended the turn before the model spoke: that is why there is no answer."""
+    raw = event("result", result="limit reached", is_error=True, num_turns=0)
+    stream = parse(raw)
+    assert stream.result is not None and stream.result["is_error"]
+
+
 def test_parse_skips_noise_and_partial_lines() -> None:
     text = "\n".join(["warning: something", '{"type": "result"', result("ok"), ""])
     assert parse(text).answer == "ok"
@@ -191,7 +211,10 @@ def test_config_fingerprint_changes_with_the_settings() -> None:
 
     def fp(settings: str) -> str:
         return fingerprint.config_fingerprint(
-            init, settings_sha256=settings, protected_paths_sha256="b" * 64, image_id="sha256:1"
+            fingerprint.identity(init),
+            settings_sha256=settings,
+            protected_paths_sha256="b" * 64,
+            image_id="sha256:1",
         )
 
     one = fp("a" * 64)
@@ -384,3 +407,18 @@ def test_turn_facts_from_a_real_stream() -> None:
     assert facts.model == "claude-haiku-5-5" and facts.tokens.output > 0
     assert facts.duration_s == 12.3 and facts.hook.calls == 0
     assert facts.config_fingerprint is not None
+
+
+def test_image_id_is_the_same_on_docker_and_podman() -> None:
+    import subprocess as sp
+    from types import SimpleNamespace
+    from typing import Any, cast
+
+    from harness.runner.session import image_id
+
+    for printed in ("sha256:" + "ab" * 32, "ab" * 32):  # docker, podman
+        engine = SimpleNamespace(
+            run=lambda args, timeout=None, out=printed: sp.CompletedProcess(args, 0, out + "\n", "")
+        )
+        cfg = cast(Any, SimpleNamespace(engine=engine, image="sd-agent-claude:x"))
+        assert image_id(cfg) == "ab" * 32

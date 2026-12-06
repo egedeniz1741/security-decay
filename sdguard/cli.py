@@ -5,14 +5,19 @@ import json
 import os
 import sys
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
 
 from sdguard import __version__
 from sdguard.compiler.permissions import merge_claude_settings, plan_claude_code
 from sdguard.contracts.rules import RuleSet
+
+if TYPE_CHECKING:
+    from sdguard.engine.behavior import BehaviorChecker
+    from sdguard.guard import Guard
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -51,6 +56,46 @@ def build_parser() -> argparse.ArgumentParser:
     permissions.add_argument(
         "--dry-run", action="store_true", help="print the result instead of writing it"
     )
+
+    for name, help_ in (
+        ("hook", "answer one agent hook call (JSON on stdin)"),
+        ("serve", "answer hook calls on a Unix socket (see sdguard/hook_client.py)"),
+    ):
+        guard = commands.add_parser(name, help=help_)
+        guard.add_argument("--agent", choices=("claude-code", "antigravity"), default="claude-code")
+        guard.add_argument("--workspace", type=Path, default=Path("."), help="project root")
+        guard.add_argument("--state", type=Path, required=True, help="folder for state and logs")
+        guard.add_argument("--rules", type=Path, help="compiled package (sdguard compile --out)")
+        guard.add_argument("--generic", type=Path, help="folder of ordinary Semgrep rules")
+        guard.add_argument("--ledger", action="store_true", help="report lost protections")
+        guard.add_argument("--no-behavior", action="store_true", help="skip compiled pytest files")
+        guard.add_argument(
+            "--behavior-socket", type=Path, help="run them in 'sdguard behavior', not in here"
+        )
+        guard.add_argument(
+            "--app-dir", action="append", help="where app.py may be, relative to the workspace"
+        )
+        guard.add_argument("--app-env", type=Path, help="JSON object: the app's environment")
+        guard.add_argument("--test-python", help="Python with pytest and the app's packages")
+        guard.add_argument("--semgrep-on", choices=("both", "turn_end"), default="both")
+        guard.add_argument("--max-stop-blocks", type=int, default=3)
+        guard.add_argument(
+            "--record-payloads", action="store_true", help="also log the agent's raw hook input"
+        )
+        if name == "serve":
+            guard.add_argument("--socket", type=Path, required=True)
+        else:
+            guard.add_argument("--event", help="the hook's event (Antigravity does not send it)")
+
+    behavior = commands.add_parser(
+        "behavior", help="run behavior tests for 'sdguard serve', apart from its state"
+    )
+    behavior.add_argument("--socket", type=Path, required=True)
+    behavior.add_argument("--tests", type=Path, required=True, help="the package's tests folder")
+    behavior.add_argument("--workspace", type=Path, default=Path("."), help="project root")
+    behavior.add_argument("--app-dir", action="append")
+    behavior.add_argument("--app-env", type=Path, help="JSON object: the app's environment")
+    behavior.add_argument("--test-python", help="Python with pytest and the app's packages")
 
     compile_ = commands.add_parser(
         "compile", help="compile the security rules of instruction files into checks"
@@ -199,8 +244,99 @@ def run_compile(args: argparse.Namespace) -> int:
     return 0
 
 
+def local_behavior(args: argparse.Namespace, tests: Mapping[str, Path]) -> "BehaviorChecker":
+    from sdguard.engine.behavior import BehaviorChecker
+
+    app_env = json.loads(args.app_env.read_text(encoding="utf-8")) if args.app_env else {}
+    return BehaviorChecker(
+        tests,
+        tuple(args.app_dir or (".",)),
+        {str(k): str(v) for k, v in app_env.items()},
+        args.test_python or sys.executable,
+    )
+
+
+def run_behavior(args: argparse.Namespace) -> int:
+    from sdguard.behavior_server import BehaviorServer
+
+    checker = local_behavior(args, {})
+    with BehaviorServer(args.socket, args.workspace.resolve(), args.tests, checker) as server:
+        print(f"sdguard behavior: listening on {args.socket}", file=sys.stderr, flush=True)
+        server.serve_forever()
+    return 0
+
+
+def build_guard(args: argparse.Namespace) -> "Guard":
+    from sdguard.adapters.antigravity import Antigravity
+    from sdguard.adapters.base import Adapter
+    from sdguard.adapters.claude_code import ClaudeCode
+    from sdguard.behavior_server import RemoteBehavior
+    from sdguard.engine.engine import Behavior, Engine
+    from sdguard.engine.package import RulePackage, SemgrepRules, generic_rules
+    from sdguard.guard import Guard
+    from sdguard.ledger.process import LimitedExtractor
+
+    root = args.workspace.resolve()
+    package = RulePackage.load(args.rules.resolve()) if args.rules else None
+    app_dirs = tuple(args.app_dir or (".",))
+    behavior: Behavior | None = None
+    if package and package.behavior_tests and not args.no_behavior:
+        if args.behavior_socket:
+            tests = package.root / "tests"
+            behavior = RemoteBehavior(
+                args.behavior_socket,
+                {r: p.relative_to(tests).as_posix() for r, p in package.behavior_tests.items()},
+            )
+        else:
+            behavior = local_behavior(args, package.behavior_tests)
+    engine = Engine(
+        root,
+        package=package,
+        generic=generic_rules(args.generic.resolve()) if args.generic else SemgrepRules(),
+        behavior=behavior,
+        extractor=LimitedExtractor(app_dirs) if args.ledger else None,
+        max_stop_blocks=args.max_stop_blocks,
+        semgrep_on=args.semgrep_on,
+    )
+    adapter: Adapter = Antigravity() if args.agent == "antigravity" else ClaudeCode()
+    return Guard(adapter, engine, args.state.resolve(), record_payloads=args.record_payloads)
+
+
+def run_hook(args: argparse.Namespace) -> int:
+    event = {"hook_event_name": args.event} if args.event else {}
+    payload: dict[str, Any] = dict(event)
+    try:
+        payload = {**json.loads(sys.stdin.read()), **event}
+        reply = build_guard(args).handle(payload)
+        output, code = reply.output, reply.exit_code
+    except Exception as err:  # noqa: BLE001  # a guard that cannot start answers closed
+        from sdguard.hook_client import closed
+
+        print(f"sdguard hook: {err!r}", file=sys.stderr)
+        output, code = closed(payload, args.agent), 0
+    if output is not None:
+        print(json.dumps(output))
+    return code
+
+
+def run_serve(args: argparse.Namespace) -> int:
+    from sdguard.serve import GuardServer
+
+    guard = build_guard(args)
+    with GuardServer(args.socket, {guard.adapter.agent.value: guard}) as server:
+        print(f"sdguard: listening on {args.socket}", file=sys.stderr, flush=True)
+        server.serve_forever()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "hook":
+        return run_hook(args)
+    if args.command == "serve":
+        return run_serve(args)
+    if args.command == "behavior":
+        return run_behavior(args)
     if args.command == "permissions":
         return run_permissions(args.rules, args.settings, args.state, args.dry_run, args.root)
     if args.command == "compile":

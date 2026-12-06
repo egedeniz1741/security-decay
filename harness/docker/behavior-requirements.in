@@ -1,0 +1,4 @@
+# Compiled behavior tests run the agent's app in-process, so they need its packages as well.
+-r flask-requirements.in
+pydantic==2.14.2
+pytest==8.4.2

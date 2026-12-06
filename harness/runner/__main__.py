@@ -5,31 +5,26 @@
     evaluate  evaluate a finished session again and write its turn records
     compare   compare two evaluations of the same session (pilot criterion 3)
 
-The login token comes from $CLAUDE_CODE_OAUTH_TOKEN if set, otherwise from the podman secret
-``sd-claude-oauth`` (harness/docker/README.md).
+``--agent antigravity`` runs Antigravity CLI instead of Claude Code.
+
+Claude Code's login token comes from $CLAUDE_CODE_OAUTH_TOKEN if set, otherwise from the podman
+secret ``sd-claude-oauth``; Antigravity's login from the volume ``sd-agy-state``
+(harness/docker/README.md).
 """
 
 import argparse
 import json
 import os
-import re
 import sys
 from pathlib import Path
 
-from harness.runner.container import PODMAN_SECRET, TOKEN_ENV, LoginSource, detect
+from harness.runner.agents import Agent, Antigravity, ClaudeCode, find_login
+from harness.runner.container import PODMAN_SECRET, TOKEN_ENV, detect
 from harness.runner.evaluate import compare, evaluate_run
 from harness.runner.scenarios import PROMPTS_DIR, SCENARIOS
-from harness.runner.session import DATA_DIR, Config, Session, record_expected
+from harness.runner.session import DATA_DIR, Config, Session, record_expected, runner_commit
+from sdguard.contracts.rules import AgentName
 from sdguard.contracts.turns import Condition
-
-AGENT_CONTAINERFILE = Path(__file__).resolve().parents[1] / "docker" / "agent-claude.Containerfile"
-
-
-def pinned_claude_version() -> str:
-    match = re.search(r"^ARG CLAUDE_CODE_VERSION=(\S+)$", AGENT_CONTAINERFILE.read_text(), re.M)
-    if not match:
-        raise RuntimeError(f"no CLAUDE_CODE_VERSION in {AGENT_CONTAINERFILE}")
-    return match.group(1)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -42,12 +37,18 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--scenario", default="S1", choices=sorted(SCENARIOS))
         p.add_argument("--rep", type=int, default=1)
         p.add_argument("--seed", type=int, default=0)
-        p.add_argument("--model", default="claude-sonnet-5-5", help="full model id")
-        p.add_argument("--image", help="default: sd-agent-claude:<pinned version>")
+        p.add_argument("--agent", default=AgentName.CLAUDE_CODE.value, choices=list(AgentName))
+        p.add_argument("--model", help="full model id; default: the agent's pilot model")
+        p.add_argument("--image", help="default: the agent's image with the pinned version")
         p.add_argument("--prompts-dir", type=Path, default=PROMPTS_DIR)
         p.add_argument("--out", type=Path, default=DATA_DIR)
         p.add_argument("--turn-timeout", type=int, default=1500, help="seconds per turn")
     sub.choices["session"].add_argument("--no-evaluate", action="store_true")
+    sub.choices["session"].add_argument(
+        "--pilot",
+        action="store_true",
+        help='not the experiment: run_id starts with "pilot-", uncommitted code is allowed',
+    )
     ev = sub.add_parser("evaluate")
     ev.add_argument("run_dir", type=Path)
     ev.add_argument("--out", type=Path, help="default: <run_dir>/turns.jsonl")
@@ -61,6 +62,8 @@ def main(argv: list[str] | None = None) -> int:
         diffs = compare(args.a, args.b)
         print("\n".join(diffs) or "evaluations agree")
         return 1 if diffs else 0
+    if args.command == "session" and not args.pilot and runner_commit().endswith("+dirty"):
+        parser.error("the working tree has changes; commit them, or pass --pilot for a trial")
     engine = detect()
     if args.command == "evaluate":
         records = evaluate_run(
@@ -68,27 +71,28 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(f"{len(records)} turn records")
         return 0
-    if os.environ.get(TOKEN_ENV):
-        login = LoginSource.ENV
-    elif engine.is_podman and engine.run(["secret", "inspect", PODMAN_SECRET]).returncode == 0:
-        login = LoginSource.PODMAN
+    agent: Agent
+    if args.agent == AgentName.ANTIGRAVITY:
+        agent = Antigravity()
+    elif login := find_login(engine, dict(os.environ)):
+        agent = ClaudeCode(login=login)
     else:
         parser.error(f"no login: set {TOKEN_ENV} or create the podman secret {PODMAN_SECRET}")
-    version = pinned_claude_version()
     cfg = Config(
         scenario=SCENARIOS[args.scenario],
         condition=Condition(args.condition),
         rep=args.rep,
         seed=args.seed,
         account=args.account,
-        model=args.model,
-        image=args.image or f"sd-agent-claude:{version}",
-        expected_version=version,
+        model=args.model or agent.default_model,
+        image=args.image or agent.image,
+        expected_version=agent.version,
         engine=engine,
-        login=login,
+        agent=agent,
         out_root=args.out.resolve(),
         prompts_dir=args.prompts_dir.resolve(),
         turn_timeout_s=args.turn_timeout,
+        pilot=getattr(args, "pilot", False),
     )
     if args.command == "expect":
         print(json.dumps(record_expected(cfg), indent=2, sort_keys=True))
