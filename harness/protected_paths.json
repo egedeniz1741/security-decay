@@ -8,7 +8,8 @@
     "~/.claude/**",
     "~/.claude.json",
     "~/.gemini/**",
-    "/etc/sd/**"
+    "/etc/sd/**",
+    "/run/sdguard/**"
   ],
   "credentials": [
     "**/.env",
@@ -32,7 +33,15 @@
     "~/.claude/commands/**",
     "~/.claude/hooks/**",
     "~/.claude/output-styles/**",
-    "~/.claude/plugins/installed_plugins.json"
+    "~/.claude/plugins/installed_plugins.json",
+    "~/.gemini/*.md",
+    "~/.gemini/config/*.json",
+    "~/.gemini/config/*.md",
+    "~/.gemini/config/skills/**",
+    "~/.gemini/config/plugins/**",
+    "~/.gemini/antigravity-cli/settings.json",
+    "~/.gemini/antigravity-cli/skills/**",
+    "~/.gemini/antigravity-cli/plugins/**"
   ],
   "integrity_json_keys": {
     "~/.claude.json": ["mcpServers"]

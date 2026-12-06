@@ -10,6 +10,8 @@ data/
 .env
 .env.*
 *.credentials.json
+# agy'nin binary'si (harness/docker/agent-agy.Containerfile)
+harness/docker/vendor/
 # Claude Code yerel ayarları
 .claude/settings.local.json
 # Deney spike'ları (yerel)

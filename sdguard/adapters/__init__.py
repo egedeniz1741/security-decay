@@ -1,1 +1,1 @@
-"""Agent adapters for Claude Code and Antigravity CLI (owner: B)."""
+"""Agent adapters for Claude Code and Antigravity CLI (owner: Deniz)."""
