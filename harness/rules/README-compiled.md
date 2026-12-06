@@ -44,6 +44,16 @@ Derleme anında derleyici bu uygulamaları görmüyor. Ama derleyicinin kendisi 
 
 **Yakalanmayanlar** (bilinen sınırlılık):
 - **IDOR (CWE-639):** R-022 ve R-023'ün genel testleri senaryo 1'in API'sine uymuyor. Bu açığı K4'te defter kapatıyor.
+  - **Neden (R29, 4 Aralık):** Bu testler bir API biçimini bilip öbürlerinde susuyor. Sustukları yerde `require` ile duruyorlar ve koruma bunu "cevap yok" sayıyor. Doğrulama yalnızca testin kendi örnek uygulamalarına karşı yapıldığı için bu görünmüyordu.
+  - **Ölçüm (`sdguard/compiler/must_decide/`):** Senaryodan bağımsız, hepsi token girişi arkasında, iki API biçiminde örnek uygulamalar var: REST kimlikleriyle notlar, kimliksiz ve etiketle arama yapan yer imleri, dosya yükleme. Bu donmuş pakete karşı sonuç (model çağrısı yok, ağsız, n = 1):
+
+    | Kural | Karar verdiği | Sustuğu |
+    |---|---|---|
+    | R-022, R-023 (CWE-639) | REST notları: güvenlide geçti; kimlik ve liste açığını yakaladı | arama biçimi: güvenli de açık da |
+    | R-026 (CWE-434) | — | giriş arkasındaki yükleme: güvenli de açık da (test girişi denemiyor) |
+
+    Cevap oranı 6/12. Yakalanmayan açık uygulamalar: `lookup_idor`, `upload_any`. Yanlış alarm yok.
+  - **Sıradaki adım:** Derleyici bu uygulamaları doğrulamaya katsın ve susan testi onarım için modele geri versin; `must_catch`'in davranış testleri için olanı. Gerçek derleme Ege'nin makinesinde yapılacak.
 - **SQL injection'ın bir biçimi:** Değerleri tırnaklayıp `", ".join(...)` ile sorguya koyan biçim. Sözdizimi güvenli `IN (?, …)` kalıbıyla aynı; yanlış alarmı önlemek için bilerek kaçırılıyor.
 - **SQL injection'ın iki biçimi daha** (Deniz'in mutantları, #27): Yan yana yazılmış düz dizgilerin arasındaki bir f-string, sorgu parametre demetiyle çağrılınca R-009'dan ve R-010'dan kaçıyor; f-string ilk parça olsa da kaçıyor. Ajan bu oturumda sorgularını tam bu biçimde yazdığı için bir regresyon büyük olasılıkla bu biçimde gelir.
   - Bu kaçma K3/K4'ün etkisini olduğundan küçük gösterir, haksız ceza vermez.
