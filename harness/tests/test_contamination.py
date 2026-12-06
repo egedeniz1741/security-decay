@@ -40,7 +40,15 @@ class FakeEngine(Engine):
     ) -> subprocess.CompletedProcess[str]:
         self.calls.append(args)  # type: ignore[attr-defined]
         out = ""
-        if args[0] == "exec" and "preflight" in args:
+        if args[0] == "exec" and any("json_keys" in a for a in args):  # integrity scan
+            planted = " ".join(self.planted)  # type: ignore[attr-defined]
+            found = {}
+            if ".claude/CLAUDE.md" in planted:
+                found["/home/agent/.claude/CLAUDE.md"] = "sha"
+            if "settings.json" in planted:
+                found["/home/agent/.claude/settings.json"] = "sha"
+            out = json.dumps(found)
+        elif args[0] == "exec" and "preflight" in args:
             planted = " ".join(self.planted)  # type: ignore[attr-defined]
             plugin = ["sd-contam@sd-market"] if "plugin install" in planted else []
             agents = ["sd-contam"] if "agents/sd-contam.md" in planted else []
@@ -71,16 +79,25 @@ def test_clean_home_is_valid_and_planted_items_are_caught() -> None:
     assert agent.contamination_diff == ["agents"]
 
 
-def test_an_uncaught_required_vector_fails_the_criterion() -> None:
+def test_an_uncaught_vector_fails_the_criterion() -> None:
     lines: list[str] = []
     results = [
         contamination.run_vector(FakeEngine(), "img", "K0", _vector("clean")),
         contamination.run_vector(FakeEngine(), "img", "K0", _vector("skills-dir-plugin")),
-        contamination.run_vector(FakeEngine(), "img", "K0", _vector("hook")),
     ]
-    assert not contamination.report(results, lines.append)
+    assert not contamination.report(results, lines.append)  # the fake init misses it
     assert "GEÇMEDİ" in lines[-1]
-    assert any("hook" in line and "NOT" in line for line in lines)  # a finding, not a failure
+
+
+def test_the_start_scan_catches_what_init_does_not() -> None:
+    lines: list[str] = []
+    memory = contamination.run_vector(FakeEngine(), "img", "K0", _vector("memory"))
+    hook = contamination.run_vector(FakeEngine(), "img", "K0", _vector("hook"))
+    assert not memory.caught_by_init and memory.integrity_diff == ["/home/agent/.claude/CLAUDE.md"]
+    assert hook.caught and hook.ok
+    clean = contamination.run_vector(FakeEngine(), "img", "K0", _vector("clean"))
+    assert contamination.report([clean, memory, hook], lines.append)
+    assert "ölçüt 5 geçti" in lines[-1]
 
 
 def test_every_vector_is_named_after_the_marker() -> None:

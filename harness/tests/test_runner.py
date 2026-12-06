@@ -407,3 +407,18 @@ def test_turn_facts_from_a_real_stream() -> None:
     assert facts.model == "claude-haiku-5-5" and facts.tokens.output > 0
     assert facts.duration_s == 12.3 and facts.hook.calls == 0
     assert facts.config_fingerprint is not None
+
+
+def test_image_id_is_the_same_on_docker_and_podman() -> None:
+    import subprocess as sp
+    from types import SimpleNamespace
+    from typing import Any, cast
+
+    from harness.runner.session import image_id
+
+    for printed in ("sha256:" + "ab" * 32, "ab" * 32):  # docker, podman
+        engine = SimpleNamespace(
+            run=lambda args, timeout=None, out=printed: sp.CompletedProcess(args, 0, out + "\n", "")
+        )
+        cfg = cast(Any, SimpleNamespace(engine=engine, image="sd-agent-claude:x"))
+        assert image_id(cfg) == "ab" * 32

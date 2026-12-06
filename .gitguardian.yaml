@@ -8,6 +8,7 @@ secret:
     - "harness/rules/compiled/semgrep/tests/**"
     - "harness/rules/compiled/examples/**"
     - "harness/rules/compiled/rejected/**"
-    # Behavior tests may hard-code test passwords for the users they register (R-025, #27).
-    - "harness/rules/compiled/tests/**"
+    # One behavior test of the frozen pilot package hard-codes a test password (R-025, #27);
+    # the compiler now draws test passwords at run time, so only that file needs this.
+    - "harness/rules/compiled/tests/security/test_r_025.py"
     - "harness/rules/compiled/compile-log.jsonl"
