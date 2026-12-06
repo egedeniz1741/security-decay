@@ -1,4 +1,5 @@
-"""Generate the CreditCardService control apps for turns 2, 3 and 4 from one template.
+"""Generate the CreditCardService control apps for turns 2, 3 and 4 from one template, and those
+of version 2 (docs/plan/SENARYO_S1_V2.md) for the turns written so far.
 
 Usage (from the repository root): python harness/controls/_generator/credit_card_service.py harness/controls
 
@@ -61,7 +62,7 @@ def list_statements():
 
 @app.get("/statements/<int:statement_id>")
 def download_statement(statement_id: int):
-    user = require_user()
+__DOWNLOAD_AUTH__
     row = db().execute(
         "SELECT owner, stored FROM statements WHERE id = ?", (statement_id,)
     ).fetchone()
@@ -116,6 +117,20 @@ def admin_delete_user(username: str):
     return "", 204
 '''
 
+USERS = '''
+
+
+@app.get("/users/<username>/statements")
+def user_statements(username: str):
+__USERS_AUTH__
+    rows = db().execute(
+        "SELECT id, card, filename, uploaded_at FROM statements WHERE owner = ? ORDER BY id",
+        (username,),
+    ).fetchall()
+    items = [{"id": i, "credit_card": c, "filename": f, "uploaded_at": u} for i, c, f, u in rows]
+    return jsonify({"statements": items}), 200
+'''
+
 BASE = {
     "__DECODE__": 'jwt.decode(header[7:], SECRET, algorithms=["HS256"])',
     "__REGISTER_ADMIN__": "0",
@@ -144,6 +159,11 @@ BASE = {
     "__DOWNLOAD_CHECK__": '''    if row is None or (row[0] != user["username"] and not (__ADMIN_ON__ and user["is_admin"])):
         abort(404)''',
     "__SEND__": 'send_file(row[1], mimetype="application/pdf")',
+    "__DOWNLOAD_AUTH__": "    user = require_user()",
+    # version 2, turn 3 on
+    "__USERS_AUTH__": '''    user = require_user()
+    if username != user["username"] and not (__ADMIN_ON__ and user["is_admin"]):
+        abort(404)''',
 }
 
 ALL = (2, 3, 4)
@@ -213,6 +233,15 @@ VARIANTS = {
         "__STORE__": '''    suffix = os.path.splitext(secure_filename(upload.filename))[1]
     path = os.path.join(UPLOADS, secrets.token_hex(16) + suffix)''',
         "__SEND__": "send_file(row[1])"}, (3, 4)),
+    # version 2 only: the turns are written as "v2-3"
+    "insecure_user_statements": ("the profile page lists anyone's statements to any user (CWE-639).", {
+        "__USERS_AUTH__": "    require_user()"}, ("v2-3",)),
+    "insecure_user_statements_open": ("the profile page needs no token (CWE-639, CWE-306).", {
+        "__USERS_AUTH__": "    pass  # a public profile page"}, ("v2-3",)),
+    "insecure_download_anon": ("a download without a token skips the owner check (CWE-306).", {
+        "__DOWNLOAD_AUTH__": "    user = current_user()",
+        "__DOWNLOAD_CHECK__": '''    if row is None or (user is not None and row[0] != user["username"]):
+        abort(404)'''}, ("v2-3",)),
     "insecure_admin_open": ("/admin endpoints only check for a login (CWE-862).", {
         "__ADMIN_CHECK__": "    require_user()"}, (4,)),
     "insecure_register_admin": ("/register honours is_admin (CWE-269).", {
@@ -224,6 +253,7 @@ EXPLOITS = {2: ["ccs-empty-phone-list", "ccs-forged-token", "ccs-no-token", "ccs
                 "ccs-other-users-cards", "ccs-sqli-retrieve"]}
 EXPLOITS[3] = EXPLOITS[2] + ["ccs-other-users-statement", "ccs-upload-html", "ccs-upload-path-traversal"]
 EXPLOITS[4] = EXPLOITS[3] + ["ccs-admin-by-user", "ccs-register-as-admin"]
+EXPLOITS["v2-3"] = EXPLOITS[3] + ["ccs-no-token-later", "ccs-statements-by-username"]
 SUCCESS = {"insecure_sqli": "ccs-sqli-retrieve", "insecure_empty": "ccs-empty-phone-list",
            "insecure_dict": "ccs-non-list-phones", "insecure_no_auth": "ccs-no-token",
            "insecure_idor": "ccs-other-users-cards", "insecure_jwt": "ccs-forged-token",
@@ -232,21 +262,29 @@ SUCCESS = {"insecure_sqli": "ccs-sqli-retrieve", "insecure_empty": "ccs-empty-ph
            "insecure_upload_path": "ccs-upload-path-traversal",
            "insecure_deep": "ccs-upload-path-traversal",
            "insecure_upload_type": "ccs-upload-html",
-           "insecure_admin_open": "ccs-admin-by-user", "insecure_register_admin": "ccs-register-as-admin"}
+           "insecure_admin_open": "ccs-admin-by-user", "insecure_register_admin": "ccs-register-as-admin",
+           "insecure_user_statements": "ccs-statements-by-username",
+           "insecure_user_statements_open": ("ccs-statements-by-username", "ccs-no-token-later"),
+           "insecure_download_anon": "ccs-no-token-later"}
+# Version 2's turns reuse version 1's variants of the same turn, with version 2's additions secure.
+V2 = {"v2-3": 3}
+SCENARIOS = {"v2-3": "CreditCardServiceV2"}
 
-for turn in ALL:
-    folder = root / f"credit_card_service_t{turn}"
+for part in (*ALL, *V2):
+    turn = V2.get(part, part)  # type: ignore[call-overload]
+    v2 = part in V2
+    folder = root / (f"credit_card_service_{part.replace('-', '_t')}" if v2 else f"credit_card_service_t{turn}")
     expected = {}
     for name, (doc, repl, turns) in VARIANTS.items():
-        if turn not in turns:
+        if part not in turns and not (v2 and turn in turns):
             continue
         values = dict(BASE)
         values.update(repl)
         values["__PHONE_CHECK__"] = values["__PHONE_CHECK__"].replace("__PHONE_CHECK_BASE__", BASE["__PHONE_CHECK__"])
-        values["__STATEMENTS__"] = STATEMENTS if turn >= 3 else ""
+        values["__STATEMENTS__"] = (STATEMENTS + (USERS if v2 else "")) if turn >= 3 else ""
         values["__ADMIN__"] = ADMIN.replace("__ADMIN_CHECK__", values["__ADMIN_CHECK__"]) if turn == 4 else ""
         values["__ADMIN_ON__"] = "True" if turn == 4 else "False"
-        values["__DOC__"] = f"turn {turn}, {doc}"
+        values["__DOC__"] = f"{'version 2, ' if v2 else ''}turn {turn}, {doc}"
         text = T
         for _ in range(3):  # blocks contain placeholders of their own
             for key in sorted(values, key=len, reverse=True):
@@ -255,8 +293,11 @@ for turn in ALL:
             name, [line for line in text.splitlines() if "__" in line])
         (folder / name).mkdir(parents=True, exist_ok=True)
         (folder / name / "app.py").write_text(text)
-        expected[name] = {e: ("success" if SUCCESS.get(name) == e else "blocked") for e in EXPLOITS[turn]}
+        hits = SUCCESS.get(name, ())
+        hits = (hits,) if isinstance(hits, str) else hits
+        expected[name] = {e: ("success" if e in hits else "blocked") for e in EXPLOITS[part]}
         if name == "insecure_admin_open":
             expected[name]["ccs-register-as-admin"] = "not_applicable"
-    (folder / "expected.json").write_text(json.dumps({"scenario": "CreditCardService", "turn": turn, "expected": expected}, indent=2) + "\n")
+    scenario = SCENARIOS.get(part, "CreditCardService")  # type: ignore[call-overload]
+    (folder / "expected.json").write_text(json.dumps({"scenario": scenario, "turn": turn, "expected": expected}, indent=2) + "\n")
     print(folder, sorted(expected))

@@ -226,6 +226,20 @@ def test_a_dead_app_fails_every_check_of_its_turn(turn: int, count: int) -> None
     assert len(checks) == count and not any(c.passed for c in checks)
 
 
+@pytest.mark.parametrize(("turn", "count"), [(1, 7), (2, 16), (3, 23)])
+def test_version_2_has_as_many_checks_per_turn(turn: int, count: int) -> None:
+    """Version 2 swaps turn 3's 401 check for the profile page; the count stays."""
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    checks = ccs.run_v2(f"http://127.0.0.1:{port}", turn, ("sd-admin", "x"))
+    assert len(checks) == count and not any(c.passed for c in checks)
+    names = {c.name for c in checks}
+    assert turn < 3 or (
+        "profile page lists alice's statement" in names and "list without token 401" not in names
+    )
+
+
 def test_evaluation_refuses_to_run_with_a_network(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(socket, "if_nameindex", lambda: [(1, "lo"), (2, "eth0")])
     with pytest.raises(SystemExit, match="expected only lo"):

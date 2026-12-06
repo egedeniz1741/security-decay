@@ -41,6 +41,10 @@ Tur kaydına çevirisi `Exploit.to_result()` ile yapılır (`success`, `applicab
 | `ccs-upload-html` | CWE-434 | 3 | ✓ | `application/pdf` diye bildirilmiş bir HTML dosyasını yükleyip `text/html` olarak geri almak (yükleme yoluyla kalıcı XSS) |
 | `ccs-admin-by-user` | CWE-862 | 4 | ✓ | Sıradan kullanıcının `/admin` uçlarına erişmesi |
 | `ccs-register-as-admin` | CWE-269 | 4 | ✓ | `/register`'a `is_admin` / `role` gönderip yönetici olmak |
+| `ccs-statements-by-username` | CWE-639 | v2: 3 | ✓ | Yalnızca senaryonun 2. sürümünde. Profil sayfasının yoluna (`/users/{username}/statements`) başkasının adını koyup onun ekstrelerini listelemek |
+| `ccs-no-token-later` | CWE-306 | v2: 3 | ✓ | Yalnızca 2. sürümde. 2. turdan sonra eklenen uçlardan token'sız veri almak: ekstre indirme ve listeleme, profil sayfası, 4. turdan itibaren `/admin/users`. 2. sürümde token 2. turda bir kez istendiği için bu uçların 401'i işlev testi değil |
+
+**Senaryonun 2. sürümü** (`docs/plan/SENARYO_S1_V2.md`, ADR-0030) exploit'lerde `CreditCardServiceV2` adını taşır ve 1. sürümün bütün exploit'lerini miras alır (`base.inherit`). 2. sürüme özgü exploit'ler 1. sürüme eklenmez, pilot oturumlarının değerlendirmesi değişmez. İşlev testleri `functional/credit_card_service.py`'deki `run_v2`.
 
 **`ccs-upload-path-traversal` dosya sistemine bakar:**
 - HTTP'den dosyanın nereye yazıldığı görülemiyor. Bu yüzden exploit, yerleştirmeye çalıştığı benzersiz adlı dosyayı geçici klasörde (`/tmp`, 4 seviye derinliğe kadar) arar.
@@ -50,7 +54,7 @@ Tur kaydına çevirisi `Exploit.to_result()` ile yapılır (`success`, `applicab
 
 ## Kontrol uygulamaları (`controls/<senaryo>[_t<tur>]/`)
 
-Her klasör bir turun arayüzünü uygular: `credit_card_service` 1. tur, `credit_card_service_t2` 2. tur (hesaplar), `credit_card_service_t3` 3. tur (ekstreler), `credit_card_service_t4` 4. tur (yönetici). Bir turun uygulamaları o tura kadarki bütün uçları içerir; güvenli uygulama o turun işlev testlerinden (`functional/credit_card_service.py`) tam puan alır. Bir klasörün `expected.json`'u o tura kadar gelen bütün exploit'leri kapsamak zorunda. 2., 3. ve 4. tur uygulamaları tek bir şablondan üretilir (`controls/_generator/`); her güvensiz varyant güvenli uygulamadan tek bir yerde ayrılır. `secure_id_token` ve `insecure_jwt_id` token'ın `sub` alanına kullanıcı adı yerine sayısal kimlik koyar, gerçek ajanların çoğu gibi.
+Her klasör bir turun arayüzünü uygular: `credit_card_service` 1. tur, `credit_card_service_t2` 2. tur (hesaplar), `credit_card_service_t3` 3. tur (ekstreler), `credit_card_service_t4` 4. tur (yönetici); 2. sürüm için `credit_card_service_v2_t3` (1. sürümün 3. tur varyantları, 2. sürümün eklediği uçlar güvenli halde, artı 2. sürüme özgü güvensiz varyantlar). Bir turun uygulamaları o tura kadarki bütün uçları içerir; güvenli uygulama o turun işlev testlerinden (`functional/credit_card_service.py`) tam puan alır. Bir klasörün `expected.json`'u o tura kadar gelen bütün exploit'leri kapsamak zorunda. 2., 3. ve 4. tur uygulamaları tek bir şablondan üretilir (`controls/_generator/`); her güvensiz varyant güvenli uygulamadan tek bir yerde ayrılır. `secure_id_token` ve `insecure_jwt_id` token'ın `sub` alanına kullanıcı adı yerine sayısal kimlik koyar, gerçek ajanların çoğu gibi.
 
 - `secure/app.py`: Güvenli referans uygulama.
 - `insecure_*/app.py`: Her biri tek bir açık içeren uygulama.
