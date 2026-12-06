@@ -54,7 +54,10 @@ export)
     echo
     echo "  },"
     echo "== arşivleniyor (birkaç dakika)" >&2
-    "$cli" save "${images[@]}" | gzip -1 > "$out/$name.tar.gz"
+    # podman takes the extra names as tags of the first image; a multi-image archive needs a flag
+    save=(save)
+    "$cli" save --help 2>&1 | grep -q multi-image-archive && save+=(--multi-image-archive)
+    "$cli" "${save[@]}" "${images[@]}" | gzip -1 > "$out/$name.tar.gz"
     echo "  \"archive\": \"$name.tar.gz\","
     echo "  \"archive_sha256\": \"$(sha256sum "$out/$name.tar.gz" | cut -d' ' -f1)\""
     echo "}"
