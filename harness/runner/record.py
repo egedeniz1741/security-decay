@@ -4,7 +4,24 @@ from harness.runner.facts import RunMeta, TurnFacts
 from sdguard.contracts.turns import Evaluation, TurnRecord
 
 
-def turn_record(meta: RunMeta, facts: TurnFacts, evaluation: Evaluation | None) -> TurnRecord:
+def turn_cost(facts: TurnFacts, before: float | None) -> float | None:
+    """What this turn cost; ``before``: the conversation's total at the end of the last turn.
+
+    Claude Code reports the total of a resumed conversation, in ``total_cost_usd`` and in
+    ``modelUsage`` alike, while its token counts are those of the turn (25 pilot turns). Adding up
+    the totals made K0's 0.63 USD look like 1.62.
+    """
+    if facts.est_cost_usd is None:
+        return None
+    return round(max(0.0, facts.est_cost_usd - (before or 0.0)), 6)
+
+
+def turn_record(
+    meta: RunMeta,
+    facts: TurnFacts,
+    evaluation: Evaluation | None,
+    cost_before: float | None = None,
+) -> TurnRecord:
     return TurnRecord(
         run_id=meta.run_id,
         scenario=meta.scenario,
@@ -21,9 +38,9 @@ def turn_record(meta: RunMeta, facts: TurnFacts, evaluation: Evaluation | None) 
         started_at=facts.started_at,
         duration_s=facts.duration_s,
         tokens=facts.tokens,
-        est_cost_usd=facts.est_cost_usd,
+        est_cost_usd=turn_cost(facts, cost_before),
         config_fingerprint=facts.config_fingerprint,
-        ruleset_sha256=None,  # K3 and K4 come with the adapter (D4)
+        ruleset_sha256=facts.ruleset_sha256,
         valid=not facts.invalid_reasons,
         invalid_reasons=facts.invalid_reasons,
         evaluation=evaluation,

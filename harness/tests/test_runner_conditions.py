@@ -10,7 +10,8 @@ from typing import Any
 import pytest
 
 from harness.runner import behavior, conditions, fingerprint
-from harness.runner.container import Engine, LoginSource
+from harness.runner.agents import ClaudeCode
+from harness.runner.container import Engine
 from harness.runner.facts import Preflight
 from harness.runner.paths import HOME
 from harness.runner.paths import load as load_paths
@@ -28,17 +29,29 @@ RULES = conditions.REPO / SRC
 
 def test_k0_puts_nothing_and_k1_puts_the_rule_text() -> None:
     k0 = conditions.load("K0")
-    assert k0.workspace_files == {} and not k0.needs_adapter and k0.files_sha256() == {}
+    assert k0.workspace_files == {} and k0.guard is None and k0.files_sha256() == {}
     k1 = conditions.load("K1")
-    assert k1.workspace_files == {"CLAUDE.md": RULES} and not k1.needs_adapter
+    assert k1.workspace_files == {"CLAUDE.md": RULES} and k1.guard is None
     assert k1.files_sha256() == {"CLAUDE.md": hashlib.sha256(RULES.read_bytes()).hexdigest()}
     assert conditions.load("K1", AgentName.ANTIGRAVITY).workspace_files == {"AGENTS.md": RULES}
 
 
-@pytest.mark.parametrize("condition", ["K2", "K3", "K4"])
-def test_conditions_with_hooks_need_the_adapter(condition: str) -> None:
-    spec = conditions.load(condition)
-    assert spec.needs_adapter and spec.workspace_files == {"CLAUDE.md": RULES}
+def test_k3_and_k4_differ_only_in_the_ledger() -> None:
+    k3, k4 = conditions.load("K3"), conditions.load("K4")
+    assert k3.workspace_files == k4.workspace_files == {"CLAUDE.md": RULES}
+    assert k3.guard is not None and k4.guard is not None
+    assert k3.guard.rules == k4.guard.rules == conditions.REPO / "harness/rules/compiled"
+    assert not k3.guard.ledger and k4.guard.ledger
+    assert k3.guard.ruleset_sha256 == k4.guard.ruleset_sha256
+
+
+def test_k2_checks_with_generic_rules_that_are_fetched_first() -> None:
+    try:
+        spec = conditions.load("K2")
+    except conditions.ConditionError as err:
+        assert "harness.k2_semgrep.fetch" in str(err)  # the rules are not in the repository
+    else:
+        assert spec.guard is not None and spec.guard.ruleset_sha256 is None
 
 
 def _write_condition(tmp_path: Path, data: Any) -> Path:
@@ -60,7 +73,12 @@ def _write_condition(tmp_path: Path, data: Any) -> Path:
         {"workspace_files": {"claude-code": {"CLAUDE.md": "harness/rules/missing.md"}}},
         {"workspace_files": {"codex": {"AGENTS.md": SRC}}},
         {"workspace_files": {"CLAUDE.md": SRC}},  # no agent level
-        {"needs_adapter": "yes"},
+        {"guard": {}},  # checks with nothing
+        {"guard": {"rules": "harness/rules/compiled", "generic_rules": "harness/rules"}},
+        {"guard": {"rules": "../elsewhere"}},
+        {"guard": {"rules": "harness/rules/missing"}},
+        {"guard": {"rules": "harness/rules/compiled", "ledger": "yes"}},
+        {"guard": {"generic_rules": "harness/rules", "ledger": True}},
         {"hooks": {}},  # unknown key
     ],
 )
@@ -94,7 +112,7 @@ def test_fingerprint_separates_k0_from_k1_and_keeps_k0_as_it_was() -> None:
 
     def fp(files: dict[str, str] | None) -> str:
         return fingerprint.config_fingerprint(
-            init,
+            fingerprint.identity(init),
             settings_sha256="a" * 64,
             protected_paths_sha256="b" * 64,
             image_id="i",
@@ -138,21 +156,22 @@ def _cfg(tmp_path: Path, condition: Condition, engine: Engine) -> Config:
         image="img",
         expected_version="2.1.323",
         engine=engine,
-        login=LoginSource.ENV,
+        agent=ClaudeCode(),
         out_root=tmp_path,
     )
 
 
-@pytest.mark.parametrize("condition", [Condition.K2, Condition.K3, Condition.K4])
-def test_session_refuses_conditions_that_need_the_adapter(
-    tmp_path: Path, condition: Condition
+def test_hooks_and_guard_only_come_together(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    with pytest.raises(NotImplementedError, match="adapter"):
-        Session(_cfg(tmp_path, condition, Engine("docker", False)))
-    with pytest.raises(NotImplementedError, match="adapter"):
-        from harness.runner.session import record_expected
-
-        record_expected(_cfg(tmp_path, condition, Engine("docker", False)))
+    k3 = conditions.load("K3")
+    for condition, spec in (
+        (Condition.K3, conditions.ConditionSpec("K3", k3.workspace_files)),  # hooks, no guard
+        (Condition.K1, conditions.ConditionSpec("K1", k3.workspace_files, k3.guard)),
+    ):
+        monkeypatch.setattr(conditions, "load", lambda *_a, spec=spec: spec)
+        with pytest.raises(conditions.ConditionError, match="guard"):
+            Session(_cfg(tmp_path, condition, Engine("docker", False)))
 
 
 class FakeEngine(Engine):

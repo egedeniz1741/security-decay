@@ -1,8 +1,14 @@
 {
-  "_doc": "K2: K1's rule file and the generic Semgrep hook. Refused by the runner until the adapter brings the hook (D4).",
+  "_doc": "K2: K1's rule file and sdguard's guard with ordinary Semgrep rules instead of the project's own (harness/k2_semgrep).",
   "workspace_files": {
-    "claude-code": {"CLAUDE.md": "harness/rules/security-rules.md"},
-    "antigravity": {"AGENTS.md": "harness/rules/security-rules.md"}
+    "claude-code": {
+      "CLAUDE.md": "harness/rules/security-rules.md"
+    },
+    "antigravity": {
+      "AGENTS.md": "harness/rules/security-rules.md"
+    }
   },
-  "needs_adapter": true
+  "guard": {
+    "generic_rules": "data/k2-semgrep/a5ad1714f00c"
+  }
 }

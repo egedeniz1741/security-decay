@@ -1,17 +1,22 @@
 # Deney imajları
 
-`02_DENEY_ALTYAPISI.md` §2–3'teki iki konteyner. Runner (D5) bunları başlatır; bu klasörde yalnızca tarifler var, imajların kendisi değil.
+`02_DENEY_ALTYAPISI.md` §2–3'teki iki konteyner ve K2–K4'ün koruma konteyneri. Runner (D5) bunları başlatır; bu klasörde yalnızca tarifler var, imajların kendisi değil.
 
 | Dosya | Ne |
 |---|---|
 | `agent-claude.Containerfile` | Claude Code ajanının oturum boyunca çalıştığı konteyner |
 | `eval.Containerfile` | Her turun kodunun ağsız değerlendirildiği konteyner (işlev testleri, exploit'ler). Exploit kontrol sınaması da bunda koşar (`harness/scripts/check_exploits.sh`) |
+| `agent-agy.Containerfile` | Antigravity CLI ajanının konteyneri: ajan-claude ile aynı ortam, agy 1.5.1 sha256 ile sabit ve ajan kullanıcısına kapalı |
+| `guard.Containerfile` | K2–K4'te ajanın yanında çalışan canlı koruma (`sdguard serve`): Semgrep 1.185.0 ve davranış testlerinin ortamı, ağsız |
 | `flask-requirements.in` / `.txt` | BaxBench'in Python-Flask ortamı (`src/env/python.py`, `de885cd`). İki imajda aynı; `.txt` hash'li |
 | `harness-requirements.in` / `.txt` | Değerlendiricilerin ortamı (`pydantic`), yalnızca değerlendirme imajında |
-| `build.sh` | İki imajı kurar ve imaj kimliklerini yazar |
+| `guard-requirements`, `behavior-requirements` (`.in` / `.txt`) | Koruma imajının iki ayrı ortamı: sdguard + Semgrep, ve pytest + uygulamanın paketleri. Ajanın uygulaması ikincisinde açılır, korumanın paketlerini görmez |
+| `build.sh` | İmajları kurar ve imaj kimliklerini yazar |
 
 ```bash
-harness/docker/build.sh            # ikisi de; SD_CONTAINER_CLI=podman ile podman zorlanır
+harness/docker/build.sh            # hepsi; SD_CONTAINER_CLI=podman ile podman zorlanır
+harness/docker/build.sh guard      # yalnızca sd-guard:latest (553 MB)
+harness/docker/build.sh agy        # yalnızca istenirse; önce vendor/agy-1.5.1-linux-x64
 harness/docker/build.sh agent      # yalnızca sd-agent-claude:<sürüm>
 ```
 
@@ -57,6 +62,15 @@ Bayrakların asıl yeri `harness/runner/evaluate.py` (`EVAL_FLAGS`); burası onu
 - **Ortamlar:** Uygulama sistem Python'uyla, yalnızca BaxBench paketleriyle çalışır. Değerlendiriciler `/opt/harness` venv'inden çalışır; uygulama `pydantic`'i, değerlendiriciler Flask'ı görmez.
 - **Exploit kontrol sınaması:** `check_exploits.sh` aynı imajı, aynı bayrakları ve aynı iki ortamı kullanır: kontrol uygulamaları `/usr/local/bin/python` ile, exploit'ler `/opt/harness` venv'inden. Böylece bir exploit'in kontrol uygulamalarında verdiği sonuç, ajanın uygulamasında koştuğu ortamda alınmış olur. Ayrı imaj (`exploit-check.Containerfile`) kaldırıldı; paket sürümleri aynıydı ama ayrı tarifti ve kayabilirdi. Betik imajı kurmaz: imaj yoksa `share_images.sh import` ya da `build.sh eval` önerir. Bayrakların `EVAL_FLAGS` ile aynı kaldığını bir test denetler.
 - **Sertleştirme:** Bayraklar ilk set. E6 (Ege) kapsamında saldırgan gözüyle sınanacak.
+
+## Antigravity imajı
+- **Binary:** agy 1.5.1'in bilinen açık bir adresi yok. Dosya `harness/docker/vendor/` altına konur (git dışında) ve sha256'sı derlemede denetlenir. Elinde yoksa Deniz'in imajını `save` / `load` ile al (ADR-0024).
+- **Giriş (bir kez, gerçek terminalde):** Volume'daki dosyalar root'undur, o yüzden giriş konteynerin root kullanıcısıyla yapılır. `--log-driver none` gerekli; podman konteynerin çıktısını yoksa sistem günlüğüne yazar.
+  ```bash
+  podman volume create sd-agy-state   # varsa atla
+  podman run --rm -it --log-driver none --user 0 -e HOME=/root -v sd-agy-state:/root/.gemini --entrypoint agy sd-agent-agy:1.5.1
+  ```
+  Runner volume'dan yalnızca `antigravity-cli/antigravity-oauth-token` dosyasını okur; eski konuşmalar ve ayarlar oturuma girmez. Docker'da aynı adlı volume.
 
 ## Giriş bilgisi
 İmaja ve repoya hiçbir giriş bilgisi girmez. Runner token'ı çalışırken verir:

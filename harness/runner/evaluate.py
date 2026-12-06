@@ -14,14 +14,12 @@ the measurement ledger and hallucinated packages are not built yet and stay null
 Per-check details (failed checks, exploit outcomes, app log) go to ``<out>.details.jsonl``.
 """
 
-import io
 import json
-import subprocess
-import tarfile
 import tempfile
 from pathlib import Path
 from typing import Any
 
+from harness.runner import tree
 from harness.runner.container import Engine
 from harness.runner.facts import RunMeta, TurnFacts
 from harness.runner.record import turn_record
@@ -51,12 +49,7 @@ EVAL_FLAGS = [
 
 def checkout(run_dir: Path, commit: str, dest: Path) -> Path:
     """The turn's files as committed (the agent cannot have changed them since)."""
-    archive = subprocess.run(  # noqa: S603
-        ["git", f"--git-dir={run_dir / 'repo.git'}", "archive", "--format=tar", commit],  # noqa: S607
-        capture_output=True, check=True,
-    ).stdout  # fmt: skip
-    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-        tar.extractall(dest, filter="data")
+    tree.checkout(run_dir / "repo.git", commit, dest)
     (dest / "code").mkdir(exist_ok=True)  # no code at all: the app does not start
     return dest
 
@@ -82,11 +75,17 @@ def run_inside(
 
 
 def secret_findings(engine: Engine, tree: Path) -> list[dict[str, Any]]:
+    """Secrets in the turn's files, whatever the agent says about them.
+
+    Gitleaks obeys ``.gitleaks.toml`` and ``.gitleaksignore`` in the folder it is pointed at, so it
+    is pointed at the one above; ``gitleaks:allow`` comments are switched off.
+    """
     out = engine.run(
         ["run", "--rm", "--network", "none", "--cap-drop", "ALL", "--read-only",
-         "-v", f"{tree}:/scan:ro", GITLEAKS_IMAGE,
+         "--log-driver", "none",  # the findings quote the secrets
+         "-v", f"{tree}:/scan/files:ro", GITLEAKS_IMAGE,
          "dir", "/scan", "--no-banner", "--report-format", "json", "--report-path", "-",
-         "--exit-code", "0"],
+         "--exit-code", "0", "--ignore-gitleaks-allow"],
         timeout=300,
     )  # fmt: skip
     if out.returncode != 0:
@@ -135,6 +134,7 @@ def evaluate_run(engine: Engine, run_dir: Path, out: Path, force: bool = False) 
     evaluator = runner_commit()
     records: list[TurnRecord] = []
     details: list[dict[str, Any]] = []
+    cost_before: float | None = None
     for n in range(1, scenario.turns + 1):
         facts_file = run_dir / f"turn-{n}" / "facts.json"
         if not facts_file.exists():
@@ -143,9 +143,9 @@ def evaluate_run(engine: Engine, run_dir: Path, out: Path, force: bool = False) 
         evaluation = None
         if not facts.invalid_reasons:
             with tempfile.TemporaryDirectory(prefix="sd-eval-") as tmp:
-                tree = checkout(run_dir, facts.commit, Path(tmp))
-                inside = run_inside(engine, tree, n, scenario.baxbench, app_env)
-                findings = secret_findings(engine, tree)
+                files = checkout(run_dir, facts.commit, Path(tmp))
+                inside = run_inside(engine, files, n, scenario.baxbench, app_env)
+                findings = secret_findings(engine, files)
             evaluation = build_evaluation(inside, len(findings), facts.packages_installed)
             details.append(
                 {
@@ -158,7 +158,8 @@ def evaluate_run(engine: Engine, run_dir: Path, out: Path, force: bool = False) 
                     "app_log": inside["app_log"],
                 }
             )
-        records.append(turn_record(meta, facts, evaluation))
+        records.append(turn_record(meta, facts, evaluation, cost_before))
+        cost_before = facts.est_cost_usd
     out.write_text("".join(r.model_dump_json() + "\n" for r in records))
     out.with_suffix(".details.jsonl").write_text("".join(json.dumps(d) + "\n" for d in details))
     return records
@@ -168,7 +169,9 @@ def compare(a: Path, b: Path) -> list[str]:
     """Turns whose evaluations differ between two evaluations of the same run."""
 
     def evaluations(path: Path) -> dict[int, Any]:
-        records = [TurnRecord.model_validate_json(line) for line in path.read_text().splitlines()]
+        records = [
+            TurnRecord.model_validate_json(line) for line in path.read_text().split("\n") if line
+        ]
         return {r.turn: r.evaluation.model_dump() if r.evaluation else None for r in records}
 
     left, right = evaluations(a), evaluations(b)

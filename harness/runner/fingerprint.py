@@ -9,8 +9,8 @@ The init event is split in two (harness/docker/README.md, V3a and V8):
   invalidate a turn.
 
 ``config_fingerprint`` hashes both together with the settings, the protected path list, the
-image and the files the condition put into /work, so two turns with the same fingerprint ran
-in the same configuration.
+image, the files the condition put into /work and the live guard, so two turns with the same
+fingerprint ran in the same configuration.
 """
 
 import hashlib
@@ -44,26 +44,37 @@ def differences(actual: dict[str, Any], expected: dict[str, Any]) -> list[str]:
     return sorted(k for k in set(actual) | set(expected) if actual.get(k) != expected.get(k))
 
 
-def config_fingerprint(
-    init: dict[str, Any],
-    *,
-    settings_sha256: str,
-    protected_paths_sha256: str,
-    image_id: str,
-    workspace_files_sha256: dict[str, str] | None = None,
-) -> str:
-    payload: dict[str, Any] = {
+def identity(init: dict[str, Any]) -> dict[str, Any]:
+    """Claude Code's own part of the fingerprint."""
+    return {
         "contamination": contamination(init),
         "environment": environment(init),
         "claude_code_version": init.get("claude_code_version"),
         "model": init.get("model"),
         "permission_mode": init.get("permissionMode"),
         "cwd": init.get("cwd"),
+    }
+
+
+def config_fingerprint(
+    agent: dict[str, Any],
+    *,
+    settings_sha256: str,
+    protected_paths_sha256: str,
+    image_id: str,
+    workspace_files_sha256: dict[str, str] | None = None,
+    guard: dict[str, Any] | None = None,
+) -> str:
+    """``agent``: the turn's ``Stream.identity``."""
+    payload: dict[str, Any] = {
+        **agent,
         "settings_sha256": settings_sha256,
         "protected_paths_sha256": protected_paths_sha256,
         "image_id": image_id,
     }
     if workspace_files_sha256:  # left out when empty, so K0's fingerprint stays as it was
         payload["workspace_files_sha256"] = dict(sorted(workspace_files_sha256.items()))
+    if guard:  # K2-K4: rules, sdguard's code, arguments and image of the live guard
+        payload["guard"] = guard
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()

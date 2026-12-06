@@ -1,0 +1,42 @@
+{
+  "sdguard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|grep_search",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/python3 -I -S /etc/sd/hook.py antigravity /run/sdguard/guard.sock 20 PreToolUse",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/python3 -I -S /etc/sd/hook.py antigravity /run/sdguard/guard.sock 110 PostToolUse",
+            "timeout": 120
+          }
+        ]
+      }
+    ],
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "/usr/local/bin/python3 -I -S /etc/sd/hook.py antigravity /run/sdguard/guard.sock 20 PostInvocation",
+        "timeout": 30
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "/usr/local/bin/python3 -I -S /etc/sd/hook.py antigravity /run/sdguard/guard.sock 170 Stop",
+        "timeout": 180
+      }
+    ]
+  }
+}

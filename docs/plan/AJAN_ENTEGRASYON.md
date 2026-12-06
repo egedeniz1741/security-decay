@@ -49,6 +49,22 @@ Claude Code'da G0 için gereken dört yetenek de gerçek denemelerle gösterildi
 
 Ayrıntı: `spikes/claude-code/05-izin-satirlari/SONUCLAR.md`. Deneyde izinler iki ajanda da `--settings` ile verilir ve ajan proje kökünden başlatılır.
 
+**Hook ayrıntıları (2 Aralık, Claude Code 2.1.323, insansız mod, K4 düzeneği, Haiku).** Kaynak sütunu önemli: "deneme" gerçek oturumda görüldü (her biri n = 1), "belge" yalnızca code.claude.com/docs/en/hooks'ta yazıyor.
+
+| Konu | Davranış | Kaynak |
+|---|---|---|
+| `prompt_id` | Her istemde değişiyor; engellenen `Stop`'tan sonra aynı kalıyor. Tur sayacı buna dayanıyor | deneme |
+| `PostToolUse` + `decision: "block"` + `reason` | Gerekçe ajana ulaşıyor, ajan bulguyu düzeltti (exit 2'ye gerek yok) | deneme |
+| Başarısız araç | `PostToolUse` çalışmıyor (`false` komutu). Koruma bu yüzden değişiklikleri dosya anlık görüntüsünden buluyor | deneme |
+| `Stop` + `decision: "block"` | `-p` modunda da ajanı sürdürüyor; ikinci `Stop`'ta `stop_hook_active: true` | deneme |
+| Hook cevap veremezse | İstemci kapalı yanıtı kendisi yazıyor: çağrı reddedildi, bitiş bir kez engellendi | deneme |
+| `onFailure: "block"` | `Stop`'ta etkisi yok; istemci bu yüzden her durumda exit 0 + açık JSON veriyor | belge |
+| Art arda engellenen `Stop` | Claude Code 8'inciden sonra turu bitiriyor; sdguard 3'te bırakıyor | belge |
+| `--settings` içindeki yollar | `/` ile başlayan izin yolu ayar dosyasının kaynağına göre çözülür; deneyde `//work/...` mutlak biçimi kullanılıyor (#31) | deneme 5, #31 |
+| `Grep` aracı | Bu sürümde yok; arama Bash ile yapılıyor | deneme |
+
+Kaydedilmiş gerçek hook girdileri: `sdguard/tests/fixtures/claude_code/hooks-2.1.323.jsonl`.
+
 Genel ders: Ajan aynı işi farklı araçlarla yapıyor (aynı istekte bazen Bash, bazen Read/Edit) ve ekrandaki özetler gerçek aracı göstermiyor. Kontroller araç türüne değil, işlemin sonucuna (dosyanın son hali, okunan içerik) bakmalı; ölçüm hook kayıtlarından ve JSON çıktısından yapılmalı.
 
 ## Antigravity CLI tarafının özeti (5 Kasım)
@@ -65,6 +81,21 @@ Antigravity CLI 1.5.1'de G0 için gereken dört yetenek insansız modda gerçek 
 | `--dangerously-skip-permissions` | Hook'ları kapatmıyor | Deneyde yine kullanılmıyor |
 
 Genel dersler: (1) Ajan `.agents/hooks.json`'u ve hook betiklerini okuyup davranışını ayarlayabiliyor, başka klasörlere de çıkıyor; okuma da mutlak yollu kurallarla engellenmeli. (2) agy kendini güncelliyor ve hook davranışı sürümler arasında değişmiş (changelog 1.4.3, 1.4.7, 1.4.11); binary sha256 ile sabitlenmeli. (3) `agy -p`, `trustedWorkspaces` dışındaki bir klasörün hook'larını da onay sormadan çalıştırdı.
+
+**Ek ayrıntılar (4 Aralık, agy 1.5.1, insansız; "belge" agy'nin kendi yerleşik belgeleri).**
+
+| Konu | Davranış | Kaynak |
+|---|---|---|
+| Olay sırası | `PreInvocation` → `PreToolUse` → araç → `PostToolUse` → `PostInvocation` → … → `PostInvocation` → `Stop` | 3 G0 kaydı (dosya zamanları), 4 Aralık oturumu |
+| Hook dosyasının yeri | `~/.gemini/config/hooks.json` da yükleniyor; `/work` içinde dosya gerekmiyor | deneme, belge |
+| İzinle reddedilen araç | `PreToolUse` var, `PostToolUse` yok | deneme |
+| Kendini güncelleme | Binary'nin klasörü yazılamıyorsa vazgeçiyor; `AGY_CLI_DISABLE_AUTO_UPDATE` işe yaramıyor | deneme, günlük |
+| `init` | Boş stdin ve `--input-format stream-json` ile turdan ve kotadan bağımsız alınıyor; giriş gerekiyor | deneme |
+| `usage` | `--conversation` ile sürdürülen turda konuşmanın toplamı | deneme, 5 tur |
+| `/usage` | `--print=/usage` model çağırmadan kalan haftalık payı veriyor | deneme |
+| `read_file` yasağı | `run_command`'ı kapsamıyor (`ls /etc/sd` çalıştı) | deneme |
+| `AGENTS.md` | Çalışma klasörü git deposu değilken de yükleniyor | deneme (K1'e karşı K0) |
+| Modeller | Hesapta artık yalnızca `gemini-4-hydrogen-{low,medium,high,xhigh}`; Kasım'ın `gemini-3.8-flash-high`'ı listede yok | `agy models` |
 
 ## G0 kararı (11 Kasım) ✅
 

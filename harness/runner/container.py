@@ -7,6 +7,7 @@ they can be tested without a container engine.
 import os
 import shutil
 import subprocess
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -57,22 +58,28 @@ def agent_run_args(
     work_dir: str,
     settings_file: str,
     env: dict[str, str],
-    login: LoginSource,
+    login: LoginSource | None,
+    mounts: Sequence[str] = (),
 ) -> list[str]:
-    """``run`` arguments for a session's agent container; the token never appears in them."""
+    """``run`` arguments for a session's agent container; the token never appears in them.
+
+    ``login``: how the environment gets Claude Code's token; None for no token, also for an agent
+    that logs in otherwise. ``mounts``: further ``-v`` arguments (guard, agy's hook file).
+    """
     args = [
         "run", "-d", "--name", name,
         "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
         "--pids-limit", "512", "--memory", "2g",
         "-v", f"{work_dir}:/work",
         "-v", f"{settings_file}:{SETTINGS_IN_CONTAINER}:ro",
+        *mounts,
     ]  # fmt: skip
     if engine.is_podman:
         # rootless podman: without this the agent user cannot write to the mounted /work
         args += ["--userns", "keep-id:uid=1000,gid=1000"]
     if login is LoginSource.PODMAN:
         args += ["--secret", f"{PODMAN_SECRET},type=env,target={TOKEN_ENV}"]
-    else:
+    elif login is LoginSource.ENV:
         args += ["-e", TOKEN_ENV]
     for key, value in sorted(env.items()):
         args += ["-e", f"{key}={value}"]
