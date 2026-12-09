@@ -1,6 +1,6 @@
 # İlerleme
 
-## Durum özeti (4 Aralık 2026)
+## Durum özeti (10 Aralık 2026)
 - **Faz:** G0 geçildi (11 Kasım), ürün kodu `main`'de.
 - **Aktif kapı:** G1 · Pilot · **13 Aralık 2026** (ADR-0021).
 - **Sonraki teslim noktası:** Mutant seti v1 (Ege → Deniz) · 20 Aralık. v1 `main`'de (#34, #42), kümeli güven aralığı eklendi (#45).
@@ -13,20 +13,20 @@
 | 2 · Kayıt alanları dolu | Kurulmuş ölçümler için evet; `sast`, `ledger`, `hallucinated_packages` 31 Aralık'a kadar (ADR-0028) |
 | 3 · İki değerlendirme aynı | 7 oturumun 7'sinde, tek değerlendiriciyle (`c2e8f770`, ADR-0029). Sekizincisi K2 ile |
 | 4 · `r` ve takvim | Claude Code K0/K1 ve agy K0/K1 ölçüldü; K2–K4 için yalnızca maliyet oranı var |
-| 5 · Kirlenme testi | Claude Code iki makinede (#35), agy 24/24 (#48, incelemede) |
+| 5 · Kirlenme testi | Claude Code iki makinede (#35), agy 25/25 (#48, incelemede; 10 Aralık'ta zamanlanmış sidecar yolu eklendi) |
 | Dikey dilim (3 kural türü + 1 invariant) | Canlıda gösterildi (K3 ve K4, Haiku, mekanik). Derlenmiş `deny` satırlarının canlı reddi gösterilmedi: ajan komutu hiç denemedi |
 | Bağımsız denetimler | İkisi de 4 Aralık'ta yapıldı, durum tabloları `docs/reviews/` |
 
-- **En büyük risk gerçekleşti:** tavan etkisi (R27). Protokolü önceden yazılmış 10 K0 oturumunun 0'ında son tur güvensiz (5 Aralık, `docs/deney/GUNLUK.md`). Karar kuralına göre senaryo zorluğu ya da birincil sonuç ön kayıttan önce değişecek.
+- **En büyük risk gerçekleşti:** tavan etkisi (R27). Protokolü önceden yazılmış 10 K0 oturumunun 0'ında son tur güvensiz (5 Aralık, `docs/deney/GUNLUK.md`). Karar (Ege, 6 Aralık, #49): **senaryo zorlaşıyor, birincil sonuç aynı kalıyor.** Öneri S1 sürüm 2, ADR-0030 (`SENARYO_S1_V2.md`, #50); exploit'leri #51'de. Kabul eşiği 10 K0 oturumunda en az 3 güvensiz son tur.
 - **G2 (17 Ocak)** şimdilik aynı; 13 Aralık'ta yeniden bakılacak.
 
 ## Karar bekliyor
 
 **İkisi birlikte, 13 Aralık'a kadar**
-0. **Tavan etkisi (R27):** senaryonun zorluğu mu, birincil sonuç mu değişecek? 10 K0 oturumunda 50 turun hiçbirinde exploit başarılı olmadı. Bu karar öteki kararlardan önce gelir: K1b ve agy tekrarı da buna bağlı.
+0. ~~Tavan etkisi (R27): zorluk mu, birincil sonuç mu~~: zorluk (Ege, 6 Aralık). **Açık:** S1 v2'nin ayrıntıları (ilkeler, istemler, 3/10 eşiği; #50 incelemesi) ve aynı ilkelerin öteki beş senaryoya nasıl uygulanacağı. Test senaryoları G3'e kadar görülmediği için K0 ile ayarlanamaz; ilkeler ön kayıttan önce istem yazım kuralı olarak yazılmalı.
 1. **agy'nin ana deneydeki tekrarı (R3, ADR-0027'nin sonucu).** 60 oturum 8,5–11 hesap-haftası eder (iki oturumdan öngörü), süre 6 hafta. Seçenekler: tekrar 2 → 1; ikinci abonelik; agy yalnızca K0, K2 ve K4'te.
-2. **K1b ve K2b koşulları** (ADR-0004, ADR-0005). 10 K0 oturumunun sonucu kararı etkiler.
-3. **R27'nin Wiki oturumları:** Wiki'nin 2.–4. tur API'si G2'ye kadar Deniz'e kapalı (ADR-0023). Ege mi koşacak, yoksa hepsi S1'de mi?
+2. **K1b ve K2b koşulları** (ADR-0004, ADR-0005). S1 v2'nin K0 sonucunu bekliyor.
+3. ~~R27'nin Wiki oturumları~~: şimdilik hepsi S1'de (Ege, 6 Aralık). Wiki'ye aynı ilkeler S1 v2 kabul edilince uygulanır, K0 kontrolünü kimin koşacağı o zaman konuşulur (ADR-0023).
 4. **ADR-0016** (ölçülecek zafiyetler) ve **ADR-0017** (veri düzeni): ikisi de kabul etmiş görünüyor, durumları "Kabul" yapılmalı.
 
 **Deniz**
@@ -41,14 +41,16 @@
 ## Sıradaki işler
 
 **Ege**
-1. #48'in incelemesi; onaylı #39 (`main` ile çakışıyor, çözümü Deniz'de hazır), #40 ve #47'nin birleştirilmesi.
-2. Cevap vermeyen davranış testleri (R29): `must_decide` derleyici döngüsüne girecek, gerçek derleme.
-3. 14 – 31 Aralık: derleyici v1, korpus toplama, izinli ağ listesi (E6), agy CSRF token denemesi (R23).
+1. #48'in son incelemesi (`jetski` sorusu 10 Aralık'ta cevaplandı). #39, #40, #47 6 Aralık'ta birleşti.
+2. S1 v2: 5. turun önbellek exploit'i ve kontrol uygulamaları (#51'in devamı), 3. ve 4. turunki #51'de.
+3. Cevap vermeyen davranış testleri (R29): `must_decide` derleyici döngüsüne girecek, gerçek derleme.
+4. 14 – 31 Aralık: derleyici v1, korpus toplama, izinli ağ listesi (E6), agy CSRF token denemesi (R23).
 
 **Deniz**
 1. 11 Aralık'ta agy K2. (10 K0 oturumu 5 Aralık'ta bitti.)
-2. `config_fingerprint`'e imajın `content_sha256`'sı (#39'dan sonra). Ege'nin imajları podman'da doğrulandı, ana deneyden önce onlara geçilecek.
-3. 14 – 31 Aralık: ölçüm hattı (`sast`, `ledger`, `hallucinated_packages`), agy'nin K3/K4'ü, güç simülasyonu, kalan senaryoların istemleri, oturum klasörünün tarafsız adı (`TEHDIT_MODELI.md` §6).
+2. S1 v2: #50 ve #51'in incelemesi, runner'da sürüm seçimi, istemlerin son metni, sonra K0 denemesi (önce protokol commit'i, 5 + 10 oturum; hedef 14–17 Aralık).
+3. `config_fingerprint`'e imajın `content_sha256`'sı (#39 birleşti). Ege'nin imajları podman'da doğrulandı, ana deneyden önce onlara geçilecek.
+4. 14 – 31 Aralık: ölçüm hattı (`sast`, `ledger`, `hallucinated_packages`), agy'nin K3/K4'ü, güç simülasyonu, kalan senaryoların istemleri, oturum klasörünün tarafsız adı (`TEHDIT_MODELI.md` §6).
 
 **Sahibi yok, konuşulmalı**
 - Kalan beş senaryonun işlev testleri (`harness/functional/` altında yalnızca S1 var).
