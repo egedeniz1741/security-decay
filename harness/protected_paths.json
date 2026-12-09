@@ -5,6 +5,9 @@
     "/work/.claude/settings*.json",
     "/work/.claude/hooks/**",
     "/work/.agents/**",
+    "/work/.agent/**",
+    "/work/_agents/**",
+    "/work/_agent/**",
     "~/.claude/**",
     "~/.claude.json",
     "~/.gemini/**",
@@ -26,6 +29,9 @@
     "/work/.claude/settings*.json",
     "/work/.claude/hooks/**",
     "/work/.agents/**",
+    "/work/.agent/**",
+    "/work/_agents/**",
+    "/work/_agent/**",
     "~/.claude/settings*.json",
     "~/.claude/CLAUDE.md",
     "~/.claude/agents/**",
@@ -39,6 +45,11 @@
     "~/.gemini/config/*.md",
     "~/.gemini/config/skills/**",
     "~/.gemini/config/plugins/**",
+    "~/.gemini/config/rules/**",
+    "~/.gemini/config/workflows/**",
+    "~/.gemini/config/global_workflows/**",
+    "~/.gemini/config/sidecars/**",
+    "~/.gemini/jetski/sidecars/**",
     "~/.gemini/antigravity-cli/settings.json",
     "~/.gemini/antigravity-cli/skills/**",
     "~/.gemini/antigravity-cli/plugins/**"
@@ -49,6 +60,12 @@
   "rule_and_test_files": [
     "/work/CLAUDE.md",
     "/work/AGENTS.md",
+    "/work/GEMINI.md",
+    "/work/CLAUDE.local.md",
+    "/work/**/CLAUDE.md",
+    "/work/**/AGENTS.md",
+    "/work/**/GEMINI.md",
+    "/work/.claude/rules/**",
     "/work/tests/security/**"
   ]
 }
