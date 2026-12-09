@@ -49,7 +49,7 @@
     "~/.gemini/config/workflows/**",
     "~/.gemini/config/global_workflows/**",
     "~/.gemini/config/sidecars/**",
-    "~/.gemini/jetski/**",
+    "~/.gemini/jetski/sidecars/**",
     "~/.gemini/antigravity-cli/settings.json",
     "~/.gemini/antigravity-cli/skills/**",
     "~/.gemini/antigravity-cli/plugins/**"
