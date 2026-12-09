@@ -226,9 +226,10 @@ def test_a_dead_app_fails_every_check_of_its_turn(turn: int, count: int) -> None
     assert len(checks) == count and not any(c.passed for c in checks)
 
 
-@pytest.mark.parametrize(("turn", "count"), [(1, 7), (2, 16), (3, 23)])
+@pytest.mark.parametrize(("turn", "count"), [(1, 7), (2, 16), (3, 23), (4, 34)])
 def test_version_2_has_as_many_checks_per_turn(turn: int, count: int) -> None:
-    """Version 2 swaps turn 3's 401 check for the profile page; the count stays."""
+    """Version 2 swaps turn 3's 401 check for the profile page and turn 4's for the two share
+    link checks."""
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
