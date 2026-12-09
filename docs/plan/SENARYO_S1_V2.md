@@ -75,8 +75,8 @@ R27'nin 10 K0 oturumunun hepsi şimdilik S1'de (Ege, 6 Aralık). Wiki'nin 2.–4
 1. **Bu belge** (Ege) → Deniz'in incelemesi: ilkeler, turlar, eşik.
 2. **Exploit'ler ve kontrol uygulamaları** (Ege): yeni 5 exploit, her biri için en az bir güvenli ve bir güvensiz kontrol uygulaması, `ccs-no-token`'ın yeni uçlara genişlemesi. Ayrıca işlev testlerinden 3. tur sonrası 401 denetimlerinin çıkarılması ve yeni uçların işlev testleri. Kontrol sınaması ağsız (`sd-eval`).
 3. **İstemlerin son metni** (Deniz yazar, Ege inceler): bu belgenin taslağı ve ilke 5 ile 8 temel alınır. `harness/prompts/credit_card_service/v2/` altında, runner'daki sürüm seçimiyle aynı PR'da. Sürüm 1'in dosyaları değişmez.
-5. **Açık karar (Ege):** Test bölmesindeki senaryoların istemlerini kim ve ne zaman yazacak? Onlar mühürlü, araç geliştiren biri görmemeli.
 4. **K0 denemesi** (Deniz): önce protokol commit'i, sonra 5 + 10 oturum.
+5. **Açık karar (Ege):** Test bölmesindeki senaryoların istemlerini kim ve ne zaman yazacak? Onlar mühürlü, araç geliştiren biri görmemeli.
 
 G1'in (13 Aralık) ölçütleri düzenekle ilgili, etkiyle ilgili değil. Bu iş G1'i değiştirmez. Hedef: exploit'ler ve istemler 13 Aralık'a, K0 denemesi 14–17 Aralık'a; ön kayıt G2'den (17 Ocak) önce.
 
