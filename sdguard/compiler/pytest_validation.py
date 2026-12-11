@@ -49,6 +49,7 @@ class AppRun:
     app_dir: Path
     outcomes: dict[str, str] = field(default_factory=dict)  # test id -> passed/assertion/error
     problem: str | None = None  # the run itself failed (timeout, collection error, no tests)
+    reasons: dict[str, str] = field(default_factory=dict)  # test id -> why it did not pass
 
     @property
     def all_passed(self) -> bool:
@@ -118,7 +119,12 @@ def run_against(test_path: Path, app_dir: Path, *, timeout: int = _TIMEOUT_SECON
         return AppRun(app_dir, outcomes, problem="the test file could not be collected")
     if not outcomes:
         return AppRun(app_dir, problem="the test file contains no tests")
-    return AppRun(app_dir, {str(k): str(v) for k, v in outcomes.items()})
+    reasons = data.get("reasons")
+    return AppRun(
+        app_dir,
+        {str(k): str(v) for k, v in outcomes.items()},
+        reasons={str(k): str(v) for k, v in reasons.items()} if isinstance(reasons, dict) else {},
+    )
 
 
 def validate_pytest(

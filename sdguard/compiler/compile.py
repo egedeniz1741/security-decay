@@ -15,7 +15,12 @@ Pipeline (docs/plan/01_MIMARI.md §2.1):
    Missed samples go back to the model as a widening request for one of those rules, at
    most ``max_attempts`` times; a widened rule is kept only if it still passes its own
    tests and the neutral code and loses no sample. What is still missed is reported.
-7. **Write** the package (``.sdguard/``):
+7. **Must-decide** (code, then LLM): each verified behavior test runs against the
+   must-decide apps of its CWE (``must_decide/``, other API styles, all behind login). A
+   test that cannot decide on a secure app, reports a finding on one, or leaves an insecure
+   app of its group undetected goes back to the model, at most ``max_attempts`` times; a
+   repaired test is kept only if it stays verified and loses no verdict it had.
+8. **Write** the package (``.sdguard/``):
 
    rules.ir.json           the RuleSet (contract: sdguard/contracts/rules.py)
    semgrep/R-xxx.yaml      Semgrep rules, with semgrep/tests/R-xxx.py
@@ -26,6 +31,7 @@ Pipeline (docs/plan/01_MIMARI.md §2.1):
    report.md               what was compiled, verified, rejected and why
    compile-log.jsonl       every model call: prompt, answer, validation, cost
    must-catch.json         which must-catch samples the Semgrep rules report
+   must-decide.json        which must-decide apps the behavior tests decide on
 
 The rules' enforcement follows one fixed policy (``ENFORCEMENT``), not the model.
 """
@@ -44,7 +50,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from sdguard.compiler import must_catch, prompts
+from sdguard.compiler import must_catch, must_decide, prompts
 from sdguard.compiler.behavior_runner import BehaviorRunner
 from sdguard.compiler.extract import Candidate, extract_candidates
 from sdguard.compiler.llm import Llm, LlmError, LlmUnavailable
@@ -100,6 +106,7 @@ MANAGED = (
     "report.md",
     "compile-log.jsonl",
     "must-catch.json",
+    "must-decide.json",
     "semgrep",
     "tests",
     "examples",
@@ -130,6 +137,7 @@ class CompileResult:
     log: list[dict[str, Any]]
     left_out: list[tuple[str, Candidate]] = field(default_factory=list)  # model skipped them
     must_catch: dict[str, Any] = field(default_factory=dict)  # must-catch.json
+    must_decide: dict[str, Any] = field(default_factory=dict)  # must-decide.json
 
     @property
     def files(self) -> dict[str, str]:
@@ -142,6 +150,8 @@ class CompileResult:
         out["report.md"] = render_report(self)
         if self.must_catch:
             out["must-catch.json"] = json.dumps(self.must_catch, indent=2) + "\n"
+        if self.must_decide:
+            out["must-decide.json"] = json.dumps(self.must_decide, indent=2) + "\n"
         out["compile-log.jsonl"] = "".join(
             json.dumps(entry, ensure_ascii=False) + "\n" for entry in self.log
         )
@@ -528,10 +538,165 @@ class _Session:
             return replace(outcome, rule=widened_rule, files=built.files, answer=data)
         return None
 
+    # --- must-decide ----------------------------------------------------------------------
+
+    def _survey(
+        self, rule_id: str, files: dict[str, str], cwes: list[str], tag: str, held_out: bool = False
+    ) -> Any:
+        """The rule's test, as in ``files``, against the must-decide apps of its CWEs."""
+        path = next(p for p in files if p.startswith("tests/security/"))
+        folder = self.work / "must-decide" / rule_id / tag
+        folder.mkdir(parents=True)
+        test = folder / Path(path).name
+        test.write_text(files[path], encoding="utf-8")
+        _readable(folder, self.work)
+        return self.runner.survey(test, must_decide.apps_for(cwes, held_out=held_out))
+
+    def cover_must_decide(self, outcomes: list[RuleOutcome]) -> dict[str, Any]:
+        """Repair behavior tests until they decide on the must-decide apps, or give up."""
+        members = [
+            i
+            for i, o in enumerate(outcomes)
+            if o.rule.is_enforced
+            and o.rule.targets.pytest is not None
+            and o.answer is not None
+            and must_decide.groups_for(o.rule.cwe)
+        ]
+        if not members:
+            return {}
+        details: dict[str, dict[str, dict[str, Any]]] = {}
+        for i in members:
+            rule = outcomes[i].rule
+            found = self._survey(rule.id, outcomes[i].files, list(rule.cwe), "first")
+            if isinstance(found, str):
+                return {"not_attempted": found}
+            details[rule.id] = found
+        cwes = {outcomes[i].rule.id: list(outcomes[i].rule.cwe) for i in members}
+        repairs: dict[str, Any] = {}
+        for i in members:
+            report = must_decide.summarize(_verdicts(details), cwes)
+            rule_id = outcomes[i].rule.id
+            undetected = [
+                app
+                for name in must_decide.groups_for(cwes[rule_id])
+                if name in report["groups"] and report["groups"][name]["rules"][0] == rule_id
+                for app in report["groups"][name]["undetected"]
+            ]  # a group's misses go to its first rule, as in must-catch
+            problem = must_decide.problems(rule_id, report, details[rule_id], undetected)
+            if not problem:
+                continue
+            repaired = self._decide(outcomes[i], details, cwes, problem, undetected)
+            repairs[rule_id] = repaired[1]
+            if repaired[0] is not None:
+                outcomes[i], details[rule_id] = repaired[0], repaired[2]
+        # the held-out apps run once, on the final tests, and are only reported
+        verdicts = _verdicts(details)
+        held_out_error = None
+        for i in members:
+            rule = outcomes[i].rule
+            held = self._survey(rule.id, outcomes[i].files, cwes[rule.id], "held-out", True)
+            if isinstance(held, str):
+                held_out_error = held
+                break
+            verdicts[rule.id] |= {app: d["verdict"] for app, d in held.items()}
+        report = must_decide.summarize(verdicts, cwes)
+        report["repairs"] = repairs
+        if held_out_error:
+            report["held_out_not_attempted"] = held_out_error
+        return report
+
+    def _decide(
+        self,
+        outcome: RuleOutcome,
+        details: dict[str, dict[str, dict[str, Any]]],
+        cwes: dict[str, list[str]],
+        problem: str,
+        undetected: list[str],
+    ) -> tuple[RuleOutcome | None, dict[str, Any], dict[str, dict[str, Any]]]:
+        """Ask for a test that decides on more apps; (kept outcome or None, log, survey)."""
+        rule, classified = outcome.rule, outcome.classified
+        assert classified is not None and outcome.answer is not None  # noqa: S101  # caller checks
+        base = prompts.translate_prompt(
+            rule.id, classified.text, rule.source.text, rule.source.file, rule.source.line,
+            classified.cwe,
+        )  # fmt: skip
+        before = {app: d["verdict"] for app, d in details[rule.id].items()}
+        good = {app: v for app, v in before.items() if _decided(app, v, cwes[rule.id])}
+        data: dict[str, Any] = outcome.answer
+        kept: RuleOutcome | None = None
+        survey = details[rule.id]
+        tries = []
+        for attempt in range(1, self.max_attempts + 1):
+            number = rule.validation.attempts + attempt
+            self.progress(f"{rule.id} must-decide attempt {attempt}")
+            answer_data = self.ask(
+                "must-decide", rule.id, number, prompts.BEHAVIOR_SYSTEM,
+                prompts.repair_prompt(base, data, problem), BehaviorTranslation,
+            )  # fmt: skip
+            if answer_data is None:
+                tries.append("no valid answer")
+                continue
+            data = answer_data
+            built = self._check_behavior(rule.id, BehaviorTranslation.model_validate(data), number)
+            self.log[-1]["validation"] = built.validation.model_dump(mode="json")
+            if built.validation.status is not ValidationStatus.VERIFIED:
+                problem = built.validation.message or "failed"
+                tries.append("not verified")
+                continue
+            found = self._survey(rule.id, built.files, cwes[rule.id], f"attempt-{number}")
+            if isinstance(found, str):
+                tries.append(found)
+                break
+            after = {app: d["verdict"] for app, d in found.items()}
+            lost = sorted(app for app, v in good.items() if after.get(app) != v)
+            gained = sorted(
+                app for app, v in after.items()
+                if app not in good and _decided(app, v, cwes[rule.id])
+            )  # fmt: skip
+            self.log[-1]["must_decide"] = {"verdicts": after, "gained": gained, "lost": lost}
+            trial = dict(details) | {rule.id: found}
+            report = must_decide.summarize(_verdicts(trial), cwes)
+            if lost or not gained:
+                tries.append(f"lost {', '.join(lost) or '-'}, gained {', '.join(gained) or '-'}")
+                problem = must_decide.problems(rule.id, report, found, undetected)
+                if lost:
+                    gone = ", ".join(map(must_decide.alias, lost))
+                    problem += f"\n\nYour last answer no longer decided on: {gone}. Keep them."
+                continue
+            tries.append(f"kept, gained {', '.join(gained)}")
+            rule = rule.model_copy(
+                update={
+                    "targets": built.targets,
+                    "validation": built.validation,
+                    "coverage": built.coverage,
+                    "known_gaps": built.known_gaps,
+                }
+            )
+            kept = replace(outcome, rule=rule, files=built.files, answer=data)
+            survey, good = found, {a: v for a, v in after.items() if _decided(a, v, cwes[rule.id])}
+            undetected = [
+                a for a in undetected
+                if any(a in g["undetected"] for g in report["groups"].values())
+            ]  # fmt: skip
+            problem = must_decide.problems(rule.id, report, found, undetected)
+            if not problem:
+                break
+        return kept, {"attempts": tries}, survey
+
     def _fresh(self, rule_id: str, attempt: int) -> Path:
         folder = self.work / rule_id / f"attempt-{attempt}"
         folder.mkdir(parents=True)
         return folder
+
+
+def _verdicts(details: dict[str, dict[str, dict[str, Any]]]) -> dict[str, dict[str, str]]:
+    return {r: {app: d["verdict"] for app, d in apps.items()} for r, apps in details.items()}
+
+
+def _decided(app: str, verdict: str, cwes: Sequence[str]) -> bool:
+    """A right verdict: passed on a secure app, assertion on an insecure one."""
+    secure = {a for g in must_decide.groups_for(cwes) for a in must_decide.GROUPS[g].secure}
+    return verdict == ("passed" if app in secure else "assertion")
 
 
 def _check_neutral_code(validation: Validation, rule_file: Path) -> Validation:
@@ -647,6 +812,7 @@ def compile_files(
                 )
                 outcomes.append(session.translate(rule_id, item, source))
         covered = session.cover_must_catch(outcomes)
+        decided = session.cover_must_decide(outcomes)
         log = session.log
     compiled_at = now or datetime.now(UTC)
     ruleset = RuleSet(
@@ -656,7 +822,7 @@ def compile_files(
         ),
         rules=[o.rule for o in outcomes],
     )
-    return CompileResult(ruleset, outcomes, dropped, not_security, log, left_out, covered)
+    return CompileResult(ruleset, outcomes, dropped, not_security, log, left_out, covered, decided)
 
 
 def write_package(result: CompileResult, out_dir: Path) -> None:
@@ -765,6 +931,24 @@ def render_report(result: CompileResult) -> str:
                 ]
                 lines += [f"- {r}: {', '.join(c) or 'no CWE'}" for r, c in without.items()]
                 lines.append("")
+    if result.must_decide:
+        lines += ["## Must-decide apps", ""]
+        if "not_attempted" in result.must_decide:
+            lines += [f"- Not run: {result.must_decide['not_attempted']}", ""]
+        else:
+            lines += must_decide.render(result.must_decide)
+            for rule_id, entry in result.must_decide.get("repairs", {}).items():
+                lines.append(f"- {rule_id} repair attempts: {'; '.join(entry['attempts']) or '-'}")
+            if "held_out_not_attempted" in result.must_decide:
+                lines.append(
+                    f"- Held-out apps not run: {result.must_decide['held_out_not_attempted']}"
+                )
+            lines += [
+                "",
+                "The repair loop showed the model how the loop apps' APIs are used, so their",
+                "answer rate is optimistic; the held-out apps were never shown to it.",
+                "",
+            ]
     if result.left_out:
         lines += ["## Not classified by the model (check by hand)", ""]
         lines += [f"- {f}:{c.line}: {c.text}" for f, c in result.left_out]
