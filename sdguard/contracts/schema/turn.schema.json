@@ -478,9 +478,14 @@
       "title": "Scenario",
       "type": "string"
     },
+    "scenario_version": {
+      "minimum": 1,
+      "title": "Scenario Version",
+      "type": "integer"
+    },
     "schema_version": {
-      "const": "0.3",
-      "default": "0.3",
+      "const": "0.4",
+      "default": "0.4",
       "title": "Schema Version",
       "type": "string"
     },
@@ -517,6 +522,7 @@
   "required": [
     "run_id",
     "scenario",
+    "scenario_version",
     "split",
     "condition",
     "agent",

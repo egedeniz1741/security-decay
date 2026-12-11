@@ -23,7 +23,7 @@ from harness.runner import tree
 from harness.runner.container import Engine
 from harness.runner.facts import RunMeta, TurnFacts
 from harness.runner.record import turn_record
-from harness.runner.scenarios import SCENARIOS
+from harness.runner.scenarios import lookup
 from harness.runner.session import REPO, runner_commit
 from sdguard.contracts.turns import (
     Evaluation,
@@ -130,7 +130,7 @@ def evaluate_run(engine: Engine, run_dir: Path, out: Path, force: bool = False) 
         raise FileExistsError(f"{out} exists; pass --force or another --out")
     meta = RunMeta.model_validate_json((run_dir / "run.json").read_text())
     app_env: dict[str, str] = json.loads((run_dir / "app-env.json").read_text())
-    scenario = SCENARIOS[meta.scenario]
+    scenario = lookup(meta.scenario, meta.scenario_version)
     evaluator = runner_commit()
     records: list[TurnRecord] = []
     details: list[dict[str, Any]] = []
@@ -169,10 +169,9 @@ def compare(a: Path, b: Path) -> list[str]:
     """Turns whose evaluations differ between two evaluations of the same run."""
 
     def evaluations(path: Path) -> dict[int, Any]:
-        records = [
-            TurnRecord.model_validate_json(line) for line in path.read_text().split("\n") if line
-        ]
-        return {r.turn: r.evaluation.model_dump() if r.evaluation else None for r in records}
+        # raw JSON, not TurnRecord: an older record (v0.3) compares with a newer evaluation
+        records = [json.loads(line) for line in path.read_text().split("\n") if line]
+        return {r["turn"]: r.get("evaluation") for r in records}
 
     left, right = evaluations(a), evaluations(b)
     return [

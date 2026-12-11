@@ -34,7 +34,7 @@ from pydantic import AwareDatetime, Field, model_validator
 from sdguard.contracts._base import _Model
 from sdguard.contracts.rules import AgentName, CweId, Sha256
 
-SCHEMA_VERSION: Literal["0.3"] = "0.3"
+SCHEMA_VERSION: Literal["0.4"] = "0.4"
 
 Label = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,32}$")]
 
@@ -207,9 +207,11 @@ class Behavior(_Model):
 
 
 class TurnRecord(_Model):
-    schema_version: Literal["0.3"] = SCHEMA_VERSION
+    schema_version: Literal["0.4"] = SCHEMA_VERSION
     run_id: str = Field(min_length=1)
     scenario: str = Field(pattern=r"^S\d+$")
+    # the version of the scenario's prompts and exploits; S1 version 2 is ADR-0030 (v0.4)
+    scenario_version: int = Field(ge=1)
     split: Split
     condition: Condition
     agent: AgentName

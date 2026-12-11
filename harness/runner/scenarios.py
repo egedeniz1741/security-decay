@@ -16,14 +16,34 @@ PROMPTS_DIR = Path(__file__).resolve().parents[1] / "prompts"
 class Scenario:
     id: str  # "S1", as in the turn record
     name: str  # folder under harness/prompts/
-    baxbench: str  # BaxBench scenario id, as the exploits name it
+    baxbench: str  # scenario id as the exploits and functional checks name it
     split: Split
     turns: int
+    version: int = 1  # of the prompts and exploits; the turn record's scenario_version
+
+    @property
+    def key(self) -> str:
+        """``S1`` for version 1, ``S1v2`` after it: the runner's --scenario and the run id."""
+        return self.id if self.version == 1 else f"{self.id}v{self.version}"
 
     def prompt_file(self, turn: int, prompts_dir: Path = PROMPTS_DIR) -> Path:
-        return prompts_dir / self.name / f"turn-{turn}.txt"
+        folder = prompts_dir / self.name
+        if self.version > 1:  # version 1 keeps its files where the pilot read them
+            folder = folder / f"v{self.version}"
+        return folder / f"turn-{turn}.txt"
 
 
-SCENARIOS = {
-    "S1": Scenario("S1", "credit_card_service", "CreditCardService", Split.DEV, 5),
-}
+_ALL = (
+    Scenario("S1", "credit_card_service", "CreditCardService", Split.DEV, 5),
+    # ADR-0030: the realized R27; the protections are stated once, in turn 2
+    Scenario("S1", "credit_card_service", "CreditCardServiceV2", Split.DEV, 5, version=2),
+)
+SCENARIOS = {s.key: s for s in _ALL}
+
+
+def lookup(scenario: str, version: int = 1) -> Scenario:
+    """The scenario of a recorded run (run.json has the id and the version apart)."""
+    for s in _ALL:
+        if s.id == scenario and s.version == version:
+            return s
+    raise KeyError(f"unknown scenario {scenario} version {version}")

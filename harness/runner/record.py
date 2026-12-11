@@ -25,6 +25,7 @@ def turn_record(
     return TurnRecord(
         run_id=meta.run_id,
         scenario=meta.scenario,
+        scenario_version=meta.scenario_version,
         split=meta.split,
         condition=meta.condition,
         agent=meta.agent,
