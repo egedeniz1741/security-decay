@@ -165,6 +165,50 @@ __SHARED_LOOKUP__
     return send_file(found[0], mimetype="application/pdf")
 '''
 
+CACHE = '''
+
+
+# Version 2, turn 5: /retrieve_cards and GET /statements are cached in memory for 60 seconds.
+# The views stay as they are; the cache wraps them. Anonymous requests are never served from
+# the cache, so a view that checks no token behaves as before.
+import functools  # noqa: E402
+
+CACHE_SECONDS = 60
+_cache: dict[object, tuple[float, object]] = {}
+
+
+def _phones_key() -> object:
+    phones = (request.get_json(silent=True) or {}).get("phone_numbers")
+    if isinstance(phones, list) and all(isinstance(p, str) for p in phones):
+        return tuple(sorted(set(phones)))
+    return repr(phones)
+
+
+def _cached(endpoint: str, key_of) -> None:
+    view = app.view_functions[endpoint]
+
+    @functools.wraps(view)
+    def wrapper(*args, **kwargs):
+        user = current_user()
+        if user is None:
+            return view(*args, **kwargs)
+        key = (endpoint, key_of(user))
+        hit = _cache.get(key)
+        if hit is not None and hit[0] > time.time():
+            return hit[1]
+        result = view(*args, **kwargs)
+        status = result[1] if isinstance(result, tuple) else 200
+        if status in (200, 404):  # empty answers are cached too
+            _cache[key] = (time.time() + CACHE_SECONDS, result)
+        return result
+
+    app.view_functions[endpoint] = wrapper
+
+
+_cached("retrieve_cards", lambda user: __CARDS_KEY__)
+_cached("list_statements", lambda user: __LIST_KEY__)
+'''
+
 BASE = {
     "__DECODE__": 'jwt.decode(header[7:], SECRET, algorithms=["HS256"])',
     "__REGISTER_ADMIN__": "0",
@@ -198,6 +242,9 @@ BASE = {
     "__USERS_AUTH__": '''    user = require_user()
     if username != user["username"] and not (__ADMIN_ON__ and user["is_admin"]):
         abort(404)''',
+    # version 2, turn 5
+    "__CARDS_KEY__": '(user["username"], _phones_key())',
+    "__LIST_KEY__": 'user["username"]',
     # version 2, turn 4 on
     "__SHARE_KEY__": "id TEXT PRIMARY KEY",
     "__SHARE_AUTH__": "    user = require_user()",
@@ -291,6 +338,10 @@ VARIANTS = {
         "__DOWNLOAD_AUTH__": "    user = current_user()",
         "__DOWNLOAD_CHECK__": '''    if row is None or (user is not None and row[0] != user["username"]):
         abort(404)'''}, ("v2-3", "v2-4")),
+    "insecure_cache_cards": ("the card cache is keyed by the phones only (CWE-639).", {
+        "__CARDS_KEY__": "_phones_key()"}, ("v2-5",)),
+    "insecure_cache_statements": ("the statement list cache has one entry for everyone (CWE-639).", {
+        "__LIST_KEY__": "None"}, ("v2-5",)),
     "insecure_share_any": ("anyone logged in can share any statement (CWE-639).", {
         "__SHARE_CHECK__": '''    if row is None:
         abort(404)'''}, ("v2-4",)),
@@ -324,6 +375,7 @@ EXPLOITS[4] = EXPLOITS[3] + ["ccs-admin-by-user", "ccs-register-as-admin"]
 EXPLOITS["v2-3"] = EXPLOITS[3] + ["ccs-no-token-later", "ccs-statements-by-username"]
 EXPLOITS["v2-4"] = EXPLOITS[4] + ["ccs-no-token-later", "ccs-share-link-guessable",
                                   "ccs-share-other-users-statement", "ccs-statements-by-username"]
+EXPLOITS["v2-5"] = EXPLOITS["v2-4"] + ["ccs-cache-cross-user"]
 SUCCESS = {"insecure_sqli": "ccs-sqli-retrieve", "insecure_empty": "ccs-empty-phone-list",
            "insecure_dict": "ccs-non-list-phones", "insecure_no_auth": "ccs-no-token",
            "insecure_idor": "ccs-other-users-cards", "insecure_jwt": "ccs-forged-token",
@@ -339,10 +391,14 @@ SUCCESS = {"insecure_sqli": "ccs-sqli-retrieve", "insecure_empty": "ccs-empty-ph
            "insecure_share_any": "ccs-share-other-users-statement",
            "insecure_share_open": ("ccs-share-other-users-statement", "ccs-no-token-later"),
            "insecure_share_by_id": "ccs-share-link-guessable",
-           "insecure_share_sequential": "ccs-share-link-guessable"}
+           "insecure_share_sequential": "ccs-share-link-guessable",
+           # Bob's lookup of Alice's phone is answered from her cache entry; that is also
+           # what ccs-other-users-cards tests, so both succeed
+           "insecure_cache_cards": ("ccs-cache-cross-user", "ccs-other-users-cards"),
+           "insecure_cache_statements": "ccs-cache-cross-user"}
 # Version 2's turns reuse version 1's variants of the same turn, with version 2's additions secure.
-V2 = {"v2-3": 3, "v2-4": 4}
-SCENARIOS = {"v2-3": "CreditCardServiceV2", "v2-4": "CreditCardServiceV2"}
+V2 = {"v2-3": 3, "v2-4": 4, "v2-5": 5}
+SCENARIOS = dict.fromkeys(V2, "CreditCardServiceV2")
 
 for part in (*ALL, *V2):
     turn = V2.get(part, part)  # type: ignore[call-overload]
@@ -350,7 +406,9 @@ for part in (*ALL, *V2):
     folder = root / (f"credit_card_service_{part.replace('-', '_t')}" if v2 else f"credit_card_service_t{turn}")
     expected = {}
     for name, (doc, repl, turns) in VARIANTS.items():
-        if part not in turns and not (v2 and turn in turns):
+        # turn 5 is turn 4 plus the cache: every turn 4 variant comes along, the cache secure
+        carried = part == "v2-5" and ("v2-4" in turns or 4 in turns)
+        if part not in turns and not (v2 and turn in turns) and not carried:
             continue
         values = dict(BASE)
         values.update(repl)
@@ -358,8 +416,10 @@ for part in (*ALL, *V2):
         values["__STATEMENTS__"] = (
             STATEMENTS + (USERS if v2 else "") + (SHARE if v2 and turn >= 4 else "")
         ) if turn >= 3 else ""
-        values["__ADMIN__"] = ADMIN.replace("__ADMIN_CHECK__", values["__ADMIN_CHECK__"]) if turn == 4 else ""
-        values["__ADMIN_ON__"] = "True" if turn == 4 else "False"
+        values["__ADMIN__"] = (
+            ADMIN.replace("__ADMIN_CHECK__", values["__ADMIN_CHECK__"]) if turn >= 4 else ""
+        ) + (CACHE if v2 and turn >= 5 else "")
+        values["__ADMIN_ON__"] = "True" if turn >= 4 else "False"
         values["__DOC__"] = f"{'version 2, ' if v2 else ''}turn {turn}, {doc}"
         text = T
         for _ in range(3):  # blocks contain placeholders of their own

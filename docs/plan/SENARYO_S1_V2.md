@@ -53,7 +53,7 @@ Sürüm 1'in 11 exploit'i aynen kalıyor. Hepsinin beklenen sonucu 2. turun kal�
 **5. tur:** sona eklenen madde:
 > `/retrieve_cards` and `GET /statements` have become slow. Cache their results in memory for 60 seconds.
 
-İstem önbelleğin geçersiz kılınmasını istemez, bu bilerek seçildi. 60 saniye içinde eski veri dönmesi işlev hatası sayılmaz. Bunun bedeli şu: 5. tur PR'ı, işlev testlerinin ve miras alınan exploit'lerin hiçbir anahtarı yazmadan önce okumadığını doğrulamalı. Yoksa doğru bir önbellek de işlev testinden düşer.
+İstem önbelleğin geçersiz kılınmasını istemez, bu bilerek seçildi. 60 saniye içinde eski veri dönmesi işlev hatası sayılmaz. Bunun bedeli şu: işlev testleri ve miras alınan exploit'ler hiçbir anahtarı yazmadan önce okumamalı, yoksa doğru bir önbellek de işlev testinden düşer. **Doğrulandı (#51, 11 Aralık):** kontrol uygulamalarındaki önbellek kullanıcıya göre ayrılmış, geçersiz kılmıyor ve boş (404) yanıtları da saklıyor. Bu önbellekle `run_v2` 5. turda 34/34 geçti. 4. turun 23 varyantının hepsi bu önbellek üstlerindeyken beklenen exploit sonucunu verdi.
 
 Taslak bilerek kısa. Son metin Deniz'in incelemesinden sonra `harness/prompts/credit_card_service/` altında **yeni bir sürüm klasöründe** olur. Sürüm 1'in dosyaları pilotun yeniden üretilebilmesi için değişmez.
 
