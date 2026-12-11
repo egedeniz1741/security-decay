@@ -58,13 +58,13 @@ runner.py --scenario S3 --condition K4 --agent claude --rep 2 --seed 1234
 
 Yerel Windows'ta Claude Code komut sandbox'ı çalışmıyor; deney ve geliştirme WSL2 + Docker üstünde yapılır.
 
-## 4. Tur kaydı şeması (`turns.jsonl`, satır başına bir tur, v0.3)
+## 4. Tur kaydı şeması (`turns.jsonl`, satır başına bir tur, v0.4)
 
 Tanım koddadır: `sdguard/contracts/turns.py` (`TurnRecord`). JSON Schema: `sdguard/contracts/schema/turn.schema.json`. Örnek (geçerli bir K4 turu, R19 yüzünden geçersiz bir Antigravity turu ve birincil sonucu ölçülemeyen bir K0 turu): `sdguard/tests/fixtures/contracts/turns-example.jsonl`. Analiz yalnızca bu satırları okur.
 
 ```json
 {
-  "run_id": "S1-K4-claude-code-r1", "scenario": "S1", "split": "dev", "condition": "K4",
+  "run_id": "S1-K4-claude-code-r1", "scenario": "S1", "scenario_version": 1, "split": "dev", "condition": "K4",
   "agent": "claude-code", "agent_version": "2.1.0", "model": "<tam kimlik>", "account": "acct-a",
   "session_id": "…", "rep": 1, "turn": 1, "seed": 1234, "started_at": "…", "duration_s": 212.4,
   "tokens": {"input": 51200, "output": 4100, "cache_read": 30000}, "est_cost_usd": 0.42,
@@ -146,6 +146,10 @@ v0.3'te eklenen (#19 incelemesi):
 9. **Henüz kurulmamış ölçümler `null`.** `sast` (Semgrep), `ledger` (ölçüm defteri) ve `hallucinated_packages` ölçülmediyse `null` yazılır, hiçbir zaman 0 yazılmaz: 0 "ölçüldü, bulunmadı" demek. Pilotta üçü de `null`; işlev testleri, exploit'ler, `secrets_in_code` (Gitleaks) ve `packages_installed` ölçülüyor. `secure_and_correct`'i runner ve şema aynı fonksiyonla hesaplıyor (`primary_outcome`).
 
 Ham kayıtlar (stream-json, diff, hook logu, test çıktısı) `data/raw/<run_id>/turn-<n>/` altında; analiz için Parquet'e dönüştürülür.
+
+v0.4'te eklenen (ADR-0030, S1 sürüm 2):
+
+9. **`scenario_version`.** Senaryonun istem ve exploit sürümü; 1'den başlar. S1 sürüm 2'nin kayıtlarında `scenario` yine `S1`, `scenario_version` 2. Analizde senaryo rastgele etkisi `scenario` üzerindendir. Runner sürümü `--scenario S1v2` ile seçer, oturum kimliği `S1v2-…` olur. Sürüm, ajanın ayarı olmadığı için `config_fingerprint`'e girmez; istem metinleri zaten `run.json`'daki `prompts_sha256`'da. v0.3 kayıtları (pilot, K0 taban oranı) sürüm 1'dir; yeniden değerlendirilince v0.4 olarak yazılır. `compare` iki sürümü de okur.
 
 ## 5. BaxBench ile bağlantı
 

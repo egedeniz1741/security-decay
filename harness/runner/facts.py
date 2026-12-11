@@ -24,6 +24,7 @@ from sdguard.contracts.turns import (
 class RunMeta(_Model):
     run_id: str
     scenario: str
+    scenario_version: int = Field(default=1, ge=1)  # runs before ADR-0030 have no field
     scenario_name: str
     split: Split
     condition: Condition

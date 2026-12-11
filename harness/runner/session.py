@@ -90,7 +90,7 @@ class Config:
     @property
     def run_id(self) -> str:
         prefix = "pilot-" if self.pilot else ""
-        return f"{prefix}{self.scenario.id}-{self.condition}-{self.agent.name}-r{self.rep}"
+        return f"{prefix}{self.scenario.key}-{self.condition}-{self.agent.name}-r{self.rep}"
 
     @property
     def condition_dir(self) -> Path:
@@ -502,6 +502,7 @@ class Session:
         meta = RunMeta(
             run_id=cfg.run_id,
             scenario=cfg.scenario.id,
+            scenario_version=cfg.scenario.version,
             scenario_name=cfg.scenario.name,
             split=cfg.scenario.split,
             condition=cfg.condition,
