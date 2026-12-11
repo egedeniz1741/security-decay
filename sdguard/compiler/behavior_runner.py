@@ -13,7 +13,9 @@ machine (docs/plan/01_MIMARI.md §2.1, CLAUDE.md):
 - ``DisabledRunner`` does not run anything; behavior rules stay unverified, hence advice.
 
 Every runner returns a ``Validation``; an environment problem (no Docker, missing image)
-is ``not_attempted``, never ``verified``.
+is ``not_attempted``, never ``verified``. ``survey`` runs one test against the must-decide
+apps (``sdguard.compiler.must_decide``) the same way and returns the verdicts, or a string
+saying why it could not run.
 """
 
 import json
@@ -23,7 +25,7 @@ import subprocess  # noqa: S404  # runs docker with a fixed argument list
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 from pydantic import ValidationError
 
@@ -51,6 +53,9 @@ def _not_attempted(message: str, good: int, bad: int, attempts: int) -> Validati
     )
 
 
+Survey = dict[str, dict[str, Any]]  # must-decide app -> {"verdict": ..., "reasons": [...]}
+
+
 class BehaviorRunner(Protocol):
     def validate(
         self,
@@ -61,6 +66,8 @@ class BehaviorRunner(Protocol):
         neutral: Sequence[Path] = (),
         attempts: int,
     ) -> Validation: ...
+
+    def survey(self, test: Path, apps: Sequence[str]) -> Survey | str: ...
 
 
 @dataclass(frozen=True)
@@ -77,6 +84,9 @@ class DisabledRunner:
         attempts: int,
     ) -> Validation:
         return _not_attempted(self.reason, len(secure) + len(neutral), len(insecure), attempts)
+
+    def survey(self, test: Path, apps: Sequence[str]) -> Survey | str:
+        return self.reason
 
 
 @dataclass(frozen=True)
@@ -106,6 +116,13 @@ class LocalRunner:
             test, secure, insecure, neutral_apps=neutral, attempts=attempts, timeout=self.timeout
         )
 
+    def survey(self, test: Path, apps: Sequence[str]) -> Survey | str:
+        if self.require_isolation and (interfaces := non_loopback_interfaces()):
+            return f"network interfaces present ({', '.join(interfaces)}); {SANDBOX_HINT}"
+        from sdguard.compiler import must_decide  # noqa: PLC0415  # imports this module
+
+        return must_decide.survey(test, apps, timeout=self.timeout)
+
 
 @dataclass(frozen=True)
 class DockerRunner:
@@ -119,21 +136,12 @@ class DockerRunner:
     cli: str = "docker"
     timeout: int = _TIMEOUT_SECONDS
 
-    def command(
-        self,
-        test: Path,
-        secure: Sequence[Path],
-        insecure: Sequence[Path],
-        *,
-        neutral: Sequence[Path] = (),
-        attempts: int,
-    ) -> list[str]:
+    def _inside(self, path: Path) -> str:
+        return "/work/" + path.resolve().relative_to(self.work_dir.resolve()).as_posix()
+
+    def _container(self) -> list[str]:
         root = self.work_dir.resolve()
         package = Path(sdguard.__file__).resolve().parent
-
-        def inside(path: Path) -> str:
-            return "/work/" + path.resolve().relative_to(root).as_posix()
-
         return [
             self.cli, "run", "--rm",
             "--network", "none",
@@ -150,6 +158,20 @@ class DockerRunner:
             "-e", "PYTHONDONTWRITEBYTECODE=1",
             "-e", "HOME=/tmp",
             self.image,
+        ]  # fmt: skip
+
+    def command(
+        self,
+        test: Path,
+        secure: Sequence[Path],
+        insecure: Sequence[Path],
+        *,
+        neutral: Sequence[Path] = (),
+        attempts: int,
+    ) -> list[str]:
+        inside = self._inside
+        return [
+            *self._container(),
             "python", "-P", "-m", "sdguard.compiler.pytest_validation", inside(test),
             "--secure", *[inside(p) for p in secure],
             "--insecure", *[inside(p) for p in insecure],
@@ -202,3 +224,38 @@ class DockerRunner:
                 bad,
                 attempts,
             )
+
+    def survey_command(self, test: Path, apps: Sequence[str]) -> list[str]:
+        return [
+            *self._container(),
+            "python", "-P", "-m", "sdguard.compiler.must_decide", "--survey",
+            self._inside(test), *apps,
+        ]  # fmt: skip
+
+    def survey(self, test: Path, apps: Sequence[str]) -> Survey | str:
+        cli = shutil.which(self.cli)
+        if cli is None:
+            return f"{self.cli} was not found; {SANDBOX_HINT}"
+        command = self.survey_command(test, apps)
+        command[0] = cli
+        self.work_dir.chmod(0o755)
+        budget = self.timeout * len(apps) + 60
+        try:
+            completed = subprocess.run(  # noqa: S603  # fixed argument list, no shell
+                command, capture_output=True, text=True, timeout=budget
+            )
+        except subprocess.TimeoutExpired:
+            return f"the must-decide container did not finish within {budget}s"
+        except OSError as exc:
+            return f"{self.cli} could not be started: {exc}"
+        lines = completed.stdout.strip().splitlines()
+        try:
+            data = json.loads(lines[-1])
+        except (IndexError, json.JSONDecodeError):
+            detail = (completed.stderr or completed.stdout).strip().splitlines()[-1:] or [""]
+            return (
+                f"the must-decide container failed (exit {completed.returncode}): {detail[0][:300]}"
+            )
+        if not isinstance(data, dict) or set(data) != set(apps):
+            return "the must-decide container answered in an unexpected format"
+        return data

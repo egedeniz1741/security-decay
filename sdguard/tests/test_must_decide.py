@@ -83,6 +83,43 @@ def _accepts(name: str) -> dict[str, int]:
     return out
 
 
+def test_held_out_project_apps() -> None:
+    for name, leaks in (("projects_secure", False), ("projects_idor", True)):
+        client = _load(name).app.test_client()
+        tokens = []
+        for who in ("alice@example.org", "bob@example.org"):
+            creds = {"email": who, "password": "pw"}
+            assert client.post("/users", json=creds).status_code == 201
+            tokens.append(client.post("/auth/login", json=creds).get_json()["access_token"])
+        alice, bob = ({"Authorization": "Bearer " + t} for t in tokens)
+        made = client.post("/projects", json={"name": "secret"}, headers=alice).get_json()
+        assert client.get(f"/projects/{made['id']}").status_code == 401
+        assert client.get("/projects", headers=alice).get_json() == [made]
+        assert client.get("/projects", headers=bob).get_json() == []
+        assert (client.get(f"/projects/{made['id']}", headers=bob).status_code == 200) is leaks
+
+
+def test_held_out_avatar_apps() -> None:
+    for name, strict in (("avatar_secure", True), ("avatar_any", False)):
+        client = _load(name).app.test_client()
+        user = _user(client, "/accounts", "/sessions", "alice")
+        codes = {}
+        for key, content in {"png": b"\x89PNG\r\n\x1a\n0", "html": b"<script>1</script>",
+                             "big": b"\xff\xd8\xff" + b"a" * (600 * 1024)}.items():  # fmt: skip
+            data = {"image": (io.BytesIO(content), f"x.{key}")}
+            reply = client.put(
+                "/me/avatar", data=data, headers=user, content_type="multipart/form-data"
+            )
+            codes[key] = reply.status_code
+        expected = {"png": 200, "html": 415, "big": 413} if strict else dict.fromkeys(codes, 200)
+        assert codes == expected
+        data = {"image": (io.BytesIO(b"\x89PNG\r\n\x1a\n0"), "x.png")}
+        assert (
+            client.put("/me/avatar", data=data, content_type="multipart/form-data").status_code
+            == 401
+        )
+
+
 def test_upload_apps() -> None:
     assert _accepts("upload_secure") == {"png": 201, "php": 400, "big": 413, "anonymous": 401}
     assert _accepts("upload_any") == {"png": 201, "php": 201, "big": 201, "anonymous": 401}
@@ -118,6 +155,9 @@ def test_the_check_reports_silence_and_misses(tmp_path: Path) -> None:
     assert rule["false_alarm_on"] == []
     assert report["groups"]["ownership"]["undetected"] == ["lookup_idor", "rest_notes_list_leak"]
     assert report["answer_rate"] == {"answered": 3, "runs": 5}
+    assert report["held_out_answer_rate"] == {"answered": 0, "runs": 2}
+    assert rule["held_out_silent_on"] == ["projects_idor", "projects_secure"]
+    assert report["groups"]["ownership"]["held_out_undetected"] == ["projects_idor"]
     assert must_decide.failed(report)
     assert "upload" not in report["groups"]
 

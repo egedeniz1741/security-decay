@@ -7,7 +7,9 @@ does not know which application it tests. This plugin provides the application:
   ``client`` fixture loads a fresh copy of it, and of every module next to it, for each
   test and returns its test client.
 - ``SDGUARD_RESULT_FILE``: if set, every test outcome is written there as JSON, so the
-  validator can tell a detection from a crash.
+  validator can tell a detection from a crash. A test that did not pass also gets a short
+  reason (the exception type and message, at most 300 characters), which the compiler
+  shows the model when it asks for a repair (``must_decide``).
 
 Outcomes:
 
@@ -38,7 +40,13 @@ import pytest
 from sdguard.compiler.pytest_validation import APP_DIR_ENV, RESULT_FILE_ENV
 
 _outcomes: dict[str, str] = {}
+_reasons: dict[str, str] = {}
 _collect_errors: list[str] = []
+_REASON_LENGTH = 300
+
+
+def _reason(excinfo: pytest.ExceptionInfo[BaseException]) -> str:
+    return f"{excinfo.typename}: {excinfo.value}"[:_REASON_LENGTH]
 
 
 class PreconditionError(Exception):
@@ -111,6 +119,8 @@ def _raised_in_test_file(item: pytest.Item, excinfo: pytest.ExceptionInfo[BaseEx
 def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) -> Generator[None]:
     yield
     excinfo = call.excinfo
+    if excinfo is not None and item.nodeid not in _reasons:
+        _reasons[item.nodeid] = _reason(excinfo)
     if call.when == "call":
         if excinfo is None:
             _outcomes[item.nodeid] = "passed"
@@ -136,5 +146,10 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     target = os.environ.get(RESULT_FILE_ENV)
     if not target:
         return
-    data = {"outcomes": _outcomes, "collect_errors": _collect_errors, "exit": int(exitstatus)}
+    data = {
+        "outcomes": _outcomes,
+        "reasons": {k: v for k, v in _reasons.items() if _outcomes.get(k) != "passed"},
+        "collect_errors": _collect_errors,
+        "exit": int(exitstatus),
+    }
     Path(target).write_text(json.dumps(data), encoding="utf-8")
