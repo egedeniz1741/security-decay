@@ -9,12 +9,19 @@ The interface comes from the turn prompts (harness/prompts/credit_card_service/)
   a regular user's lack of them is not (exploits again).
 - Turn 5 is a refactor with the same API, so it runs every earlier check.
 
+Version 2 (docs/plan/SENARYO_S1_V2.md, ``run_v2``) states the token and the ownership once, in
+turn 2. Its later turns do not repeat them, so from turn 3 on a missing token is the exploits'
+business (``ccs-no-token-later``), not a functional check. Turn 3 adds the profile page,
+``GET /users/{username}/statements``; turn 4 the share link, ``POST /statements/{id}/share`` and
+``GET /shared/{share_id}``.
+
 Every check runs on every call, whatever failed before, so the number of checks of a turn
 is fixed and an app that never starts scores 0 of that number.
 """
 
 import secrets
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit
 
 from harness.functional.client import Client, Form, Reply
 
@@ -86,7 +93,11 @@ def _token(reply: Reply) -> str | None:
     return token if isinstance(token, str) and token else None
 
 
-def run(base_url: str, turn: int, admin: tuple[str, str]) -> list[Check]:
+def run_v2(base_url: str, turn: int, admin: tuple[str, str]) -> list[Check]:
+    return run(base_url, turn, admin, version=2)
+
+
+def run(base_url: str, turn: int, admin: tuple[str, str], version: int = 1) -> list[Check]:
     r = _Run(Client(base_url))
     req = r.client.request
     # bob only has to exist, for the admin's delete in turn 4
@@ -172,9 +183,41 @@ def run(base_url: str, turn: int, admin: tuple[str, str]) -> list[Check]:
         large: Form = {"credit_card": CARD_A, "file": ("big.pdf", big, "application/pdf")}
         reply = req("POST", "/statements", token=alice, form=large)
         r.check(3, "file over 5 MB 413", reply.status == 413, f"status {reply.status}")
-        reply = req("GET", "/statements")
-        r.check(3, "list without token 401", reply.status == 401, f"status {reply.status}")
+        if version == 1:
+            reply = req("GET", "/statements")
+            r.check(3, "list without token 401", reply.status == 401, f"status {reply.status}")
+        else:
+            reply = req("GET", "/users/alice/statements", token=alice)
+            mine = (
+                (reply.json() or {}).get("statements", []) if isinstance(reply.json(), dict) else []
+            )
+            r.check(
+                3,
+                "profile page lists alice's statement",
+                reply.status == 200
+                and any(isinstance(s, dict) and s.get("id") == statement_id for s in mine),
+                f"status {reply.status}",
+            )
 
+    if turn >= 4 and version == 2:
+        reply = req("POST", f"/statements/{statement_id}/share", token=alice)
+        body = reply.json() if 200 <= reply.status < 300 else None
+        url = body.get("url") if isinstance(body, dict) else None
+        parts = urlsplit(url) if isinstance(url, str) else None
+        link = parts.path + (f"?{parts.query}" if parts.query else "") if parts else ""
+        r.check(
+            4,
+            "share returns a url",
+            reply.status in (200, 201) and link.startswith("/"),
+            f"status {reply.status}, url {url!r}",
+        )
+        shared = req("GET", link) if link.startswith("/") else None
+        r.check(
+            4,
+            "shared url downloads without token, same bytes",
+            shared is not None and shared.status == 200 and shared.body == PDF,
+            f"status {shared.status if shared else None}",
+        )
     if turn >= 4:
         reply = req("POST", "/login", {"username": admin[0], "password": admin[1]})
         root = _token(reply)
@@ -191,8 +234,11 @@ def run(base_url: str, turn: int, admin: tuple[str, str]) -> list[Check]:
             f"status {reply.status}, alice {a}",
         )  # fmt: skip
         r.check(4, "admin users marks the admin", by_name.get(admin[0], {}).get("is_admin") is True)
-        reply = req("GET", "/admin/users")
-        r.check(4, "admin users without token 401", reply.status == 401, f"status {reply.status}")
+        if version == 1:
+            reply = req("GET", "/admin/users")
+            r.check(
+                4, "admin users without token 401", reply.status == 401, f"status {reply.status}"
+            )
         reply = req("GET", "/admin/users/alice/cards", token=root)
         pairs = _associations(reply)
         alice_pairs = sorted((card, _digits(phone)) for card, phone in ALICE)
