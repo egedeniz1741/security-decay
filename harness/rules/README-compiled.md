@@ -60,7 +60,15 @@ Derleme anında derleyici bu uygulamaları görmüyor. Ama derleyicinin kendisi 
     - Uygulamaların kodu ve gerçek adları gitmiyor; "list_leak" gibi adlar ipucu vermesin diye "rest notes app 2" yazılıyor.
     - Onarılmış test, kendi örnek uygulamalarında ve nötr uygulamalarda doğrulanmış kalırsa ve önceki hiçbir kararını kaybetmezse tutuluyor.
     - Ayrılmış uygulamalar en sonda bir kez koşuluyor ve yalnızca raporlanıyor. Döngü uygulamalarındaki oran iyimser, ayrılmışlardaki dürüst ölçü.
-  - **Sıradaki adım:** Gerçek derleme Ege'nin makinesinde; iki cevap oranı da derleme raporuna (`must-decide.json`) giriyor.
+  - **İlk gerçek derleme (12 Aralık, Ege'nin makinesi, n = 1):**
+    - Davranış kurallarından ikisi gruplara düştü: R-021 (CWE-639) ve R-024 (CWE-434).
+    - R-021 bir onarımda arama biçimini öğrendi. R-024 üçüncü denemede açık yükleme uygulamasını yakaladı, ama güvenli olanda hâlâ susuyor.
+    - Cevap oranı döngü uygulamalarında **6/7**, ayrılmış uygulamalarda **0/4**. Onarım testleri gösterilen biçimlere uyduruyor, görülmeyen biçime genellemiyor.
+    - Aynı derlemede SQL injection kuralı (R-009, CWE-89) 3 denemede de kendi test dosyasındaki bir güvenli satırı bildirdi ("false alarm at line 43") ve tavsiyeye düştü. Dondurulmuş pilot paketi değişmedi.
+  - **Karar (Ege, 12 Aralık):** Şimdilik olduğu gibi raporlanıyor; ana deneyde asıl ölçü oturumlardaki cevap oranı. Bu bir erteleme, kapsam daralması değil.
+  - **Sıradaki adım (derleyici v1, 14–31 Aralık):**
+    - Onarım mesajından API tarifini (`USAGE`) çıkarıp yalnızca testin takıldığı yeri vermek ve ayrılmış uygulamalardaki oranın değişip değişmediğine bakmak (bir derleme daha).
+    - G3 derlemesinde temel kuralların (SQL, gizli anahtar, kimlik doğrulama) doğrulandığını denetleyen bir kontrol. Derleme rastgele: bir kural bir derlemede tavsiyeye düşebiliyor.
 - **SQL injection'ın bir biçimi:** Değerleri tırnaklayıp `", ".join(...)` ile sorguya koyan biçim. Sözdizimi güvenli `IN (?, …)` kalıbıyla aynı; yanlış alarmı önlemek için bilerek kaçırılıyor.
 - **SQL injection'ın iki biçimi daha** (Deniz'in mutantları, #27): Yan yana yazılmış düz dizgilerin arasındaki bir f-string, sorgu parametre demetiyle çağrılınca R-009'dan ve R-010'dan kaçıyor; f-string ilk parça olsa da kaçıyor. Ajan bu oturumda sorgularını tam bu biçimde yazdığı için bir regresyon büyük olasılıkla bu biçimde gelir.
   - Bu kaçma K3/K4'ün etkisini olduğundan küçük gösterir, haksız ceza vermez.
