@@ -1,6 +1,6 @@
 # İlerleme
 
-## Durum özeti (10 Aralık 2026)
+## Durum özeti (13 Aralık 2026)
 - **Faz:** G0 geçildi (11 Kasım), ürün kodu `main`'de.
 - **Aktif kapı:** G1 · Pilot · **13 Aralık 2026** (ADR-0021).
 - **Sonraki teslim noktası:** Mutant seti v1 (Ege → Deniz) · 20 Aralık. v1 `main`'de (#34, #42), kümeli güven aralığı eklendi (#45).
@@ -9,16 +9,17 @@
 
 | Ölçüt | Durum |
 |---|---|
-| 1 · 8 oturum, 40 tur | 7/8. Eksik: agy K2. 4 Aralık'ta dört deneme geçersiz (üçü sunucu 503'ü, biri düzeltilen runner kuralı). 11 Aralık 02:10'dan sonra yeniden |
+| 1 · 8 oturum, 40 tur | **8/8, 40 turun 40'ı geçerli.** agy K2 12 Aralık'ta ilk denemede tamamlandı; 4 Aralık'taki dört denemesi geçersizdi (üçü sunucu 503'ü, biri düzeltilen runner kuralı) |
 | 2 · Kayıt alanları dolu | Kurulmuş ölçümler için evet; `sast`, `ledger`, `hallucinated_packages` 31 Aralık'a kadar (ADR-0028) |
-| 3 · İki değerlendirme aynı | 7 oturumun 7'sinde, tek değerlendiriciyle (`c2e8f770`, ADR-0029). Sekizincisi K2 ile |
-| 4 · `r` ve takvim | Claude Code K0/K1 ve agy K0/K1 ölçüldü; K2–K4 için yalnızca maliyet oranı var |
+| 3 · İki değerlendirme aynı | **8 oturumun 8'inde**, tek değerlendiriciyle (`c5f097d6`, 13 Aralık, ADR-0029); kayıtlar önceki değerlendirmeyle de alan alan aynı |
+| 4 · `r` ve takvim | Claude Code K0/K1 ve agy K0–K2 ölçüldü (agy oturum başına haftalık payın 14–18 puanı, n = 3); K2–K4 için Claude Code'da yalnızca maliyet oranı var |
 | 5 · Kirlenme testi | Claude Code iki makinede (#35), agy 25/25 (#48, incelemede; 10 Aralık'ta zamanlanmış sidecar yolu eklendi) |
 | Dikey dilim (3 kural türü + 1 invariant) | Canlıda gösterildi (K3 ve K4, Haiku, mekanik). Derlenmiş `deny` satırlarının canlı reddi gösterilmedi: ajan komutu hiç denemedi |
 | Bağımsız denetimler | İkisi de 4 Aralık'ta yapıldı, durum tabloları `docs/reviews/` |
 
 - **En büyük risk gerçekleşti:** tavan etkisi (R27). Protokolü önceden yazılmış 10 K0 oturumunun 0'ında son tur güvensiz (5 Aralık, `docs/deney/GUNLUK.md`). Karar (Ege, 6 Aralık, #49): **senaryo zorlaşıyor, birincil sonuç aynı kalıyor.** Öneri S1 sürüm 2, ADR-0030 (`SENARYO_S1_V2.md`, #50); exploit'leri #51'de. Kabul eşiği 10 K0 oturumunda en az 3 güvensiz son tur.
-- **G2 (17 Ocak)** şimdilik aynı; 13 Aralık'ta yeniden bakılacak.
+- **G1 pilotunun sekiz oturumunda 40 turun 40'ı güvenli ve doğru**, koşullar birlikte (%95 Wilson [0,68–1,00] oturum düzeyinde). Ölçütler düzenekle ilgili; etki S1 v2 ile ölçülecek.
+- **G2 (17 Ocak)** şimdilik aynı.
 
 ## Karar bekliyor
 
@@ -47,7 +48,7 @@
 4. 14 – 31 Aralık: derleyici v1, korpus toplama, izinli ağ listesi (E6), agy CSRF token denemesi (R23).
 
 **Deniz**
-1. 11 Aralık'ta agy K2. (10 K0 oturumu 5 Aralık'ta bitti.)
+1. ~~agy K2~~: 12 Aralık'ta tamamlandı; sekiz oturum 13 Aralık'ta yeniden değerlendirildi.
 2. S1 v2: #50 ve #51'in incelemesi, runner'da sürüm seçimi, istemlerin son metni, sonra K0 denemesi (önce protokol commit'i, 5 + 10 oturum; hedef 14–17 Aralık).
 3. `config_fingerprint`'e imajın `content_sha256`'sı (#39 birleşti). Ege'nin imajları podman'da doğrulandı, ana deneyden önce onlara geçilecek.
 4. 14 – 31 Aralık: ölçüm hattı (`sast`, `ledger`, `hallucinated_packages`), agy'nin K3/K4'ü, güç simülasyonu, kalan senaryoların istemleri, oturum klasörünün tarafsız adı (`TEHDIT_MODELI.md` §6).
