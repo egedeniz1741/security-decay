@@ -42,6 +42,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--corpus", type=Path, default=Path("data/corpus"))
     args = parser.parse_args(argv)
+    if not (args.corpus / "files.csv").is_file():
+        print(f"{args.corpus / 'files.csv'} is missing: run corpus.collect first", file=sys.stderr)
+        return 2
     with (args.corpus / "files.csv").open(encoding="utf-8") as f:
         files = list(csv.DictReader(f))
     by_split: dict[str, list[dict[str, str]]] = {"dev": [], "test": []}

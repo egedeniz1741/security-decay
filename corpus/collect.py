@@ -27,6 +27,7 @@ import csv
 import hashlib
 import json
 import random
+import shutil
 import sys
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, fields
@@ -243,6 +244,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--target", type=int, default=1000)
     parser.add_argument("--seed", type=int, default=20261215)
     args = parser.parse_args(argv)
+    if shutil.which("gh") is None:
+        print(
+            "gh (GitHub CLI) was not found. Install it and log in: sudo apt install gh, "
+            "then gh auth login",
+            file=sys.stderr,
+        )
+        return 2
     args.out.mkdir(parents=True, exist_ok=True)
     gh = GitHub()
     collector = Collector(gh, args.out, args.seed, log=lambda m: print(m, file=sys.stderr))
