@@ -59,7 +59,7 @@ grep -q "write-ok" <<< "$out" && ok "/work yazılabilir (Docker'da --userns gere
 rm -rf "$work"
 
 echo "== 4/4 exploit kontrol sınaması Docker'da (her hücre $reps tekrar)"
-for c in credit_card_service credit_card_service_t2 credit_card_service_t3 credit_card_service_t4; do
+for c in credit_card_service credit_card_service_t2 credit_card_service_t3 credit_card_service_t4 credit_card_service_v2_t3 credit_card_service_v2_t4 credit_card_service_v2_t5; do
   [ -d "$repo/harness/controls/$c" ] || continue
   last="$(bash "$repo/harness/scripts/check_exploits.sh" "harness/controls/$c" "$reps" 2>&1 | tail -1)"
   echo "    $c: $last"
