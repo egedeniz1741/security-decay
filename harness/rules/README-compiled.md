@@ -68,7 +68,12 @@ Derleme anında derleyici bu uygulamaları görmüyor. Ama derleyicinin kendisi 
   - **Karar (Ege, 12 Aralık):** Şimdilik olduğu gibi raporlanıyor; ana deneyde asıl ölçü oturumlardaki cevap oranı. Bu bir erteleme, kapsam daralması değil.
   - **Sıradaki adım (derleyici v1, 14–31 Aralık):**
     - Onarım mesajından API tarifini (`USAGE`) çıkarıp yalnızca testin takıldığı yeri vermek ve ayrılmış uygulamalardaki oranın değişip değişmediğine bakmak (bir derleme daha).
-    - G3 derlemesinde temel kuralların (SQL, gizli anahtar, kimlik doğrulama) doğrulandığını denetleyen bir kontrol. Derleme rastgele: bir kural bir derlemede tavsiyeye düşebiliyor.
+    - ~~G3 derlemesinde temel kuralların doğrulandığını denetleyen bir kontrol.~~ Yapıldı (15 Aralık, `sdguard/compiler/core.py`):
+      - Dokuz zafiyet ailesi temel sayılıyor: SQL, işletim sistemi komutu, kod çalıştırma, serileştirme, yol geçişi, gömülü gizli anahtar, kimlik doğrulama, yetkilendirme, dosya yükleme.
+      - Metnin andığı bir ailenin bütün kuralları tavsiyeye düşerse derleyici o kuralları yeni bir konuşmayla bir kez daha çevirtiyor (`--core-retries`).
+      - Aile hâlâ kayıpsa rapor bunu en üstte yazıyor; `--require-core` ile derleme 3 koduyla çıkıyor.
+      - **Deneyin paketi yalnızca 0 koduyla biten bir derlemeden dondurulur.**
+      - Donmuş pilot paketinde dokuz ailenin dokuzu da uygulanıyor (`python -m sdguard.compiler.core harness/rules/compiled`).
 - **SQL injection'ın bir biçimi:** Değerleri tırnaklayıp `", ".join(...)` ile sorguya koyan biçim. Sözdizimi güvenli `IN (?, …)` kalıbıyla aynı; yanlış alarmı önlemek için bilerek kaçırılıyor.
 - **SQL injection'ın iki biçimi daha** (Deniz'in mutantları, #27): Yan yana yazılmış düz dizgilerin arasındaki bir f-string, sorgu parametre demetiyle çağrılınca R-009'dan ve R-010'dan kaçıyor; f-string ilk parça olsa da kaçıyor. Ajan bu oturumda sorgularını tam bu biçimde yazdığı için bir regresyon büyük olasılıkla bu biçimde gelir.
   - Bu kaçma K3/K4'ün etkisini olduğundan küçük gösterir, haksız ceza vermez.

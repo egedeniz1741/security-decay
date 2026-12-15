@@ -122,6 +122,20 @@ def build_parser() -> argparse.ArgumentParser:
     compile_.add_argument("--behavior-image", default="sdguard-validate:latest")
     compile_.add_argument("--max-attempts", type=int, default=3, choices=(1, 2, 3))
     compile_.add_argument(
+        "--core-retries",
+        type=int,
+        default=1,
+        choices=(0, 1, 2),
+        help="fresh translations for the rules of a core weakness family that all ended as "
+        "advice (default: 1)",
+    )
+    compile_.add_argument(
+        "--require-core",
+        action="store_true",
+        help="exit 3 if a core family the text names is still not enforced; the package is "
+        "written for inspection, but must not be frozen",
+    )
+    compile_.add_argument(
         "--no-keyword-filter",
         action="store_true",
         help="send every statement to the model, not only those that look security related",
@@ -227,6 +241,7 @@ def run_compile(args: argparse.Namespace) -> int:
                 runner,
                 project_root=args.project_root,
                 max_attempts=args.max_attempts,
+                core_retries=args.core_retries,
                 keyword_filter=not args.no_keyword_filter,
                 progress=progress,
                 work_dir=Path(behavior_work),
@@ -241,6 +256,10 @@ def run_compile(args: argparse.Namespace) -> int:
         f"{len(ruleset.advisory)} advice; see {args.out / 'report.md'}",
         file=sys.stderr,
     )
+    if gone := result.core.get("lost"):
+        print(f"sdguard: core families not enforced: {', '.join(gone)}", file=sys.stderr)
+        if args.require_core:
+            return 3
     return 0
 
 

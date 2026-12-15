@@ -423,7 +423,7 @@ def test_a_rule_that_keeps_failing_becomes_advice_with_its_last_attempt(tmp_path
         {"classify": [CLASSIFICATION], "R-001": [action_leaks] * 3,
          "R-002": [no_bad, LlmError("garbled"), no_bad], "R-003": [BEHAVIOR]}
     )  # fmt: skip
-    result = run(llm, tmp_path)
+    result = run(llm, tmp_path, core_retries=0)  # R-002 (CWE-95) is core; see test_compile_core
     rules = {r.id: r for r in result.ruleset.rules}
     for rule_id in ("R-001", "R-002"):
         rule = rules[rule_id]
