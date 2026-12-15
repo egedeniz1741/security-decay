@@ -107,7 +107,8 @@ ORDER = {
 
 def _ask(column: str, ask: Callable[[str], str]) -> str:
     options = ORDER[column]
-    menu = "  ".join(f"{i}) {o}" for i, o in enumerate(options, 1))
+    shown = {"0": "hayır", "1": "evet"}
+    menu = "  ".join(f"{i}) {shown.get(o, o)}" for i, o in enumerate(options, 1))
     while True:
         answer = ask(f"{column}: {HINTS[column]}\n  {menu}\n> ").strip()
         if answer.isdigit() and 1 <= int(answer) <= len(options):
