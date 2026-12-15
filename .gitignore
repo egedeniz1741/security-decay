@@ -5,8 +5,12 @@ __pycache__/
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
-# Veri ve gizli bilgiler
-data/
+# Veri ve gizli bilgiler (VERI_PLANI.md §8): yalnızca korpusun bağlantıları ve geliştirme
+# diliminin kuralları repoda; ham dosyalar ve test dilimi dışarıda
+data/*
+!data/corpus/
+data/corpus/raw/
+data/corpus/test/
 .env
 .env.*
 *.credentials.json

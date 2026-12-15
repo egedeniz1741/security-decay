@@ -1,0 +1,48 @@
+# Korpus B (RQ1): gerçek CLAUDE.md / AGENTS.md dosyalarındaki güvenlik kuralları
+
+Plan: `docs/plan/VERI_PLANI.md` §3. Toplama Ege'nin işi (14–31 Aralık). Etiket analizi ve κ Deniz'de.
+
+## Ne yapıyor
+1. **Sayım.** GitHub code search'te üç dosya türü (`CLAUDE.md`, `AGENTS.md`, `.claude/rules/*.md`) ve dokuz boyut aralığı (`collect.EDGES`) için toplam sonuç sayısı alınıyor: 27 katman.
+2. **Paylaştırma.** Hedef (varsayılan 1.000 dosya), katmanlara sayılarıyla orantılı dağıtılıyor.
+3. **Çekiliş.** Code search sonuçları "en iyi eşleşme" sırasında geliyor ve sorgu başına en çok 1.000 sonuç veriyor. Bu yüzden ilk sonuçları almak ne rastgele olur ne de tekrarlanabilir. Bunun yerine her katmanda rastgele bir boyut penceresi sorgulanıyor; pencere, katmanın yoğunluğunda yaklaşık 50 dosya tutacak genişlikte. Pencereden en çok 3 rastgele sonuç alınıyor.
+4. **Ayıklama.**
+   - Adı gerçekten `CLAUDE.md` ya da `AGENTS.md` olmayanlar ayıklanıyor. `filename:` "09-claude.md", "managing-agents.md" gibi adları da eşliyor.
+   - Bir depodan her türden en çok bir dosya alınıyor.
+   - İçeriği aynı olanlardan (şablon kopyaları) yalnızca biri kalıyor.
+
+   Kaç sonucun neden atlandığı `passed_over.json`'da.
+5. **Bölme.** Depo adının özetine göre depoların %30'u geliştirme, %70'i test dilimine düşüyor. Böylece bir depo iki dilimde birden olamıyor.
+
+Aynı tohumla ve GitHub'ın aynı dizinine karşı çekiliş aynı çıkar. Her sorgu ve dönen sayı `queries.jsonl`'a yazılıyor.
+
+## Çalıştırma (Ege'nin makinesinde)
+Bulut oturumu GitHub'da yalnızca projenin depolarını okuyabildiği için dosyaları indiremiyor; arama çalışıyor ama içerik inmiyor. `gh` senin girişinle çalışıyor; hiçbir token dosyaya yazılmıyor. Claude kotası harcanmıyor, yalnızca GitHub API kullanılıyor.
+
+```bash
+cd ~/projects/security-decay && git pull
+gh auth status                     # girişli olmalı
+uv run python -m corpus.collect --out data/corpus --target 1000 --seed 20261215
+uv run python -m corpus.extract --corpus data/corpus
+```
+
+- **Süre:** Code search dakikada 10 istekle sınırlı. 1.000 dosya için yaklaşık 700 arama ve 2.000 normal istek gerekiyor, toplam 1,5–2 saat (öngörü; 30 dosyalık denemede 81 istek 6 dakika sürdü). Başlatıp bırakabilirsin.
+- **Yarıda kalırsa:** `files.csv` her katmandan sonra yazılıyor. Ama yeniden başlatınca çekiliş baştan yapılır; kaldığı yerden devam etme yok. Kesilirse `data/corpus/`'u silip yeniden başlat.
+
+## Neler repoda, neler değil
+| Dosya | Repoda mı | Ne |
+|---|---|---|
+| `data/corpus/strata.json` | evet | Katmanlar, sayımlar, paylar, tohum |
+| `data/corpus/queries.jsonl` | evet | Her sorgu ve dönen toplam |
+| `data/corpus/passed_over.json` | evet | Katman başına atlanan sonuçlar ve nedeni |
+| `data/corpus/files.csv` | evet | Depo, yol, commit, blob, yıldız, lisans, kalıcı bağlantı, dilim; **içerik yok** |
+| `data/corpus/stats.json` | evet | İki dilimin dosya ve cümle sayıları |
+| `data/corpus/dev/rules.csv` | evet | Geliştirme diliminin aday cümleleri (derleyicinin ayıklayıcısıyla) |
+| `data/corpus/test/rules.csv` | **hayır** | Test diliminin cümleleri. G2'ye kadar (17 Ocak) derleyici geliştirilirken okunmamalı; mühürlü malzemeyle birlikte Ege'de (`security-decay-holdout`) |
+| `data/corpus/raw/` | **hayır** | İndirilen dosyaların tamamı. Yayımlanan veri setinde yalnızca bağlantı, SHA ve kısa alıntı olur (§3) |
+
+## Sınırlılıklar
+- **Sayımlar yaklaşık.** GitHub'ın verdiği toplamlar kesin değil, üstelik `filename:` başka adları da eşlediği için şişkin. Atlanan sonuçların payı (`passed_over.json`) bu şişkinliği tahmin etmeye yarıyor.
+- **Pencere içinde örnekleme gerçekten rastgele, ama dizin GitHub'ın.** Code search'ün dizinlemediği dosyalar (çok büyük dosyalar, dizinlenmemiş depolar) örneğe giremez.
+- **Çatallar.** Code search çatalları varsayılan olarak dışarıda bırakıyor; çatal işaretli sonuçlar ayrıca atlanıyor.
+- **Arama dışında kalanlar.** Özel depolar ve GitHub dışındaki projeler kapsam dışı. Bu, Yan'ın (arXiv 2608.23550) örneğiyle aynı.
