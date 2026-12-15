@@ -46,3 +46,21 @@ uv run python -m corpus.extract --corpus data/corpus
 - **Pencere içinde örnekleme gerçekten rastgele, ama dizin GitHub'ın.** Code search'ün dizinlemediği dosyalar (çok büyük dosyalar, dizinlenmemiş depolar) örneğe giremez.
 - **Çatallar.** Code search çatalları varsayılan olarak dışarıda bırakıyor; çatal işaretli sonuçlar ayrıca atlanıyor.
 - **Arama dışında kalanlar.** Özel depolar ve GitHub dışındaki projeler kapsam dışı. Bu, Yan'ın (arXiv 2608.23550) örneğiyle aynı.
+
+## Etiketleme turları (`corpus.labels`)
+Kılavuz: `docs/plan/ETIKET_KILAVUZU.md`.
+
+```bash
+uv run python -m corpus.labels label data/corpus/labels/trial-20/ege.csv    # her biri kendi dosyası
+uv run python -m corpus.labels check data/corpus/labels/trial-20/ege.csv
+```
+
+- `label` her cümleyi gösteriyor ve etiketleri numarayla soruyor; yanlış yazılmış değer olamıyor. Her satırdan sonra kaydediyor, yarıda bırakılırsa kaldığı yerden devam ediyor. CSV'yi Excel'de açmaya gerek yok; Türkçe Excel CSV'yi noktalı virgülle kaydeder ve dosyayı bozar.
+- Değerler dosyada Türkçe karakter olmadan yazılıyor: `davranis`, `muglak`, `kisisel veri`, `yikici komut`, `ag cikisi`, `diger`, `hayir`.
+- **Deneme turu, `trial-20`:** geliştirme diliminden, tohum 20261215.
+  - 12 cümle dar güvenlik kelimelerinden (`labels.STRONG`).
+  - 5 cümle ön filtreden geçen öteki cümlelerden.
+  - 3 cümle ön filtreden geçmeyenlerden.
+
+  Ön filtre geniş ("log", "url", "package"): geliştirme diliminin %38'i ondan geçiyor ve çoğu güvenlik kuralı değil. Düz rastgele 20 cümlede tür ve aile etiketlerini sınayacak kadar kural çıkmazdı. Bu fazla örnekleme yalnızca deneme turu için; ölçümlerde düz rastgele çekiliş kullanılır.
+- **Bağımsızlık:** İkiniz de birbirinizin dosyasına bakmadan doldurun; dosyalar ancak ikisi de bitince birleştirilir.

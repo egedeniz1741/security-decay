@@ -174,3 +174,97 @@ def test_git_keeps_raw_files_and_the_test_slice_out() -> None:
         check=False,
     ).stdout.split()
     assert kept == []
+
+
+def test_a_round_has_the_keyword_mix_and_one_blank_sheet_per_labeller(tmp_path: Path) -> None:
+    from corpus import labels
+
+    (tmp_path / "dev").mkdir()
+    with (tmp_path / "dev" / "rules.csv").open("w", newline="") as out:
+        writer = csv.DictWriter(out, fieldnames=extract.COLUMNS)
+        writer.writeheader()
+        for i in range(40):
+            writer.writerow({"rule_id": f"f:{i}", "file_id": "f", "kind": "claude_md",
+                             "line": str(i), "headings": "", "text": f"t{i}",
+                             "security_keyword": str(i % 2)})  # fmt: skip
+    argv = ["sample", "--corpus", str(tmp_path), "--round", "r", "--n", "10", "--keyword", "7"]
+    assert labels.main([*argv, "--seed", "1"]) == 0
+    sheets = {w: list(csv.DictReader((tmp_path / "labels" / "r" / f"{w}.csv").open()))
+              for w in labels.LABELLERS}  # fmt: skip
+    ids = [r["rule_id"] for r in sheets["ege"]]
+    assert ids == [r["rule_id"] for r in sheets["deniz"]] and len(set(ids)) == 10
+    assert sum(int(i.split(":")[1]) % 2 for i in ids) == 7
+    strong = labels.sample(
+        [{"rule_id": "a", "headings": "", "text": "never read .env", "security_keyword": "1"},
+         {"rule_id": "b", "headings": "", "text": "use logs", "security_keyword": "1"},
+         {"rule_id": "c", "headings": "", "text": "use pnpm", "security_keyword": "0"}],
+        n=3, keyword=1, seed=1, strong_n=1,
+    )  # fmt: skip
+    assert sorted(r["rule_id"] for r in strong) == ["a", "b", "c"]
+    assert "security_keyword" not in sheets["ege"][0]  # the labeller does not see the filter
+    assert labels.main([*argv, "--seed", "1"]) == 2  # a sheet is never overwritten
+
+
+@pytest.mark.parametrize(
+    ("row", "wrong"),
+    [
+        ({"guvenlik": "0"}, []),
+        ({"guvenlik": ""}, ["guvenlik is empty"]),
+        ({"guvenlik": "0", "tur": "kod"}, ["guvenlik=0 but other labels are filled"]),
+        (
+            {
+                "guvenlik": "1",
+                "tur": "kod",
+                "aile": "diger",
+                "yerlesik": "0",
+                "derlenebilir": "semgrep",
+            },
+            [],
+        ),  # fmt: skip
+        (
+            {
+                "guvenlik": "1",
+                "tur": "code",
+                "aile": "diger",
+                "yerlesik": "0",
+                "derlenebilir": "semgrep",
+            },
+            ["tur='code' is not one of"],
+        ),  # fmt: skip
+        (
+            {
+                "guvenlik": "1",
+                "tur": "muglak",
+                "aile": "diger",
+                "yerlesik": "0",
+                "derlenebilir": "hayir",
+            },
+            ["derlenebilir=hayir needs a reason"],
+        ),  # fmt: skip
+    ],
+)
+def test_a_filled_row_is_checked_against_the_guide(row: dict[str, str], wrong: list[str]) -> None:
+    from corpus import labels
+
+    found = labels.problems(row)
+    assert len(found) == len(wrong)
+    assert all(f.startswith(w) for f, w in zip(found, wrong, strict=True))
+
+
+def test_labelling_in_the_terminal_writes_valid_rows_and_resumes(tmp_path: Path) -> None:
+    from corpus import labels
+
+    sheet = tmp_path / "ege.csv"
+    with sheet.open("w", newline="") as out:
+        writer = csv.DictWriter(out, fieldnames=labels.COLUMNS)
+        writer.writeheader()
+        writer.writerow({"rule_id": "a:1", "headings": "", "text": "Never read .env"})
+        writer.writerow({"rule_id": "b:2", "headings": "", "text": "Use pnpm"})
+    answers = iter(["9", "2", "1", "1", "1", "1", "", "", "1", ""])  # 9 is out of range
+    assert labels.label(sheet, ask=lambda _: next(answers), now=lambda: "2026-12-15") == 2
+    rows = list(csv.DictReader(sheet.open()))
+    assert rows[0]["guvenlik"] == "1" and rows[0]["tur"] == "eylem"
+    assert rows[0]["aile"] == "gizli bilgi" and rows[0]["derlenebilir"] == "izin"
+    assert rows[1]["guvenlik"] == "0" and rows[1]["tur"] == ""
+    assert all(labels.problems(r) == [] for r in rows)
+    assert labels.label(sheet, ask=lambda _: "1") == 0  # nothing left to ask
