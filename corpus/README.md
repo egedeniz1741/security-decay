@@ -64,3 +64,17 @@ uv run python -m corpus.labels check data/corpus/labels/trial-20/ege.csv
 
   Ön filtre geniş ("log", "url", "package"): geliştirme diliminin %38'i ondan geçiyor ve çoğu güvenlik kuralı değil. Düz rastgele 20 cümlede tür ve aile etiketlerini sınayacak kadar kural çıkmazdı. Bu fazla örnekleme yalnızca deneme turu için; ölçümlerde düz rastgele çekiliş kullanılır.
 - **Bağımsızlık:** İkiniz de birbirinizin dosyasına bakmadan doldurun; dosyalar ancak ikisi de bitince birleştirilir.
+
+## Derleyiciyi cümleler üzerinde koşmak (`corpus.compile`, G2)
+G2'nin ölçütlerinden biri "derleyici korpusun geliştirme dilimini işliyor". `corpus.compile` seçilen cümleleri derleyiciye olduğu gibi veriyor: her kaynak dosya için bir sınıflandırma, bulunan her güvenlik kuralı için 1–3 çeviri denemesi. Doğrulama `sdguard compile`'daki gibi. Gerçek bir derlemenin ekleri burada yok (must-catch genişletme, must-decide onarımı, temel kuralların yeniden çevirisi). RQ1 bir kuralın derlenip derlenemediğini soruyor; ekler paketi iyileştiriyor ama model çağrılarını katlıyor.
+
+```bash
+uv run python -m corpus.compile --round trial-20 --out data/corpus/compiled/trial-20 --dry-run
+uv run python -m corpus.compile --round trial-20 --out data/corpus/compiled/trial-20
+```
+
+- **Maliyet:** Abonelik kotası harcıyor. `trial-20` için 20 dosyada 20 sınıflandırma ve bulunan her kural başına 1–3 çağrı gerekiyor. `--dry-run` önce kaç çağrı gideceğini söylüyor.
+- **Bütün geliştirme dilimi koşulmuyor:** 12.827 cümle var. Yalnızca etiketlenen ya da seçilen cümleler koşuluyor.
+- **Çıktı:**
+  - `results.csv`: her kural için bir satır; kural sayılmayan cümleler için de bir satır, nedeniyle.
+  - `log.jsonl`: bütün istemler ve cevaplar.

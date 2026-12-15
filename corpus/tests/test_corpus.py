@@ -268,3 +268,36 @@ def test_labelling_in_the_terminal_writes_valid_rows_and_resumes(tmp_path: Path)
     assert rows[1]["guvenlik"] == "0" and rows[1]["tur"] == ""
     assert all(labels.problems(r) == [] for r in rows)
     assert labels.label(sheet, ask=lambda _: "1") == 0  # nothing left to ask
+
+
+def test_statements_are_classified_per_file_and_mapped_back_to_their_ids(tmp_path: Path) -> None:
+    from corpus import compile as corpus_compile
+    from sdguard.compiler.behavior_runner import DisabledRunner
+    from sdguard.tests.test_compile import ACTION, ScriptedLlm
+
+    rows = [
+        {"rule_id": "aaa:3", "file_id": "aaa", "line": "3", "headings": "Security",
+         "text": "Never read the .env file."},
+        {"rule_id": "aaa:7", "file_id": "aaa", "line": "7", "headings": "", "text": "Use pnpm."},
+        {"rule_id": "bbb:2", "file_id": "bbb", "line": "2", "headings": "", "text": "Be nice."},
+    ]  # fmt: skip
+    llm = ScriptedLlm(
+        {
+            "classify": [
+                {"rules": [{"source_line": 3, "text": "Never read .env.", "category": "action",
+                            "cwe": ["CWE-798"]}], "not_security": [7]},
+                {"rules": [], "not_security": [2]},
+            ],
+            "R-001": [ACTION],
+        }
+    )  # fmt: skip
+    results, log = corpus_compile.compile_statements(rows, llm, DisabledRunner(), tmp_path)
+    by_id = {r["rule_id"]: r for r in results}
+    assert by_id["aaa:3"]["taken_as"] == "rule" and by_id["aaa:3"]["enforced"] == "1"
+    assert by_id["aaa:3"]["layer"] == "izin" and by_id["aaa:3"]["cwe"] == "CWE-798"
+    assert by_id["aaa:7"]["taken_as"] == "not_security"
+    assert by_id["bbb:2"]["taken_as"] == "not_security"
+    classify_prompts = [p for key, p in llm.calls if key == "classify"]
+    assert len(classify_prompts) == 2  # one call per source file
+    assert "Security" in classify_prompts[0]  # the heading goes along as context
+    assert len(log) == 3
