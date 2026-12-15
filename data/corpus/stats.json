@@ -1,0 +1,23 @@
+{
+  "unreadable_files": [],
+  "dev": {
+    "files": 277,
+    "files_by_kind": {
+      "agents_md": 148,
+      "claude_md": 115,
+      "claude_rules": 14
+    },
+    "statements": 12827,
+    "with_security_keyword": 4831
+  },
+  "test": {
+    "files": 718,
+    "files_by_kind": {
+      "agents_md": 410,
+      "claude_md": 278,
+      "claude_rules": 30
+    },
+    "statements": 29896,
+    "with_security_keyword": 11533
+  }
+}
