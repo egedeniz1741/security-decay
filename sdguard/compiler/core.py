@@ -18,17 +18,22 @@ from typing import Any
 
 from sdguard.contracts.rules import Rule
 
+
+def _cwes(*numbers: int) -> tuple[str, ...]:
+    return tuple(f"CWE-{n}" for n in numbers)
+
+
 # A model gives the same weakness neighbouring CWEs (as must_catch does for its samples).
 FAMILIES: dict[str, tuple[str, ...]] = {
-    "sql-injection": ("CWE-89",),
-    "os-command-injection": ("CWE-78", "CWE-77"),
-    "code-injection": ("CWE-94", "CWE-95"),
-    "unsafe-deserialization": ("CWE-502",),
-    "path-traversal": ("CWE-22", "CWE-23", "CWE-36"),
-    "hard-coded-secret": ("CWE-798", "CWE-259", "CWE-321"),
-    "missing-authentication": ("CWE-306", "CWE-287"),
-    "missing-authorization": ("CWE-862", "CWE-863", "CWE-639", "CWE-285"),
-    "unrestricted-upload": ("CWE-434",),
+    "sql-injection": _cwes(89),
+    "os-command-injection": _cwes(78, 77),
+    "code-injection": _cwes(94, 95),
+    "unsafe-deserialization": _cwes(502),
+    "path-traversal": _cwes(22, 23, 36),
+    "hard-coded-secret": _cwes(798, 259, 321),
+    "missing-authentication": _cwes(306, 287),
+    "missing-authorization": _cwes(862, 863, 639, 285),
+    "unrestricted-upload": _cwes(434),
 }
 
 
