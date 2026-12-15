@@ -15,6 +15,10 @@ Pipeline (docs/plan/01_MIMARI.md §2.1):
    Missed samples go back to the model as a widening request for one of those rules, at
    most ``max_attempts`` times; a widened rule is kept only if it still passes its own
    tests and the neutral code and loses no sample. What is still missed is reported.
+6b. **Core rules** (code, then LLM): before 6, a weakness family of ``core.FAMILIES`` whose
+   rules in the text all ended as advice gets fresh translations of those rules
+   (``core_retries`` rounds, new conversations, not repairs); what is still lost is
+   reported, and ``sdguard compile --require-core`` exits non-zero.
 7. **Must-decide** (code, then LLM): each verified behavior test runs against the
    must-decide apps of its CWE (``must_decide/``, other API styles, all behind login). A
    test that cannot decide on a secure app, reports a finding on one, or leaves an insecure
@@ -32,6 +36,7 @@ Pipeline (docs/plan/01_MIMARI.md §2.1):
    compile-log.jsonl       every model call: prompt, answer, validation, cost
    must-catch.json         which must-catch samples the Semgrep rules report
    must-decide.json        which must-decide apps the behavior tests decide on
+   core.json               per core weakness family: enforced, lost or absent
 
 The rules' enforcement follows one fixed policy (``ENFORCEMENT``), not the model.
 """
@@ -50,7 +55,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from sdguard.compiler import must_catch, must_decide, prompts
+from sdguard.compiler import core, must_catch, must_decide, prompts
 from sdguard.compiler.behavior_runner import BehaviorRunner
 from sdguard.compiler.extract import Candidate, extract_candidates
 from sdguard.compiler.llm import Llm, LlmError, LlmUnavailable
@@ -107,6 +112,7 @@ MANAGED = (
     "compile-log.jsonl",
     "must-catch.json",
     "must-decide.json",
+    "core.json",
     "semgrep",
     "tests",
     "examples",
@@ -138,6 +144,7 @@ class CompileResult:
     left_out: list[tuple[str, Candidate]] = field(default_factory=list)  # model skipped them
     must_catch: dict[str, Any] = field(default_factory=dict)  # must-catch.json
     must_decide: dict[str, Any] = field(default_factory=dict)  # must-decide.json
+    core: dict[str, Any] = field(default_factory=dict)  # core.json: families, retries
 
     @property
     def files(self) -> dict[str, str]:
@@ -152,6 +159,8 @@ class CompileResult:
             out["must-catch.json"] = json.dumps(self.must_catch, indent=2) + "\n"
         if self.must_decide:
             out["must-decide.json"] = json.dumps(self.must_decide, indent=2) + "\n"
+        if self.core:
+            out["core.json"] = json.dumps(self.core, indent=2) + "\n"
         out["compile-log.jsonl"] = "".join(
             json.dumps(entry, ensure_ascii=False) + "\n" for entry in self.log
         )
@@ -271,7 +280,10 @@ class _Session:
 
     # --- translation ------------------------------------------------------------------------
 
-    def translate(self, rule_id: str, classified: ClassifiedRule, source: SourceRef) -> RuleOutcome:
+    def translate(
+        self, rule_id: str, classified: ClassifiedRule, source: SourceRef, offset: int = 0
+    ) -> RuleOutcome:
+        """Translate and validate one rule; ``offset`` numbers the attempts of a later try."""
         category = classified.category
         if category is RuleCategory.VAGUE:
             return RuleOutcome(_advice(rule_id, classified, source, None), classified.text)
@@ -291,7 +303,7 @@ class _Session:
         prompt = base
         last_validation: Validation | None = None
         last_files: dict[str, str] = {}
-        for attempt in range(1, self.max_attempts + 1):
+        for attempt in range(offset + 1, offset + self.max_attempts + 1):
             self.progress(f"{rule_id} ({category.value}) attempt {attempt}")
             data = self.ask("translate", rule_id, attempt, system, prompt, schema)
             if data is None:
@@ -331,8 +343,38 @@ class _Session:
         rejected = {f"rejected/{rule_id}/{path}": text for path, text in last_files.items()}
         return RuleOutcome(
             _advice(rule_id, classified, source, last_validation), classified.text,
-            rejected_files=rejected,
+            rejected_files=rejected, classified=classified,
         )  # fmt: skip
+
+    # --- core rules ------------------------------------------------------------------------
+
+    def retry_core(self, outcomes: list[RuleOutcome], rounds: int) -> dict[str, Any]:
+        """Fresh translations for the rules of lost core families; the final assessment."""
+        tries: dict[str, list[str]] = {}
+        for _ in range(rounds):
+            gone = set(core.lost(core.assess([o.rule for o in outcomes])))
+            if not gone:
+                break
+            for i, outcome in enumerate(outcomes):
+                rule, classified = outcome.rule, outcome.classified
+                if (
+                    rule.is_enforced
+                    or classified is None
+                    or classified.category is RuleCategory.VAGUE
+                    or rule.validation.status is ValidationStatus.NOT_ATTEMPTED
+                    or not gone & set(core.families_of(rule.cwe))
+                ):
+                    continue
+                self.progress(f"{rule.id} core rule lost, fresh translation")
+                again = self.translate(rule.id, classified, rule.source, rule.validation.attempts)
+                tries.setdefault(rule.id, []).append(
+                    "enforced"
+                    if again.rule.is_enforced
+                    else (again.rule.validation.message or "failed")
+                )
+                outcomes[i] = again
+        report = core.assess([o.rule for o in outcomes])
+        return {"families": report, "lost": core.lost(report), "retries": tries}
 
     def _check_action(self, rule_id: str, answer: BaseModel, attempt: int) -> _Built:
         assert isinstance(answer, ActionTranslation)  # noqa: S101  # dispatch invariant
@@ -767,6 +809,7 @@ def compile_files(
     *,
     project_root: Path,
     max_attempts: int = DEFAULT_MAX_ATTEMPTS,
+    core_retries: int = 1,
     keyword_filter: bool = True,
     progress: Callable[[str], None] = lambda _: None,
     now: datetime | None = None,
@@ -811,6 +854,7 @@ def compile_files(
                     file=relative, line=item.source_line, text=by_line[item.source_line].text
                 )
                 outcomes.append(session.translate(rule_id, item, source))
+        assessed = session.retry_core(outcomes, core_retries)
         covered = session.cover_must_catch(outcomes)
         decided = session.cover_must_decide(outcomes)
         log = session.log
@@ -822,7 +866,9 @@ def compile_files(
         ),
         rules=[o.rule for o in outcomes],
     )
-    return CompileResult(ruleset, outcomes, dropped, not_security, log, left_out, covered, decided)
+    return CompileResult(
+        ruleset, outcomes, dropped, not_security, log, left_out, covered, decided, assessed
+    )
 
 
 def write_package(result: CompileResult, out_dir: Path) -> None:
@@ -886,6 +932,18 @@ def render_report(result: CompileResult) -> str:
     for category in RuleCategory:
         rules = by_category.get(category.value, [])
         lines.append(f"| {category.value} | {len(rules)} | {sum(r.is_enforced for r in rules)} |")
+    if result.core:
+        gone = result.core["lost"]
+        lines += [
+            "",
+            "## Core rules",
+            "",
+            f"**Lost core families: {', '.join(gone)}.** Do not freeze this package."
+            if gone
+            else "Every core family the text names is enforced.",
+            "",
+            *core.render(result.core["families"], result.core["retries"]),
+        ]
     lines += ["", "## Rules", ""]
     for outcome in result.outcomes:
         rule = outcome.rule
