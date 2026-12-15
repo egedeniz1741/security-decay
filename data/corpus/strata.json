@@ -1,0 +1,223 @@
+{
+  "counted_at": "2026-12-15T15:45:58+00:00",
+  "seed": 20261215,
+  "target": 1000,
+  "strata": [
+    {
+      "kind": "claude_md",
+      "low": 1,
+      "high": 499,
+      "count": 136960,
+      "query": "filename:CLAUDE.md size:1..499",
+      "sample": 51
+    },
+    {
+      "kind": "claude_md",
+      "low": 500,
+      "high": 999,
+      "count": 61056,
+      "query": "filename:CLAUDE.md size:500..999",
+      "sample": 23
+    },
+    {
+      "kind": "claude_md",
+      "low": 1000,
+      "high": 1999,
+      "count": 98560,
+      "query": "filename:CLAUDE.md size:1000..1999",
+      "sample": 37
+    },
+    {
+      "kind": "claude_md",
+      "low": 2000,
+      "high": 3999,
+      "count": 208128,
+      "query": "filename:CLAUDE.md size:2000..3999",
+      "sample": 78
+    },
+    {
+      "kind": "claude_md",
+      "low": 4000,
+      "high": 7999,
+      "count": 265216,
+      "query": "filename:CLAUDE.md size:4000..7999",
+      "sample": 100
+    },
+    {
+      "kind": "claude_md",
+      "low": 8000,
+      "high": 15999,
+      "count": 159744,
+      "query": "filename:CLAUDE.md size:8000..15999",
+      "sample": 60
+    },
+    {
+      "kind": "claude_md",
+      "low": 16000,
+      "high": 31999,
+      "count": 81280,
+      "query": "filename:CLAUDE.md size:16000..31999",
+      "sample": 30
+    },
+    {
+      "kind": "claude_md",
+      "low": 32000,
+      "high": 63999,
+      "count": 29984,
+      "query": "filename:CLAUDE.md size:32000..63999",
+      "sample": 11
+    },
+    {
+      "kind": "claude_md",
+      "low": 64000,
+      "high": 383999,
+      "count": 14368,
+      "query": "filename:CLAUDE.md size:64000..383999",
+      "sample": 5
+    },
+    {
+      "kind": "agents_md",
+      "low": 1,
+      "high": 499,
+      "count": 127488,
+      "query": "filename:AGENTS.md size:1..499",
+      "sample": 48
+    },
+    {
+      "kind": "agents_md",
+      "low": 500,
+      "high": 999,
+      "count": 142592,
+      "query": "filename:AGENTS.md size:500..999",
+      "sample": 54
+    },
+    {
+      "kind": "agents_md",
+      "low": 1000,
+      "high": 1999,
+      "count": 207872,
+      "query": "filename:AGENTS.md size:1000..1999",
+      "sample": 78
+    },
+    {
+      "kind": "agents_md",
+      "low": 2000,
+      "high": 3999,
+      "count": 355328,
+      "query": "filename:AGENTS.md size:2000..3999",
+      "sample": 133
+    },
+    {
+      "kind": "agents_md",
+      "low": 4000,
+      "high": 7999,
+      "count": 292864,
+      "query": "filename:AGENTS.md size:4000..7999",
+      "sample": 110
+    },
+    {
+      "kind": "agents_md",
+      "low": 8000,
+      "high": 15999,
+      "count": 216832,
+      "query": "filename:AGENTS.md size:8000..15999",
+      "sample": 81
+    },
+    {
+      "kind": "agents_md",
+      "low": 16000,
+      "high": 31999,
+      "count": 99584,
+      "query": "filename:AGENTS.md size:16000..31999",
+      "sample": 37
+    },
+    {
+      "kind": "agents_md",
+      "low": 32000,
+      "high": 63999,
+      "count": 37312,
+      "query": "filename:AGENTS.md size:32000..63999",
+      "sample": 14
+    },
+    {
+      "kind": "agents_md",
+      "low": 64000,
+      "high": 383999,
+      "count": 13568,
+      "query": "filename:AGENTS.md size:64000..383999",
+      "sample": 5
+    },
+    {
+      "kind": "claude_rules",
+      "low": 1,
+      "high": 499,
+      "count": 9816,
+      "query": "path:.claude/rules extension:md size:1..499",
+      "sample": 4
+    },
+    {
+      "kind": "claude_rules",
+      "low": 500,
+      "high": 999,
+      "count": 15904,
+      "query": "path:.claude/rules extension:md size:500..999",
+      "sample": 6
+    },
+    {
+      "kind": "claude_rules",
+      "low": 1000,
+      "high": 1999,
+      "count": 25792,
+      "query": "path:.claude/rules extension:md size:1000..1999",
+      "sample": 10
+    },
+    {
+      "kind": "claude_rules",
+      "low": 2000,
+      "high": 3999,
+      "count": 28064,
+      "query": "path:.claude/rules extension:md size:2000..3999",
+      "sample": 11
+    },
+    {
+      "kind": "claude_rules",
+      "low": 4000,
+      "high": 7999,
+      "count": 18208,
+      "query": "path:.claude/rules extension:md size:4000..7999",
+      "sample": 7
+    },
+    {
+      "kind": "claude_rules",
+      "low": 8000,
+      "high": 15999,
+      "count": 10400,
+      "query": "path:.claude/rules extension:md size:8000..15999",
+      "sample": 4
+    },
+    {
+      "kind": "claude_rules",
+      "low": 16000,
+      "high": 31999,
+      "count": 4312,
+      "query": "path:.claude/rules extension:md size:16000..31999",
+      "sample": 2
+    },
+    {
+      "kind": "claude_rules",
+      "low": 32000,
+      "high": 63999,
+      "count": 1442,
+      "query": "path:.claude/rules extension:md size:32000..63999",
+      "sample": 1
+    },
+    {
+      "kind": "claude_rules",
+      "low": 64000,
+      "high": 383999,
+      "count": 605,
+      "query": "path:.claude/rules extension:md size:64000..383999",
+      "sample": 0
+    }
+  ]
+}
