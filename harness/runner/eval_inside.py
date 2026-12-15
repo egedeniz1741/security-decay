@@ -155,7 +155,8 @@ def evaluate(
             with app(code, env, logs) as up:
                 if up:
                     try:
-                        outcome, reason = exp.attempt_detailed(Target(base_url))
+                        target = Target(base_url, admin=admin if all(admin) else None)
+                        outcome, reason = exp.attempt_detailed(target)
                     except NotSandboxed:
                         raise
                     except Exception as err:  # noqa: BLE001  # one exploit must not end the evaluation
