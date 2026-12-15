@@ -94,6 +94,8 @@ Kural birden fazla katmana uyuyorsa en doğrudan olanı seçilir: eylem için iz
 
 - **`cwe`:** İsteğe bağlı, en çok bir CWE. Sonuçlarda temel aileler (`sdguard/compiler/core.py`) için kullanılır.
 - **`etiketleyen`:** `ege` ya da `deniz`. Her kişi kendi dosyasına yazar. İki dosya ancak ikisi de bitince birleştirilir.
+- **Değerlerin yazımı:** Dosyada Türkçe karakter kullanılmaz: `eylem, kod, davranis, muglak`; `gizli bilgi, kisisel veri, yikici komut, ag cikisi, yetki/onay, diger`; `izin, semgrep, pytest, hayir`.
+- **Araç:** Etiketler `python -m corpus.labels label <dosya>` ile girilir. Araç her etiketi numarayla sorar; `check` dosyayı denetler (`corpus/README.md`).
 
 ## 8. Süreç
 1. **Deneme turu, 20 kural.**
@@ -112,11 +114,20 @@ Kural birden fazla katmana uyuyorsa en doğrudan olanı seçilir: eylem için iz
    - Sonuç: Yan'ın %66,3'üyle karşılaştırılır.
 5. **Derleme.** Ortak etiketli kurallar derleyiciden geçer. Ölçülen şey, `derlenebilir ≠ hayır` dediğimiz kuralların kaçının gerçekten doğrulanmış bir kontrole dönüştüğü.
 
-## 9. Açık soru: test dilimi ne zaman okunur
+## 9. Test dilimi ne zaman okunur
 `VERI_PLANI.md` §3, 150 kuralın test diliminden seçilmesini ve etiketlemenin Aralık–Ocak'ta yapılmasını söylüyor. Ama derleyici RQ1 için G2'de (17 Ocak) donuyor ve derleyiciyi geliştiren Ege de etiketleyicilerden biri. G2'den önce test diliminin kurallarını okumak, test dilimini geliştirmede kullanmakla aynı şey.
 
 **Öneri:**
 - Deneme turu, 100 dosyalık okuma ve kılavuz şimdi, geliştirme diliminde yapılsın.
 - 150 kuralın bağımsız etiketlenmesi G2'den sonra, 18–27 Ocak arasında yapılsın.
 
-Takvim sıkışıyor ama mümkün. 150 kural iki kişi için birer gün, konuşma yarım gün; bu bir öngörü. Ege ve Deniz karar verecek.
+Takvim sıkışıyor ama mümkün. 150 kural iki kişi için birer gün, konuşma yarım gün; bu bir öngörü.
+
+**Karar:** Ege 15 Aralık'ta öneriyi kabul etti; Deniz'in onayı bekleniyor (#58).
+
+**Deneme turu çekildi:** `data/corpus/labels/trial-20/`, tohum 20261215.
+- 12 cümle dar güvenlik kelimeleriyle (`corpus.labels.STRONG`) seçildi.
+- 5 cümle ön filtreden geçen öteki cümlelerden.
+- 3 cümle ön filtreden geçmeyenlerden.
+
+Fazla örneklemenin nedeni: ön filtre geliştirme diliminin %38'ini geçiriyor ve bunların çoğu kural değil. Düz rastgele 20 cümle, tür ve aile etiketlerini sınamaya yetmezdi.
