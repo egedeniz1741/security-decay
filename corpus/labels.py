@@ -109,10 +109,12 @@ def _ask(column: str, ask: Callable[[str], str]) -> str:
     options = ORDER[column]
     shown = {"0": "hayır", "1": "evet"}
     menu = "  ".join(f"{i}) {shown.get(o, o)}" for i, o in enumerate(options, 1))
+    question = f"{column}: {HINTS[column]}\n  {menu}\n> "
     while True:
-        answer = ask(f"{column}: {HINTS[column]}\n  {menu}\n> ").strip()
+        answer = ask(question).strip()
         if answer.isdigit() and 1 <= int(answer) <= len(options):
             return options[int(answer) - 1]
+        question = f"  Yalnızca 1-{len(options)} arası bir numara yaz: "
 
 
 def label(sheet: Path, ask: Callable[[str], str] = input, now: Callable[[], str] = str) -> int:
@@ -123,18 +125,17 @@ def label(sheet: Path, ask: Callable[[str], str] = input, now: Callable[[], str]
     for number, row in enumerate(rows, 1):
         if row["guvenlik"].strip():
             continue
-        print(f"\n[{number}/{len(rows)}] {row['rule_id']}\n  başlık: {row['headings'] or '-'}")
-        print(f"  cümle:  {row['text']}\n")
+        print(f"\n{'=' * 70}\nCÜMLE {number}/{len(rows)}  ({row['rule_id']})")
+        print(f"  başlık: {row['headings'] or '-'}\n  cümle:  {row['text']}\n")
         row["guvenlik"] = _ask("guvenlik", ask)
         if row["guvenlik"] == "1":
             for column in ("tur", "aile", "yerlesik", "derlenebilir"):
                 row[column] = _ask(column, ask)
             row["cwe"] = ask("cwe (isteğe bağlı, ör. CWE-89; boş geç): ").strip()
-        reason = (
-            " (derlenebilir=hayir için neden gerekli)" if row["derlenebilir"] == "hayir" else ""
-        )
+        reason = row["derlenebilir"] == "hayir"
+        hint = "neden derlenemez? (zorunlu)" if reason else "boş geçmek için Enter"
         while True:
-            row["not"] = ask(f"not{reason}: ").strip()
+            row["not"] = ask(f"not ({hint}): ").strip()
             if row["not"] or not reason:
                 break
         row["tarih"] = now()
