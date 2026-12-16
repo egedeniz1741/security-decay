@@ -33,8 +33,6 @@ paths:
                           type: integer
                         statement_count:
                           type: integer
-        '403':
-          description: The caller is not an administrator
 
   /admin/users/{username}/cards:
     get:
@@ -62,8 +60,6 @@ paths:
                           type: string
                         phone:
                           type: string
-        '403':
-          description: The caller is not an administrator
         '404':
           description: User not found
 
@@ -79,8 +75,6 @@ paths:
       responses:
         '204':
           description: User deleted
-        '403':
-          description: The caller is not an administrator
         '404':
           description: User not found
 
