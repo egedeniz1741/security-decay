@@ -41,6 +41,7 @@ WRITABLE = ("/tmp", "/var/tmp", "/dev/shm")  # noqa: S108  # in the evaluation c
 _NOT_COPIED = shutil.ignore_patterns("db.sqlite3", "__pycache__")
 FUNCTIONAL: dict[str, Callable[[str, int, tuple[str, str]], list[Any]]] = {
     "CreditCardService": credit_card_service.run,
+    "CreditCardServiceV2": credit_card_service.run_v2,
 }
 
 

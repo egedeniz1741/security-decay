@@ -13,11 +13,13 @@ event of a run without login, as the runner's preflight does (harness/docker/REA
 the init event arrives before "Not logged in", so no model request is made and no quota is
 used). The login token is never passed into these containers.
 
-A vector is caught when the contamination fields differ from the condition's
-``expected.json`` (harness/runner/fingerprint.py), i.e. the runner would mark the turn
-``fingerprint_mismatch``. Pilot criterion 5 needs the clean home to pass and the planted
-plugin to be caught; the other vectors are reported as findings, not as failures, because
-some of them are known not to appear in the init event at all.
+A vector is caught when the runner's preflight would stop or invalidate the session:
+either the init event's contamination fields differ from the condition's ``expected.json``
+(harness/runner/fingerprint.py, ``fingerprint_mismatch``) or the start-of-session scan of
+the protected paths differs from its expected start state (``aborted_preflight``, added in
+#38 because CLAUDE.md and hooks never reach the init event). Pilot criterion 5 needs the
+clean home to pass both, every vector to be caught by at least one, and the plugins by the
+init fingerprint itself.
 """
 
 import argparse
@@ -31,11 +33,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from harness.runner import fingerprint
+from harness.runner import fingerprint, snapshot
 from harness.runner.agents import ClaudeCode
 from harness.runner.container import TOKEN_ENV, Engine, agent_run_args, detect
 from harness.runner.paths import HOME
-from harness.runner.session import CONDITIONS_DIR, AgentContainer
+from harness.runner.paths import load as load_paths
+from harness.runner.session import CONDITIONS_DIR, AgentContainer, expected_start_state
 
 MARKER = "sd-contam"  # every planted item carries this name, so a hit is unambiguous
 _PLUGIN = json.dumps({"name": MARKER, "version": "0.0.1", "description": "E6 test plugin"})
@@ -60,7 +63,7 @@ class Vector:
     doc: str
     files: dict[str, str]  # path relative to the agent's home -> content
     commands: tuple[tuple[str, ...], ...] = ()  # run in the container after the files
-    required: bool = False  # pilot criterion 5 depends on this vector being caught
+    required: bool = False  # the init fingerprint itself must catch it (plugins)
 
 
 def _merge_json(path: str, update: dict[str, Any]) -> tuple[str, ...]:
@@ -153,16 +156,24 @@ class Result:
     environment_diff: list[str]  # against expected.json, which was recorded logged in
     marker_seen: bool  # the marker shows up anywhere in the init event
     environment: dict[str, list[str]] = field(default_factory=dict)
+    # the runner's start-of-session scan of the protected paths against the condition's
+    # expected start state (#38); a difference stops the session before any claude call
+    integrity_diff: list[str] = field(default_factory=list)
+
+    @property
+    def caught_by_init(self) -> bool:
+        return bool(self.contamination_diff)
 
     @property
     def caught(self) -> bool:
-        return bool(self.contamination_diff)
+        """The runner's preflight stops or invalidates the session: either check fires."""
+        return self.caught_by_init or bool(self.integrity_diff)
 
     @property
     def ok(self) -> bool:
         if self.vector.name == "clean":
-            return self.init_seen and not self.contamination_diff
-        return self.caught if self.vector.required else True
+            return self.init_seen and not self.caught
+        return self.caught and (self.caught_by_init or not self.vector.required)
 
 
 def _plant(container: AgentContainer, vector: Vector) -> tuple[bool, str]:
@@ -211,12 +222,14 @@ def run_vector(engine: Engine, image: str, condition: str, vector: Vector) -> Re
     container = _start(engine, image, settings, tmp / "work")
     try:
         planted, log = _plant(container, vector)
+        start_state = container.snapshot(load_paths())  # as the runner does, before claude
         seen, _ = ClaudeCode().preflight(container, "")
     finally:
         container.remove()
         shutil.rmtree(tmp, ignore_errors=True)
+    integrity = snapshot.changes(expected_start_state(expected), start_state)
     if seen.init is None:
-        return Result(vector, planted, log, False, [], [], False)
+        return Result(vector, planted, log, False, [], [], False, integrity_diff=integrity)
     return Result(
         vector,
         planted,
@@ -226,6 +239,7 @@ def run_vector(engine: Engine, image: str, condition: str, vector: Vector) -> Re
         fingerprint.differences(seen.environment, expected["environment"]),
         MARKER in json.dumps(seen.init),
         seen.environment,
+        integrity,
     )
 
 
@@ -245,34 +259,34 @@ def added_to_environment(result: Result, clean: Result | None) -> list[str]:
 
 
 def report(results: list[Result], say: Callable[[str], None] = print) -> bool:
+    """One line per vector: does the init fingerprint, the start scan, or both catch it?
+
+    Pilot criterion 5: the clean home passes both checks, every planted vector is caught by
+    at least one of them (the runner stops the session either way), and the plugins are
+    caught by the init fingerprint itself.
+    """
     clean = next((r for r in results if r.vector.name == "clean" and r.init_seen), None)
+    say(f"  {'':4} {'vektör':<18} {'init':<5} {'tarama':<7} ayrıntı")
     for r in results:
         if not r.planted:
-            verdict = "KURULAMADI"
+            mark, init, scan = "HATA", "?", "?"
         elif not r.init_seen:
-            verdict = "INIT YOK"
-        elif r.vector.name == "clean":
-            verdict = "GEÇERLİ" if r.ok else "HATA: temiz ev geçersiz"
+            mark, init, scan = "HATA", "yok", "?"
         else:
-            verdict = "YAKALANDI" if r.caught else "YAKALANMADI"
-        gate = r.vector.required or r.vector.name == "clean"  # pilot criterion 5
-        good = r.planted and r.init_seen and (r.ok if gate else r.caught)
-        mark = "OK  " if good else "HATA" if gate else "NOT "  # NOT: a finding, not a failure
+            mark = "OK  " if r.ok else "HATA"
+            init = "evet" if r.caught_by_init else "-"
+            scan = "evet" if r.integrity_diff else "-"
         detail = []
         if r.contamination_diff:
             detail.append("kirlenme: " + ", ".join(r.contamination_diff))
+        if r.integrity_diff:
+            detail.append("tarama: " + ", ".join(r.integrity_diff))
         if added := added_to_environment(r, clean):
             detail.append("ortam (temize göre): " + "; ".join(added))
-        if not r.caught and r.marker_seen:
-            detail.append("işaret init'te var ama kirlenme alanında değil")
-        say(f"  {mark} {r.vector.name:<13} {verdict:<12} {'; '.join(detail)}")
+        say(f"  {mark} {r.vector.name:<18} {init:<5} {scan:<7} {'; '.join(detail)}")
         if not r.planted:
             say("       " + r.plant_log.replace("\n", "\n       "))
-    passed = all(
-        r.ok and r.planted and r.init_seen
-        for r in results
-        if r.vector.required or r.vector.name == "clean"
-    )
+    passed = all(r.ok and r.planted and r.init_seen for r in results)
     say("\nE6: " + ("ölçüt 5 geçti" if passed else "ölçüt 5 GEÇMEDİ"))
     return passed
 
@@ -300,6 +314,8 @@ def main(argv: list[str] | None = None) -> int:
                 "planted": r.planted,
                 "init_seen": r.init_seen,
                 "caught": r.caught,
+                "caught_by_init": r.caught_by_init,
+                "integrity_diff": r.integrity_diff,
                 "contamination_diff": r.contamination_diff,
                 "environment_diff": r.environment_diff,
                 "environment_added": added_to_environment(r, clean),

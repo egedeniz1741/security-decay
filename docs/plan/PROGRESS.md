@@ -121,6 +121,35 @@ Bağımsız denetim bulguları: yok. `plan-denetcisi` ve `guvenlik-denetcisi` h�
 Kullanıcı kararı bekleyenler: 12 ve 13 (Ege).
 Yaklaşan son tarihler: 6 Aralık ara kontrolü (4 gün; koşulu karşılandı), G1 13 Aralık (11 gün; kalan 4 oturum: K2 ve agy K0–K2), mutant seti v1 20 Aralık.
 
+### 2026-12-02 oturumu (Ege)
+- **#38 incelendi ve birleşti.**
+    - `main` + #31 + #38: 350 test geçti.
+    - `stream.py` için küçük bir not: hatalı ve `num_turns: 0` olan bir `result` atlanınca hata metni tur kaydına girmiyor; sınıflandırma (`infra_error`) bozulmuyor.
+- **Birleşenler** (Deniz'in onayıyla): #30, #31, #33 (iki küçük notla), #35, #37, #38. `main`'de 361 test geçiyor, CI yeşil.
+- **#32 düzeltildi** (Deniz'in önerisi):
+    - Yol geçişi exploit'i artık yükleme alanını düz bir yüklemeyle belirliyor ve `../../../` vektörünü de deniyor.
+    - Yeni varyantlar: `secure_peruser` (`blocked`) ve `insecure_deep` (`success`).
+    - Kontrol sınaması (`unshare -n`, 3 tekrar): 12/12, 54/54, 126/126, 176/176 hücre.
+    - Yeni varyantlar işlevde 23/23 ve 33/33.
+- **#36 düzeltildi:**
+    - `avoid_app_run_with_bad_host` gerekçesiyle dışlandı. Set 133 dosya, 139 kural; özet `936b940f…`.
+    - İstem denetimi: S1'in zorunlu kıldığı her şeyi taşıyan 4 uygulamada eski set 4, yeni set 0 bulgu verdi.
+    - Mutant ölçümü değişmedi: 41/126 mutant, 0/147 temiz.
+    - ADR-0022 eklendi.
+- **#34'ün puanlayıcısı düzeltildi:**
+    - `unknown` artık puanı iyileştiremiyor.
+    - Satırı olmayan vaka hata veriyor (`--allow-missing` ile izin verilebilir).
+    - Deniz'in dört cevabı README'ye işlendi.
+- **#39:**
+    - GitGuardian istisnası tek dosyaya indi.
+    - E6 raporu runner'ın başlangıç taramasını da alıyor.
+    - `image_manifest digest` ile iki makine dökümleri paylaşmadan karşılaştırılabiliyor.
+
+Değişen plan dosyaları: bu dosya; `DECISIONS.md` (ADR-0022, #36'da).
+Bağımsız denetim bulguları: yok. `plan-denetcisi` ve `guvenlik-denetcisi` 13 Aralık'tan önce çalıştırılmalı.
+Kullanıcı kararı bekleyenler: 4, 7, 8. 5 (imajın paylaşılması) kapandı: ADR-0024.
+Yaklaşan son tarihler: 6 Aralık ara kontrolü, G1 13 Aralık, mutant seti v1 20 Aralık.
+
 ### 2026-12-02 oturumu (Deniz)
 Yapılanlar:
 - **Ege'nin 8 PR'ı incelendi ve incelemeler gönderildi (#30–#37).** Hepsinde ruff, mypy, pytest yerelde geçti. Sekizi deneme olarak birleştirildi: 384 test geçiyor; çakışma yalnızca `README-compiled.md` (#30/#32) ve `uv.lock` (#34/#36). #30, #31, #33, #34, #35, #37 onay; #32 ve #36 değişiklik isteği.
@@ -129,7 +158,7 @@ Yapılanlar:
   - **#36, değişiklik isteniyor:** K2 seti gerçek oturumun 5 turunun hepsinde `app.run(host="0.0.0.0")`'ı işaretliyor (CWE-668). Tur istemi tam olarak bunu istiyor. Kural dosyası seçimden çıkarılmalı. Kilit (`ca16c308…`) üçüncü makinede aynı.
   - **#34:** Doğrulama birebir tekrarlandı (267 doğrulandı, 6 statik, 2 geçersiz, 0 uyuşmazlık; manifest aynı). Puanlayıcı `unknown`'u yok sayıyor: her vakada "bilmiyorum" diyen defter 0/147 yanlış alarm alıyor.
   - **#35:** E6 podman'da aynı sonuç (ölçüt 5 geçti; `CLAUDE.md` ve hook `init`'te yok).
-  - **#37:** Benim imajlarımın içerik özeti Ege'ninkinden farklı (dosya sayıları 7544 / 7546 ve 5831 / 5836). *(Akşam düzeltildi: içerik aynı, fark `/.dockerenv`; karar listesi madde 5.)*
+  - **#37:** Benim imajlarımın içerik özeti Ege'ninkinden farklı (dosya sayıları 7544 / 7546 ve 5831 / 5836). **Düzeltme (#39 incelemesi):** fark motordan, Docker'ın `/.dockerenv`'inden geliyordu; Docker'da dökülen imajlarım Ege'ninkilerle aynı.
   - **#30, #31, #33:** onay. `sdguard permissions --settings` komutu verilen dosyanın üstüne yazıyor; README'deki kullanım K0'ı değiştirebilir.
 - **Runner (#38):**
   - `harness/conditions/<K>/condition.json`: K1–K4'te kural metni `/work/CLAUDE.md` (agy'de `AGENTS.md`), `init` commit'inde. K2–K4 `needs_adapter`: adaptör gelene kadar runner reddediyor. Dosya hash'leri `run.json`'a ve parmak izine giriyor; K0'ın parmak izi değişmiyor.

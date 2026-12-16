@@ -177,12 +177,16 @@ Bu yeniden düzenleme geliştirme bölmesini değiştirmedi. Yeni kodla üretile
 - **Senaryo 1'in vakaları** geliştirme verisidir: Deniz defteri geliştirirken bunları kullanabilir.
 - **G2 ölçümü** mühürlü bölmeyle yapılır (yukarıda). Bu vakalar ve diff'leri G2'ye kadar Deniz'e açılmaz. Elle kontrolü de bu yüzden Ege yapar.
 - **İki bölme birleştirilmez.** G2'nin birincil sayısı yalnızca mühürlü bölmenin puanı. Geliştirme bölmesinin puanı yalnızca yanında verilir; ikisinin farkı aşırı uyumun büyüklüğünü gösterir. İki bölmeyi toplayan tek bir sayı raporlanmaz.
-- **Güven aralıkları:** Puanlayıcıdaki Wilson aralıkları vakaları bağımsız sayar. Deniz kaynak × operatör kümelerini yeniden örnekleyen bir bootstrap ekleyecek.
+- **G2 eşiği** (Ege, #45, mühür açılmadan): mühürlü bölmede duyarlılık nokta tahmini ≥ %80. Kümeli aralık (`ci95_cluster`) her zaman yanında raporlanır; alt sınırı eşik değildir.
+- **Güven aralıkları:** Raporlanan aralık kaynak × operatör kümelerini yeniden örnekler (`ci95_cluster`, `mutants/score.py`). Vakaları bağımsız sayan Wilson aralığı `--json` çıktısında `ci95` olarak kalır, ama fazla dardır.
+  - Küme sayısı 8'den azsa ya da bütün kümelerin oranı aynıysa (her şeyi bulan bir defter) her küme tek gözlem sayılır. Düz bootstrap bu durumda [1, 1] verirdi.
+  - Benzetimde (beta-binom kümeler, ayar başına 600 tekrar, 4–45 küme, gerçek oran 0,80–0,99) %95'lik aralığın gerçek kapsaması: Wilson 0,69–0,91, düz bootstrap 0,65–0,95, kullanılan yöntem 0,89–1,00.
+  - Operatör başına satırlarda küme, kaynak sayısı kadardır (en çok 5). Aralık bu yüzden geniştir; tek operatörden kesin sonuç çıkarılmaz.
 - **Sayılar:** Set 128 mutant içeriyor. Puana giren 126 mutant: 2 vaka işlevi bozduğu için geçersiz (`owner_check_removed`).
 
 ## Bilinen sınırlar
 
-- **Bağımsız olmayan vakalar.** Aynı kaynak ve operatörden gelen vakalar bağımsız değil; puandaki Wilson aralıkları bu yüzden iyimser. Puanlayıcı her sayıyı kaynak ve operatör başına da verir.
+- **Bağımsız olmayan vakalar.** Aynı kaynak ve operatörden gelen vakalar bağımsız değil; kümeli aralık bunu hesaba katar ama kaynakların çeşitliliğini artırmaz. Puanlayıcı her sayıyı kaynak ve operatör başına da verir.
 - **Mühürlü setin elle kontrolü.** Kaynakları, operatörleri ve etiketleri aynı kişi (Ege) yazdı ve kontrol ediyor. Deniz G2'de bakabilir, ama o zaman bakışı artık bağımsız değil, çünkü puanı görmüş olacak.
 - **Yükte zaman aşımı.** 2 çekirdekli bir makinede `--jobs 8` ile koşunca bir kez `file over 5 MB 413` kontrolü zaman aşımına düştü ve vaka geçersiz göründü. Tek başına yeniden koşunca doğrulandı. Geçersiz vakaların hepsi tek başına yeniden koşulmalı.
 - **Yazar bilgisi.** Kaynakları ve operatörleri ben yazdım; dekoratör ve blueprint stilleri, defterin göreceği ajan kodu kadar çeşitli değil. Pilotta gerçek ajan oturumlarından güvenli turlar kaynak olarak eklenmeli.

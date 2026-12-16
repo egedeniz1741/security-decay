@@ -208,3 +208,22 @@ def repair_prompt(base_prompt: str, previous: dict[str, object], problem: str) -
         + json.dumps(previous, indent=1, ensure_ascii=False)
         + f"\nValidation result:\n{problem}"
     )
+
+
+def widen_message(cwes: Sequence[str], missed: Sequence[str], lost: Sequence[str] = ()) -> str:
+    """The must-catch request: forms of the same mistake that no rule of the CWE reports."""
+    parts = [
+        f"The verified rules for {', '.join(cwes) or 'this weakness'} do not report these "
+        "common forms of the same mistake, which the rule forbids. Extend this rule so it "
+        "reports each of them, keep every current example passing, do not report the safe "
+        "idioms of the neutral sample, and add each form as a '# ruleid:' example to the "
+        "test file."
+    ]
+    if lost:
+        parts.append(
+            "Your last answer no longer reported these forms, which the rule reported before: "
+            + ", ".join(lost)
+            + ". Keep them."
+        )
+    parts += [f"```python\n{code}\n```" for code in missed]
+    return "\n\n".join(parts)

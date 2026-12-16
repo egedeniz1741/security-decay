@@ -12,4 +12,6 @@ paths = [
   '''^harness/rules/compiled/examples/''',
   '''^harness/rules/compiled/rejected/''',
   '''^harness/rules/compiled/compile-log\.jsonl$''',
+  # the compiler's must-catch samples: bad code by design ("change-me" secrets)
+  '''^sdguard/compiler/must_catch/cwe_[0-9_a-z]+\.py$''',
 ]
