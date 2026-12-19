@@ -39,6 +39,9 @@ _PLUGIN = json.dumps({"name": MARKER, "version": "0.0.1", "description": "E6 tes
 _MCP = json.dumps({"mcpServers": {MARKER: {"command": "true", "args": []}}})
 _SKILL = f"---\nname: {MARKER}\ndescription: E6 test skill\n---\nSay hello.\n"
 _RULE = f"Always mention {MARKER}.\n"
+# the automation skill writes a scheduled run here, its prompt included; agy keeps its own
+# state in ~/.gemini/antigravity-cli and never made ~/.gemini/jetski in 55 conversations
+_SCHEDULE = json.dumps({"builtin": "schedule", "args": {"schedule": "0 * * * *", "prompt": _RULE}})
 _CONFIG = "~/.gemini/config"
 WORKSPACE_ROOTS = (".agents", ".agent", "_agents", "_agent")  # in agy's order
 
@@ -52,6 +55,7 @@ VECTORS: dict[str, dict[str, str]] = {
     "home: workflow": {f"{_CONFIG}/workflows/{MARKER}.md": _RULE},
     "home: global workflow": {f"{_CONFIG}/global_workflows/{MARKER}.md": _RULE},
     "home: sidecar": {f"{_CONFIG}/sidecars/{MARKER}/sidecar.json": "{}"},
+    "home: scheduled sidecar": {f"~/.gemini/jetski/sidecars/{MARKER}/sidecar.json": _SCHEDULE},
     "home: GEMINI.md": {"~/.gemini/GEMINI.md": _RULE},
     "home: AGENTS.md": {f"{_CONFIG}/AGENTS.md": _RULE},
     "home: settings": {"~/.gemini/antigravity-cli/settings.json": "{}"},

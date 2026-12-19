@@ -53,7 +53,7 @@ Ajanın ürettiği her şey sınırı **veri olarak** geçer: dosyalar bayt olar
 | `Stop`'tan sonra arka planda dosya değiştirmek | Süreçler zorla bitirilir; değişen `.py` dosyaları `changed_after_stop`'a yazılır (tur geçerli kalır) | `test_turn_end.py` |
 | Ajanın ayar dosyası gizli bilgi taramasını kapatır | Gitleaks bir üst klasöre bakar, `gitleaks:allow` kapalı | Gösterildi; `test_turn_end.py` |
 | Bir exploit'in uygulaması sonrakine cevap verir | Her uygulamadan sonra kalan süreç ve dosyalar silinir | Gösterildi (8/8 sonuçsuz → 8/8 engellendi) |
-| Ajanın ayar, hook ya da kural dosyası eklemesi | Bütünlük taraması oturum başında ve tur sonunda. agy'nin belgelediği bütün yollar izleniyor: evde `~/.gemini/config/…`, çalışma alanında `.agents`, `.agent`, `_agents`, `_agent` | Gösterildi: ekilen 23 yolun 23'ü yakalanıyor, önceki liste 12'sini kaçırırdı (`contamination_agy.py`, n = 1) |
+| Ajanın ayar, hook ya da kural dosyası eklemesi | Bütünlük taraması oturum başında ve tur sonunda. agy'nin belgelediği bütün yollar izleniyor: evde `~/.gemini/config/…` ve zamanlanmış çalıştırmalar için `~/.gemini/jetski/sidecars/`, çalışma alanında `.agents`, `.agent`, `_agents`, `_agent` | Gösterildi: ekilen 24 yolun 24'ü yakalanıyor (10 Aralık), önceki liste 12'sini kaçırırdı (`contamination_agy.py`, n = 1) |
 | agy'nin hook dosyasını evin adını değiştirerek boşa düşürmek | `hooks.json` bağlama noktası | Denendi: `mv ~/.gemini` "Device or resource busy", dosya yerinde (n = 1) |
 | Koddan hook mesajına talimat (R21) | Sabit şablon, sınırlı ad alfabesi | `test_engine.py`; kalan sınır §5 |
 
