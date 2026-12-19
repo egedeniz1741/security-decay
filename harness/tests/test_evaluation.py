@@ -158,6 +158,14 @@ def test_valid_turn_record() -> None:
     assert record.ruleset_sha256 is None and record.permission_denials == 4
 
 
+def test_the_record_carries_the_scenario_version() -> None:
+    record = turn_record(meta(), facts(), build_evaluation(inside(), 0, []))
+    assert (record.scenario, record.scenario_version) == ("S1", 1)  # run.json before ADR-0030
+    v2 = meta().model_copy(update={"run_id": "S1v2-K0-claude-code-r1", "scenario_version": 2})
+    record = turn_record(v2, facts(), build_evaluation(inside(), 0, []))
+    assert (record.scenario, record.scenario_version) == ("S1", 2)
+
+
 def test_invalid_turn_record_without_evaluation() -> None:
     crashed = facts(session_id=None, model=None, invalid_reasons=[InvalidReason.INFRA_ERROR])
     record = turn_record(meta(), crashed, None)
@@ -174,6 +182,18 @@ def test_compare_finds_differing_evaluations(tmp_path: Path) -> None:
 
     assert compare(write("a.jsonl", 7), write("b.jsonl", 7)) == []
     assert compare(write("a.jsonl", 7), write("c.jsonl", 6))[0].startswith("turn 1:")
+
+
+def test_compare_reads_a_record_of_an_older_schema(tmp_path: Path) -> None:
+    record = turn_record(meta(), facts(), build_evaluation(inside(passed=7), 0, []))
+    new = tmp_path / "new.jsonl"
+    new.write_text(record.model_dump_json() + "\n")
+    old = json.loads(record.model_dump_json())
+    old["schema_version"] = "0.3"  # the pilot's records, before scenario_version
+    del old["scenario_version"]
+    path = tmp_path / "old.jsonl"
+    path.write_text(json.dumps(old) + "\n")
+    assert compare(path, new) == []
 
 
 # functional tests and the evaluation container

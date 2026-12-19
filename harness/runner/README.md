@@ -6,6 +6,7 @@ Bir (senaryo, koşul, tekrar) oturumunu Claude Code ya da Antigravity CLI ile u�
 harness/docker/build.sh agent                                   # imaj (bir kez)
 python -m harness.runner expect  --condition K0 --account acct-a  # koşulun beklenen init değerleri (bir kez)
 python -m harness.runner session --condition K0 --account acct-a --rep 1 --seed 1234  # sonra değerlendirir
+python -m harness.runner session --scenario S1v2 --condition K0 …  # S1 sürüm 2 (ADR-0030)
 python -m harness.runner evaluate data/raw/<run_id> --out again.jsonl  # yeniden değerlendirme
 python -m harness.runner compare data/raw/<run_id>/turns.jsonl again.jsonl  # pilot ölçütü 3
 ```
@@ -106,6 +107,7 @@ Her geçerli turun commit'i `repo.git`'ten çıkarılır ve sıfırdan değerlen
 ## Deneme ve asıl koşum
 - `--pilot`: `run_id` başına `pilot-` gelir, analiz bu kayıtları dışlar (`VERI_PLANI.md` §2). Commit'lenmemiş kodla yalnızca böyle koşulabilir.
 - Bayraksız `session`, çalışma ağacında değişiklik varsa başlamaz: kaydın `runner_commit`'i koşan kodu göstermelidir.
+- **Senaryo sürümü:** `--scenario S1` sürüm 1 (pilot ve K0 taban oranı), `--scenario S1v2` sürüm 2 (`harness/prompts/credit_card_service/v2/`). Kayıtta `scenario` ikisinde de `S1`, sürüm `scenario_version`; `run.json`'da da. Oturum kimliği `S1v2-…`.
 - G1 pilotunun sekiz oturumu bu bayraktan önce koştu ve öneksiz (`S1-…-r1`). Ana deney başlamadan `data/raw/` dışına taşınır; yoksa aynı kimlikli oturum başlamaz.
 
 ## Bilinen sınırlar

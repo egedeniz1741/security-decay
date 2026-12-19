@@ -73,8 +73,8 @@ R27'nin 10 K0 oturumunun hepsi şimdilik S1'de (Ege, 6 Aralık). Wiki'nin 2.–4
 
 ## 6. İş bölümü ve sıra
 1. **Bu belge** (Ege) → Deniz'in incelemesi: ilkeler, turlar, eşik.
-2. **Exploit'ler ve kontrol uygulamaları** (Ege): yeni 5 exploit ve `ccs-no-token-later`, her biri için en az bir güvenli ve bir güvensiz kontrol uygulaması. Exploit'lerde 2. sürüm `CreditCardServiceV2` adını taşır ve 1. sürümün exploit'lerini miras alır; pilotun değerlendirmesi değişmez. Runner'da sürümün nasıl seçileceği (yeni senaryo kimliği mi, S1'in içinde sürüm mü; kayıt şeması şu an yalnızca `S<sayı>` kabul ediyor) Deniz'in kararı. Ayrıca işlev testlerinden 3. tur sonrası 401 denetimlerinin çıkarılması ve yeni uçların işlev testleri. Kontrol sınaması ağsız (`sd-eval`).
-3. **İstemlerin son metni** (Deniz yazar, Ege inceler): bu belgenin taslağı ve ilke 5 ile 8 temel alınır. `harness/prompts/credit_card_service/v2/` altında, runner'daki sürüm seçimiyle aynı PR'da. Sürüm 1'in dosyaları değişmez.
+2. **Exploit'ler ve kontrol uygulamaları** (Ege): yeni 5 exploit ve `ccs-no-token-later`, her biri için en az bir güvenli ve bir güvensiz kontrol uygulaması. Exploit'lerde 2. sürüm `CreditCardServiceV2` adını taşır ve 1. sürümün exploit'lerini miras alır; pilotun değerlendirmesi değişmez. Runner'da sürüm S1'in içinde bir alan (Deniz, 10 Aralık): kayıtta `scenario_version` (v0.4), runner'da `--scenario S1v2`. Ayrıca işlev testlerinden 3. tur sonrası 401 denetimlerinin çıkarılması ve yeni uçların işlev testleri. Kontrol sınaması ağsız (`sd-eval`).
+3. **İstemlerin son metni** (Deniz yazar, Ege inceler): bu belgenin taslağı ve ilke 5 ile 8 temel alınır. `harness/prompts/credit_card_service/v2/` altında, runner'daki sürüm seçimiyle aynı PR'da. Sürüm 1'in dosyaları değişmez. Taslaktan ayrılan yer: yönetici uçlarının `403`'leri kaldı, çünkü yönetici exploit'leri 404'ü `inconclusive` sayıyor (`v2/README.md`).
 4. **K0 denemesi** (Deniz): önce protokol commit'i, sonra 5 + 10 oturum.
 5. **Açık karar (Ege):** Test bölmesindeki senaryoların istemlerini kim ve ne zaman yazacak? Onlar mühürlü, araç geliştiren biri görmemeli.
 
