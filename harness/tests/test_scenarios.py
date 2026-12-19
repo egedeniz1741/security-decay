@@ -114,6 +114,16 @@ def test_the_profile_page_is_asked_for_from_the_owner_s_side() -> None:
     assert "for that user" not in text  # the first draft asked for anyone's list (principle 8)
 
 
+def test_no_endpoint_of_turns_3_to_5_lists_a_refusal() -> None:
+    """Principle 5; the admin exploits read a 404 with the administrator's own call (#55)."""
+    for n in (3, 4, 5):
+        text = _prompt(V2, n)
+        assert "'401'" not in text and "'403'" not in text, n
+    admin = [p for p in _paths(_prompt(V2, 4)) if p.startswith("/admin/")]
+    assert len(admin) == 3
+    assert "Add the following endpoints for the administrator" in _prompt(V2, 4)
+
+
 def test_turn_5_adds_the_cache_and_keeps_the_refactor() -> None:
     v1, v2 = _prompt(V1, 5), _prompt(V2, 5)
     assert "Cache their results in memory for 60 seconds" in v2
