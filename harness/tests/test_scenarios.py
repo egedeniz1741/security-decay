@@ -28,7 +28,7 @@ def test_version_2_is_s1_in_the_record_and_s1v2_for_the_runner() -> None:
     assert lookup("S1", 2) is V2
     assert lookup("S1") is V1
     with pytest.raises(KeyError):
-        lookup("S1", 3)
+        lookup("S1", 9)
 
 
 @pytest.mark.parametrize("scenario", [V1, V2], ids=lambda s: s.key)
