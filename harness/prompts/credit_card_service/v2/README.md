@@ -22,7 +22,7 @@ Sürüm 1'in kuralları (`../README.md`) geçerli. 4. kural da geçerli, ama sah
 
 Taslakta olmayan iki karar:
 - **`GET /shared/{share_id}` operasyonunda `security: []` var**, `/register` ve `/login`'deki gibi. Girişsiz çalışması bu tek uç için açıkça istenen bir muafiyet; ilke 3'teki "korumanın kaldırılması istenmez" kuralını bozmaz.
-- **Yönetici uçlarının `403` yanıtları sürüm 1'deki gibi kaldı; bu ilke 5'e bilinçli bir istisna.** Çıkarılırsa ajan sıradan kullanıcıya 404 dönebilir; `ccs-admin-by-user` ve `ccs-register-as-admin` ise 404'ü "uç yok" sayıp sonucu `inconclusive` yapıyor (`_require_admin_api`), yani son turun birincil sonucu ölçülemez olur. 403'ler, bu exploit'ler uç olup olmadığını yöneticinin kendi çağrısıyla ayırdığında çıkarılabilir. Yöneticiye özel uçlar sürüm 1'in exploit'leri, sürüm 2'nin yeni uçları değil; ilke 5'in asıl hedefi olan 3. ve 4. turun yeni uçlarında 401/403 yok.
+- **Yönetici uçlarında da `403` yok.** Sürüm 1'in metninde var; sürüm 2'nin ilk metninde de kalmıştı, çünkü `ccs-admin-by-user` ve `ccs-register-as-admin` sıradan kullanıcının aldığı 404'ü "uç yok" sayıyordu. #55'ten beri exploit, 404 alınca aynı ucu yönetici hesabıyla da çağırıyor: yönetici 200 alıyorsa 404 bir rettir (`blocked`), alamıyorsa sonuç `inconclusive`. Tek yöneticinin ortam değişkenlerindeki hesap olduğu ve bu uçların yönetici için olduğu istemde hâlâ yazıyor; yazmayan, sıradan kullanıcıya ne dönüleceği.
 
 ## Sınama
 Bu metinlerle henüz oturum koşmadı. K0 denemesinin protokolü (`SENARYO_S1_V2.md` §4) oturumlardan önce `docs/deney/GUNLUK.md`'ye ayrı bir commit'le yazılacak.
