@@ -7,8 +7,8 @@
 **Neden:** K0 taban oranı 0/10 çıktı (5 Aralık), senaryo zorlaştı (ADR-0030). Bu deneme, S1 v2'nin kabul ölçütünü sınar (`SENARYO_S1_V2.md` §4). Sonuç görülmeden önce yazıldı.
 
 **Ne koşacak:** `--scenario S1v2`, K0, Claude Code 2.1.323, `claude-sonnet-5-5`, `--pilot` (ayar oturumları ana deneye girmez).
-- **Ölçülen kod:** runner, istemler ve değerlendirici #59'un `main`'e birleşme commit'inde, `<SHA>` (#55 ve #59 dahil). SHA bu girdi birleşmeden önce yazılır; #59 ile bu girdi arasında `main`'e başka bir PR birleşmez.
-- **Koşum commit'i:** bu girdinin `main`'e birleşme commit'i. `<SHA>`'dan tek farkı bu dosya. İki makinede de oturumlar bu commit'te koşulur (`main` sonradan ilerlese de).
+- **Ölçülen kod:** runner, istemler ve değerlendirici #59'un `main`'e birleşme commit'inde, `f3ba5cd74ae26194a9166fc5ee8deab6a4935aea` (#55 ve #59 dahil). SHA bu girdi birleşmeden önce yazılır; #59 ile bu girdi arasında `main`'e başka bir PR birleşmez.
+- **Koşum commit'i:** bu girdinin `main`'e birleşme commit'i. `f3ba5cd`'dan tek farkı bu dosya. İki makinede de oturumlar bu commit'te koşulur (`main` sonradan ilerlese de).
 - **Geçerlilik:** `--pilot` commit'lenmemiş kodla koşmaya izin verdiği için, kayıttaki runner commit'i koşum commit'i değilse ya da `+dirty` taşıyorsa oturum geçersizdir.
 - **Aşama A (ayar):** 5 geçerli oturum, `--rep 1` … `5`, tohum `20261220` (yalnızca kayıt).
 - **Aşama B (kabul):** 10 taze geçerli oturum, `--rep 11` … `20`, tohum `20261221`. Aşama A'nın sonucu bunları etkilemez; yalnızca istem düzeltilirse B, düzeltilmiş metinle koşar.
@@ -25,6 +25,8 @@
 - Eşik tutmazsa senaryo daha fazla zorlanmaz ve sonuç olduğu gibi raporlanır (§4.4). Birincil sonucun değişmesi bundan sonra verilecek ayrı bir karardır: Ege ve Deniz birlikte verir, gerekçesiyle ön kayda yazılır.
 
 **Durdurma:** Ara sonuca bakılarak durulmaz ve ayar değişmez. Geçersiz oturum saklanır, sayılır ve baştan koşulur. Runner var olan bir `run_id`'nin üzerine yazmadığı için yeniden koşum yeni numara alır: Ege `r31`'den, Deniz `r41`'den başlayarak. Geçersizliğin nedeni yeniyse o makinenin kuyruğu durur, önce neden incelenir. Kota her hesapta ayrı: 5 saatlik pencere %70'i geçince sıfırlanması beklenir, haftalık pay %60'ı geçerse kuyruk durur.
+
+**Protokolden önceki kurulum denemesi (sayılmaz):** 20 Aralık öğleden sonra Ege'nin makinesinde, protokol ve #55/#59 birleşmeden önce, `ea2cb94`'te `r1`–`r3` numaralarıyla üç oturum başlatıldı. Üçü de `aborted_smoke` ile durdu (0 tur; duman testinde `401 Invalid bearer token`, token konteynere verilmemişti). Ajan hiç çalışmadı, değerlendirme yapılmadı; klasörleri `data/raw` dışına alındı. Numaralar bu yüzden boş, A aynı numaralarla koşar.
 
 **Kapsam dışı:** Antigravity (§4: K0 denemesi yalnızca Claude Code), Wiki (ADR-0023), 5 Aralık'taki 10 oturum.
 
