@@ -46,6 +46,7 @@ class RunMeta(_Model):
     guard: dict[str, Any] | None = None
     runner_commit: str  # the repo's HEAD, with "+dirty" for uncommitted changes
     started_at: AwareDatetime
+    fresh_turns: bool = False  # exploration: each turn a new conversation (no --resume)
 
 
 class Preflight(_Model):

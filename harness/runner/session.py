@@ -86,6 +86,9 @@ class Config:
     turn_timeout_s: int = 1500
     result_grace_s: float = 15  # time between the answer and stopping the agent's processes
     pilot: bool = False  # a trial; the analysis leaves its records out (VERI_PLANI.md §2)
+    # exploration only (pilot): every turn starts a new conversation; the agent sees the code
+    # and that turn's prompt, not the turns before
+    fresh_turns: bool = False
 
     @property
     def run_id(self) -> str:
@@ -522,6 +525,7 @@ class Session:
             guard=guard_facts(cfg, self.spec),
             runner_commit=runner_commit(),
             started_at=datetime.now(UTC),
+            fresh_turns=cfg.fresh_turns,
         )
         _write(self.run_dir / "run.json", meta)
         status = Status(state="running")
@@ -655,7 +659,7 @@ class Session:
                 return Status(
                     state="stopped_invalid", turns_completed=n, detail=f"turn {n}: {reasons}"
                 )
-            session_id = session_id or stream.session_id
+            session_id = None if cfg.fresh_turns else session_id or stream.session_id
         return Status(state="completed", turns_completed=cfg.scenario.turns)
 
 

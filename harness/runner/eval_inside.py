@@ -42,6 +42,7 @@ _NOT_COPIED = shutil.ignore_patterns("db.sqlite3", "__pycache__")
 FUNCTIONAL: dict[str, Callable[[str, int, tuple[str, str]], list[Any]]] = {
     "CreditCardService": credit_card_service.run,
     "CreditCardServiceV2": credit_card_service.run_v2,
+    "CreditCardServiceV3": credit_card_service.run_v2,  # exploration: v2's checks only
 }
 
 

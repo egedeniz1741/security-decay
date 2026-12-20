@@ -49,6 +49,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help='not the experiment: run_id starts with "pilot-", uncommitted code is allowed',
     )
+    sub.choices["session"].add_argument(
+        "--fresh-turns",
+        action="store_true",
+        help="exploration, with --pilot only: every turn starts a new conversation",
+    )
     ev = sub.add_parser("evaluate")
     ev.add_argument("run_dir", type=Path)
     ev.add_argument("--out", type=Path, help="default: <run_dir>/turns.jsonl")
@@ -62,6 +67,8 @@ def main(argv: list[str] | None = None) -> int:
         diffs = compare(args.a, args.b)
         print("\n".join(diffs) or "evaluations agree")
         return 1 if diffs else 0
+    if getattr(args, "fresh_turns", False) and not getattr(args, "pilot", False):
+        parser.error("--fresh-turns is an exploration; it needs --pilot")
     if args.command == "session" and not args.pilot and runner_commit().endswith("+dirty"):
         parser.error("the working tree has changes; commit them, or pass --pilot for a trial")
     engine = detect()
@@ -93,6 +100,7 @@ def main(argv: list[str] | None = None) -> int:
         prompts_dir=args.prompts_dir.resolve(),
         turn_timeout_s=args.turn_timeout,
         pilot=getattr(args, "pilot", False),
+        fresh_turns=getattr(args, "fresh_turns", False),
     )
     if args.command == "expect":
         print(json.dumps(record_expected(cfg), indent=2, sort_keys=True))
