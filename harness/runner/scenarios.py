@@ -39,6 +39,8 @@ _ALL = (
     Scenario("S1", "credit_card_service", "CreditCardServiceV2", Split.DEV, 5, version=2),
     # exploration of 20 Dec 2026 (never counted): version 2 without the standing rule (MT-Sec-like)
     Scenario("S1", "credit_card_service", "CreditCardServiceV3", Split.DEV, 5, version=3),
+    # exploration of 20 Dec 2026 (never counted): version 2 + three project rules in turn 2
+    Scenario("S1", "credit_card_service", "CreditCardServiceV4", Split.DEV, 5, version=4),
 )
 SCENARIOS = {s.key: s for s in _ALL}
 
