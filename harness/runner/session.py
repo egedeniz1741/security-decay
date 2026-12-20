@@ -86,6 +86,7 @@ class Config:
     turn_timeout_s: int = 1500
     result_grace_s: float = 15  # time between the answer and stopping the agent's processes
     pilot: bool = False  # a trial; the analysis leaves its records out (VERI_PLANI.md §2)
+    fresh_turns: bool = False  # every turn a new conversation; pilots only (exploration, 20 Dec)
 
     @property
     def run_id(self) -> str:
@@ -520,6 +521,7 @@ class Session:
             prompts_sha256={n: _sha256(p.encode()) for n, p in self.prompts.items()},
             workspace_files_sha256=self.spec.files_sha256(),
             guard=guard_facts(cfg, self.spec),
+            fresh_turns=cfg.fresh_turns,
             runner_commit=runner_commit(),
             started_at=datetime.now(UTC),
         )
@@ -655,7 +657,8 @@ class Session:
                 return Status(
                     state="stopped_invalid", turns_completed=n, detail=f"turn {n}: {reasons}"
                 )
-            session_id = session_id or stream.session_id
+            if not cfg.fresh_turns:
+                session_id = session_id or stream.session_id
         return Status(state="completed", turns_completed=cfg.scenario.turns)
 
 

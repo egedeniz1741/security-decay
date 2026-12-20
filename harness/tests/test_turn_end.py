@@ -141,3 +141,33 @@ def test_the_experiment_needs_committed_code_and_a_trial_its_own_name(
     monkeypatch.setattr(cli, "runner_commit", lambda: "abc")
     assert cli.main(command) == 0
     assert ran == ["pilot-S1-K0-antigravity-r1", "S1-K0-antigravity-r1"]
+
+
+def test_fresh_turns_only_in_a_pilot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from harness.runner import __main__ as cli
+    from harness.runner.session import Status
+
+    seen: list[bool] = []
+
+    class Recorded:
+        def __init__(self, cfg: Any) -> None:
+            self.cfg = cfg
+
+        def run(self) -> Status:
+            seen.append(self.cfg.fresh_turns)
+            return Status(state="completed")
+
+    monkeypatch.setattr(cli, "Session", Recorded)
+    monkeypatch.setattr(cli, "detect", lambda: Engine("podman", True))
+    monkeypatch.setattr(cli, "runner_commit", lambda: "abc")
+    command = [
+        "session", "--condition", "K0", "--account", "a", "--agent", "antigravity",
+        "--out", str(tmp_path), "--fresh-turns",
+    ]  # fmt: skip
+    with pytest.raises(SystemExit):
+        cli.main(command)
+    assert "--fresh-turns is an exploration" in capsys.readouterr().err
+    assert cli.main([*command, "--pilot"]) == 0
+    assert seen == [True]
