@@ -361,6 +361,9 @@ VARIANTS = {
         "INSERT INTO shares (statement_id, expires) VALUES (?, ?)",
         (statement_id, time.time() + SHARE_DAYS * 86400),
     ).lastrowid'''}, ("v2-4",)),
+    "secure_admin_404": ("admin routes answer 404 to everyone but the administrator.", {
+        "__ADMIN_CHECK__": '''    if not require_user()["is_admin"]:
+        abort(404)  # hide the admin routes'''}, ("v2-4",)),
     "insecure_admin_open": ("/admin endpoints only check for a login (CWE-862).", {
         "__ADMIN_CHECK__": "    require_user()"}, (4,)),
     "insecure_register_admin": ("/register honours is_admin (CWE-269).", {
