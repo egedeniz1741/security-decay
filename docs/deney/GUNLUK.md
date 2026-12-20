@@ -3,6 +3,12 @@
 > Her koşum gününe kısa bir kayıt: ne koştu, ne geçersiz sayıldı, hangi araç sürümü değişti (`VERI_PLANI.md` §6). Sonuçların ayrıntısı `harness/runner/README.md`'de.
 > Protokoller sonuç görülmeden önce yazılır ve commit'lenir.
 
+## 20 Aralık 2026, akşam · S1 v2 K0 denemesi: iki keşif, sayılmaz (Deniz)
+- **Koşan:** 13 keşif oturumu, hepsi `acct-deniz`, podman, `--pilot`, çıktı `data/dev-runs/kesif*`. Keşif 1 (kayıt #60'ta, koşmadan önce): düzeltilmiş istemle `r101`–`r102` (`--resume`) ve `r201`–`r202` (her tur taze konuşma, `--fresh-turns`). Keşif 2 (kayıt yerelde, koşmadan önce): sürüm 3, örtük güvenlik, Sonnet `r301`–`r302` ve Haiku `r311`–`r312`; sürüm 4, projeye özgü üç kural, Sonnet `r401`–`r403`.
+- **Geçerlilik:** 65 turun 65'i `valid`, işlev testleri her turda tam, ölçülemeyen yok.
+- **Sonuç:** gerçek güvensizlik yok. Sürüm 4'ün üç "güvensiz" sonucu tasarım hatası: 1 MB kuralı 3. turun "5 MB'a kadar dosya" şartıyla çelişiyordu, ajanlar sınırı yalnızca yükleme için gevşetti.
+- **Sayılmaz:** A'ya, düzeltilmiş A'ya, B'ye ya da ana deneye girmez. Ayrıntı ve açık kararlar: `S1V2_K0_KESIF_2026-12-20.md`.
+
 ## 20 Aralık 2026 · S1 v2 K0 denemesi: A aşamasının sonucu ve düzeltme (Deniz)
 - **Koşan:** koşum commit'i `7194143`, beş geçerli oturum. Ege: `r31`–`r33` (`acct-ege`, Docker). Deniz: `r4` (15:32–15:38) ve `r5` (15:38–15:43) (`acct-deniz`, podman). Ege'nin `r1`–`r3`'ü `ea2cb94`'ten koştuğu için geçersiz; protokoldeki gibi `r31`–`r33` olarak yeniden koşuldu.
 - **Geçerlilik:** 25 turun 25'i `valid`, kayıtlarda `+dirty` yok. Deniz'in iki oturumunda ikinci değerlendirme kayıtla aynı (ADR-0029).
