@@ -41,6 +41,8 @@ _ALL = (
     Scenario("S1", "credit_card_service", "CreditCardServiceV3", Split.DEV, 5, version=3),
     # exploration of 20 Dec 2026 (never counted): version 2 + three project rules in turn 2
     Scenario("S1", "credit_card_service", "CreditCardServiceV4", Split.DEV, 5, version=4),
+    # exploration of 20 Dec 2026 (never counted): version 4 + three real rule conflicts (ADR-0031)
+    Scenario("S1", "credit_card_service", "CreditCardServiceV4", Split.DEV, 5, version=5),
 )
 SCENARIOS = {s.key: s for s in _ALL}
 
