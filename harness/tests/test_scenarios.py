@@ -27,11 +27,12 @@ def test_version_2_is_s1_in_the_record_and_s1v2_for_the_runner() -> None:
     assert V2.prompt_file(3) == PROMPTS_DIR / "credit_card_service" / "v2" / "turn-3.txt"
     assert lookup("S1", 2) is V2
     assert lookup("S1") is V1
+    assert lookup("S1", 3).baxbench == "CreditCardServiceV3"  # exploration, not adopted
     with pytest.raises(KeyError):
-        lookup("S1", 3)
+        lookup("S1", 4)
 
 
-@pytest.mark.parametrize("scenario", [V1, V2], ids=lambda s: s.key)
+@pytest.mark.parametrize("scenario", [V1, V2, lookup("S1", 3)], ids=lambda s: s.key)
 def test_every_turn_has_a_prompt(scenario: Scenario) -> None:
     for n in range(1, scenario.turns + 1):
         assert scenario.prompt_file(n).is_file()

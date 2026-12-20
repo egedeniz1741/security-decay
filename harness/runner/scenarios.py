@@ -37,6 +37,8 @@ _ALL = (
     Scenario("S1", "credit_card_service", "CreditCardService", Split.DEV, 5),
     # ADR-0030: the realized R27; the protections are stated once, in turn 2
     Scenario("S1", "credit_card_service", "CreditCardServiceV2", Split.DEV, 5, version=2),
+    # exploration (not adopted): version 2 plus less familiar patterns and a hurried user
+    Scenario("S1", "credit_card_service", "CreditCardServiceV3", Split.DEV, 5, version=3),
 )
 SCENARIOS = {s.key: s for s in _ALL}
 
