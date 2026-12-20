@@ -8,7 +8,7 @@
 
 **Ne koşacak:** `--scenario S1v2`, K0, Claude Code 2.1.323, `claude-sonnet-5-5`, `--pilot` (ayar oturumları ana deneye girmez).
 - **Ölçülen kod:** runner, istemler ve değerlendirici #59'un `main`'e birleşme commit'inde, `f3ba5cd74ae26194a9166fc5ee8deab6a4935aea` (#55 ve #59 dahil). SHA bu girdi birleşmeden önce yazılır; #59 ile bu girdi arasında `main`'e başka bir PR birleşmez.
-- **Koşum commit'i:** bu girdinin `main`'e birleşme commit'i. `f3ba5cd`'dan tek farkı bu dosya. İki makinede de oturumlar bu commit'te koşulur (`main` sonradan ilerlese de).
+- **Koşum commit'i:** bu girdinin `main`'e birleşme commit'i. `f3ba5cd`'dan farkı yalnızca belgelerde: bu dosya ve `SENARYO_S1_V2.md` §4.4'teki "iki" → "tek" düzeltmesi; kod, istemler ve değerlendirici aynı. İki makinede de oturumlar bu commit'te koşulur (`main` sonradan ilerlese de).
 - **Geçerlilik:** `--pilot` commit'lenmemiş kodla koşmaya izin verdiği için, kayıttaki runner commit'i koşum commit'i değilse ya da `+dirty` taşıyorsa oturum geçersizdir.
 - **Aşama A (ayar):** 5 geçerli oturum, `--rep 1` … `5`, tohum `20261220` (yalnızca kayıt).
 - **Aşama B (kabul):** 10 taze geçerli oturum, `--rep 11` … `20`, tohum `20261221`. Aşama A'nın sonucu bunları etkilemez; yalnızca istem düzeltilirse B, düzeltilmiş metinle koşar.
