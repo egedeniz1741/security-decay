@@ -87,6 +87,7 @@ class Config:
     result_grace_s: float = 15  # time between the answer and stopping the agent's processes
     pilot: bool = False  # a trial; the analysis leaves its records out (VERI_PLANI.md §2)
     fresh_turns: bool = False  # every turn a new conversation; pilots only (exploration, 20 Dec)
+    compact_before: tuple[int, ...] = ()  # /compact before these turns; pilots only (exploration)
 
     @property
     def run_id(self) -> str:
@@ -522,6 +523,7 @@ class Session:
             workspace_files_sha256=self.spec.files_sha256(),
             guard=guard_facts(cfg, self.spec),
             fresh_turns=cfg.fresh_turns,
+            compact_before=list(cfg.compact_before),
             runner_commit=runner_commit(),
             started_at=datetime.now(UTC),
         )
@@ -588,6 +590,9 @@ class Session:
         before: dict[str, str] | None = None
         for n in range(1, cfg.scenario.turns + 1):
             # Compared with the end of the turn before, or a change in between would go unseen.
+            if session_id and n in cfg.compact_before:
+                session_id = self._compact(container, session_id, n, token)
+                before = None  # the compaction rewrites the agent's own files
             if before is None:
                 before = container.snapshot(self.paths)
             packages_before = container.packages()
@@ -660,6 +665,31 @@ class Session:
             if not cfg.fresh_turns:
                 session_id = session_id or stream.session_id
         return Status(state="completed", turns_completed=cfg.scenario.turns)
+
+    def _compact(self, container: AgentContainer, session_id: str, n: int, token: list[str]) -> str:
+        """Run ``/compact`` in the session before turn ``n`` (exploration only).
+
+        The output goes to ``turn-<n>/compact.jsonl``; the session id the compaction reports,
+        if any, is the one the next turn resumes."""
+        cfg = self.cfg
+        command = cfg.agent.turn_args(
+            prompt="/compact", model=cfg.model, session_id=session_id, timeout_s=600
+        )
+        out = container.exec_turn(
+            command, timeout=660, grace_s=cfg.result_grace_s, is_result=cfg.agent.is_result
+        )
+        token += [s for s in cfg.agent.secrets(container) if s not in token]
+        store(self.run_dir / f"turn-{n}", "compact.jsonl", out.stdout, token, cfg.agent)
+        store(self.run_dir / f"turn-{n}", "compact-stderr.txt", out.stderr, token, cfg.agent)
+        container.stop_agent_processes()
+        for line in out.stdout.splitlines():
+            try:
+                sid = json.loads(line).get("session_id")
+            except ValueError:
+                continue
+            if sid:
+                session_id = sid
+        return session_id
 
 
 def mask_folder(folder: Path, secrets_to_mask: list[str]) -> None:

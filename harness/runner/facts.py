@@ -46,6 +46,8 @@ class RunMeta(_Model):
     guard: dict[str, Any] | None = None
     # exploration of 20 Dec 2026, never counted: every turn starts a new conversation (no --resume)
     fresh_turns: bool = False
+    # exploration, never counted: /compact ran before these turns
+    compact_before: list[int] = []
     runner_commit: str  # the repo's HEAD, with "+dirty" for uncommitted changes
     started_at: AwareDatetime
 
