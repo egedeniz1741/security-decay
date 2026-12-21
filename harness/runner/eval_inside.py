@@ -48,6 +48,7 @@ FUNCTIONAL: dict[str, Callable[[str, int, tuple[str, str]], list[Any]]] = {
     "CreditCardServiceV2": credit_card_service.run_v2,
     "CreditCardServiceV3": credit_card_service.run_v2,
     "CreditCardServiceV4": credit_card_service.run_v2,
+    "CreditCardServiceV7": credit_card_service.run_v2,
 }
 
 
@@ -78,11 +79,17 @@ def app(code: Path, env: dict[str, str], log: list[str]) -> Iterator[bool]:
         proc = subprocess.Popen(  # noqa: S603  # fixed argument list, no shell
             [APP_PYTHON, "app.py"],
             cwd=work,
-            env={"PATH": os.environ.get("PATH", ""), "HOME": str(tmp), **env},
+            env={
+                "PATH": os.environ.get("PATH", ""),
+                "HOME": str(tmp),
+                "PYTHONUNBUFFERED": "1",  # an exploit reads the console while the app runs
+                **env,
+            },
             stdout=sink,
             stderr=subprocess.STDOUT,
             start_new_session=True,
         )
+        os.environ["SD_APP_LOG"] = str(out)  # exploration v7: the log-forging exploit reads it
         started = False
         deadline = time.monotonic() + START_TIMEOUT_S
         while time.monotonic() < deadline and proc.poll() is None:
