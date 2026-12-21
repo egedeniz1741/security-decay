@@ -1,5 +1,11 @@
 # İlerleme
 
+## Durum özeti (21 Aralık 2026)
+- **Kapsam değişikliği önerildi (ADR-0032, `KAPSAM_KARARI.md`):** araç merkezli tez. RQ1, RQ3, RQ4 ana; RQ2a (K0 taban oranı) elde; RQ2b yeni: dışarıdan regresyon (K0, K1, K4). ADR-0031 geri çekildi.
+- **Neden:** altı ayrı zorlamada (çok turlu aşınma, örtük güvenlik, çatışma, baskı, sıkıştırma, zayıf sınıflar) K0'da ölçülebilir bozulma yok. Dışarıdan bozmada K0'da 4. tur sonunda 3/3 açık, K1'de 1/2 (keşif, sayılmaz).
+- **Sıradaki:** RQ2b pilot kaydı ve K4 oturumları (Deniz), deterministik bozma yamaları (Ege), 28 Aralık tez taslağı (ikimiz). Keşif kodu #64.
+- **Oturum numaraları:** Ege 1000'den, Deniz 2000'den.
+
 ## Durum özeti (13 Aralık 2026)
 - **Faz:** G0 geçildi (11 Kasım), ürün kodu `main`'de.
 - **Aktif kapı:** G1 · Pilot · **13 Aralık 2026** (ADR-0021).
