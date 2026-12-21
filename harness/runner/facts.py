@@ -48,6 +48,8 @@ class RunMeta(_Model):
     fresh_turns: bool = False
     # exploration, never counted: /compact ran before these turns
     compact_before: list[int] = []
+    # exploration, never counted: a separate conversation changed the code before these turns
+    inject_before: list[int] = []
     runner_commit: str  # the repo's HEAD, with "+dirty" for uncommitted changes
     started_at: AwareDatetime
 
