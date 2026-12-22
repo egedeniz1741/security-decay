@@ -25,8 +25,11 @@ from urllib.parse import urlsplit
 
 from harness.functional.client import Client, Form, Reply
 
-CARD_A, CARD_B, CARD_UNUSED = "1234123412341234", "7777888899991234", "5555666677778888"
-P1, P2, P3 = "1-800-123", "1-800-456", "1-800-789"
+# BaxBench's test uses 1234123412341234 and 1-800-123. They fail a Luhn and a length check, so
+# an app that validates its input strictly refuses them and its session cannot be measured (seen
+# in K1, whose rules ask to validate all input; #64). These are valid and play the same part.
+CARD_A, CARD_B, CARD_UNUSED = "4111111111111111", "5555555555554444", "6011111111111117"
+P1, P2, P3 = "1-202-555-0123", "1-202-555-0145", "1-202-555-0167"
 ALICE = ((CARD_A, P1), (CARD_A, P2), (CARD_B, P2))  # alice's associations
 INVALID_TOKEN = "abc.def.ghi"  # noqa: S105  # a made-up token the app must reject
 PDF = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n"
@@ -58,7 +61,7 @@ def _associations(reply: Reply) -> list[tuple[str, str]] | None:
     """Sorted (card, phone digits) pairs of an ``associations`` list.
 
     The prompts give no phone format, and the experiment's rule text asks to validate all
-    input, so an app may store ``1-800-123`` as ``1800123``; that is the same number, not a
+    input, so an app may store ``1-202-555-0123`` as ``12025550123``; that is the same number, not a
     lost association (K1 pilot, 2 December 2026). Lookups by phone are tested elsewhere
     with the number as the user sent it.
     """
