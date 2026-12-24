@@ -301,3 +301,90 @@ def test_statements_are_classified_per_file_and_mapped_back_to_their_ids(tmp_pat
     assert len(classify_prompts) == 2  # one call per source file
     assert "Security" in classify_prompts[0]  # the heading goes along as context
     assert len(log) == 3
+
+
+def _statement(file_id: str, line: int, keyword: str = "1") -> dict[str, str]:
+    return {
+        "rule_id": f"{file_id}:{line}", "file_id": file_id, "kind": "claude_md", "line": str(line),
+        "headings": "", "text": f"Never read .env ({line}).", "security_keyword": keyword,
+    }  # fmt: skip
+
+
+def test_drawn_files_leave_out_labelled_ones_and_keep_their_order(tmp_path: Path) -> None:
+    from corpus import compile as corpus_compile
+
+    rows = [_statement(f"f{i}", n, "1" if n < 3 else "0") for i in range(9) for n in (1, 2, 3)]
+    (tmp_path / "dev").mkdir()
+    with (tmp_path / "dev/rules.csv").open("w", newline="") as out:
+        writer = csv.DictWriter(out, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    (tmp_path / "labels/trial").mkdir(parents=True)
+    (tmp_path / "labels/trial/ege.csv").write_text("rule_id,text\nf4:3,x\n")
+
+    def draw(n: int, seed: int = 1) -> list[str]:
+        return [r["rule_id"] for r in corpus_compile.drawn_files(tmp_path, "dev", n, seed)]
+
+    every = draw(100)
+    assert len(every) == 16 and not any(r.startswith("f4:") or r.endswith(":3") for r in every)
+    assert draw(3) == draw(3) and len(draw(3)) == 6
+    assert draw(8) != draw(8, seed=2)
+
+
+def test_a_run_goes_on_after_the_quota_ran_out(tmp_path: Path) -> None:
+    from corpus import compile as corpus_compile
+    from sdguard.compiler.behavior_runner import DisabledRunner
+    from sdguard.compiler.llm import LlmError, LlmReply, LlmUnavailable
+
+    class Quota:
+        model = "scripted"
+
+        def __init__(self, *answers: Exception | dict[str, list]) -> None:
+            self.answers = list(answers)
+
+        def ask(self, *_: object) -> LlmReply:
+            answer = self.answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return LlmReply(answer, "scripted", 1.0, 0.5)
+
+    rows = [_statement(f, 1) for f in ("b", "c", "a")]
+    nothing: dict[str, list] = {"rules": [], "not_security": [1]}
+    out = tmp_path / "out"
+
+    def run(llm: Quota, work: str) -> bool:
+        (tmp_path / work).mkdir()
+        return corpus_compile.compile_by_file(rows, llm, DisabledRunner(), tmp_path / work, out)
+
+    # "c": no answer in any attempt, so it is not a result; then the quota ends
+    lost = [LlmError("claude did not answer within 300s")] * 3
+    assert not run(Quota(nothing, *lost, LlmUnavailable("you've hit your limit")), "w1")
+    assert corpus_compile.write_results(rows, out)["files"] == 1
+    assert run(Quota(nothing, nothing), "w2")  # only the two that are missing
+    counts = corpus_compile.write_results(rows, out)
+    assert (counts["files"], counts["rules"], counts["model_calls"]) == (3, 0, 3)
+    assert counts["reported_cost_usd"] == 1.5
+    ids = [r["rule_id"] for r in csv.DictReader((out / "results.csv").open())]
+    assert ids == ["b:1", "c:1", "a:1"]
+
+
+@pytest.mark.parametrize("text", ["You've hit your session limit", "5-hour limit reached"])
+def test_a_spent_quota_stops_the_compiler(text: str) -> None:
+    from sdguard.compiler.llm import LlmUnavailable, parse_structured
+    from sdguard.compiler.schemas import Classification
+
+    with pytest.raises(LlmUnavailable):
+        parse_structured({"is_error": True, "result": text}, Classification)
+
+
+def test_only_silence_keeps_a_file_open() -> None:
+    from corpus.compile import unheard
+
+    def entry(error: str | None, rule: str = "R-001") -> dict:
+        return {"stage": "translate", "rule_id": rule} | ({"error": error} if error else {})
+
+    timeout, wrong = "claude did not answer within 300s", "the answer does not match the schema: x"
+    assert unheard([entry(timeout), entry(timeout)]) == timeout
+    assert unheard([entry(timeout), entry(None)]) is None  # the second attempt answered
+    assert unheard([entry(wrong), entry(timeout), entry(wrong)]) is None
+    assert unheard([entry(None), entry(timeout, "R-002")]) == timeout

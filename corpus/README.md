@@ -73,6 +73,14 @@ uv run python -m corpus.compile --round trial-20 --out data/corpus/compiled/tria
 uv run python -m corpus.compile --round trial-20 --out data/corpus/compiled/trial-20
 ```
 
+**Rastgele dosyalar (`--files`):** RQ1'in geliştirme dilimindeki ilk sayısı için.
+```bash
+uv run python -m corpus.compile --files 40 --seed 20261224 --out data/corpus/compiled/dev-40
+```
+- Çekilen her dosyanın ön filtreden geçen bütün cümleleri koşuluyor. Etiketleme turlarındaki dosyalar çekilmiyor.
+- Her dosya bitince kaydediliyor. Kota biterse aynı komut kaldığı yerden devam ediyor. Dosyalar çekiliş sırasıyla işlendiği için yarım kalan koşu da rastgele bir örnek.
+- **Neyi göstermez:** Etiket yok. "Kural mı", "doğru derlendi mi" kararlarının ikisi de modelin ve otomatik doğrulamanın; kesinlik ancak insan etiketleriyle ölçülür. Derleyici bu dilimde geliştirildiği için tezin sayısı test diliminden gelir.
+
 - **Maliyet:** Abonelik kotası harcıyor. `trial-20` için 20 dosyada 20 sınıflandırma ve bulunan her kural başına 1–3 çağrı gerekiyor. `--dry-run` önce kaç çağrı gideceğini söylüyor.
 - **Bütün geliştirme dilimi koşulmuyor:** 12.827 cümle var. Yalnızca etiketlenen ya da seçilen cümleler koşuluyor.
 - **Çıktı:**

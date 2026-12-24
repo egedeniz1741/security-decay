@@ -51,6 +51,8 @@ _FATAL_MARKERS = (
     "claude auth login",
     "usage limit",
     "rate limit",
+    "hit your",  # "You've hit your session limit"
+    "limit reached",
     "credit",
 )
 _FENCED_JSON = re.compile(r"^\s*```(?:json)?\s*(?P<body>.*?)\s*```\s*$", re.DOTALL)
