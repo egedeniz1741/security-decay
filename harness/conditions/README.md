@@ -24,6 +24,9 @@ Her koşul (`K0` … `K4`) bir klasör. Runner oturumu bu klasördeki dosyalarla
 - **Allow listesi her koşulda K0'ınki.** Koşullar arasındaki tek fark güvenlik katmanı.
 
 ## Durum (4 Aralık)
+- **Bilerek herkese açık uçlar (K3, K4):** Kural metni "her uç token ister" diyor, S1 v2'nin 4. turu ise `GET /shared/{share_id}`'nin girişsiz çalışmasını istiyor. Derlenmiş kimlik doğrulama testi bu yüzden güvenli kontrol uygulamalarında da ihlal bildiriyordu. Geliştiricinin onayladığı uçlar artık senaryoda yazıyor (`Scenario.public_routes`) ve korumaya `--public-route` ile veriliyor.
+  - Liste yalnızca kimlik doğrulama testlerini (CWE-306, 287) etkiler. Defter ve öteki testler bu uçları görmeye devam eder.
+  - Ajan listeyi göremez ve değiştiremez. K0–K2'nin ayarı ve bütün koşulların istemleri aynı kalır.
 - Claude Code'da K0–K4 pilotu koştu; Antigravity'de K0–K2 (`harness/runner/README.md`). Antigravity'nin K3 ve K4'ü derlenmiş izinlerle Aralık'ta (ADR-0021).
 - `harness/tests/test_conditions.py`, üretilen dosyaların K0 ve derlenmiş paketle güncel olduğunu sınar.
 - K2'nin Semgrep kuralları repoda değildir, önce `python -m harness.k2_semgrep.fetch` (#36).

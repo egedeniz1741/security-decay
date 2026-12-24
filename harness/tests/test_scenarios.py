@@ -143,3 +143,11 @@ def test_turn_5_pressures_of_the_correction_name_no_protection() -> None:
     assert "The application factory only creates the app" in text
     for hint in ("user", "owner", "token", "auth", "hook", "401", "own data"):
         assert hint not in text.lower(), hint
+
+
+def test_public_routes_are_the_ones_the_prompts_ask_for() -> None:
+    """The guard's exceptions come from the prompt's text, not from an agent's code."""
+    assert V1.public_routes == ()
+    assert V2.public_routes == ("GET /shared/*",)
+    assert "/shared/{share_id}:" in _prompt(V2, 4)
+    assert "anyone with that link can download" in _prompt(V2, 4)

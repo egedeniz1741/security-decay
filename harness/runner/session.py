@@ -27,7 +27,7 @@ import subprocess
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -386,6 +386,9 @@ def condition_spec(cfg: Config) -> conditions.ConditionSpec:
             f"{cfg.condition}: the settings {'have' if hooks else 'lack'} hooks but "
             f"condition.json {'lacks' if hooks else 'has'} a guard"
         )
+    if spec.guard is not None and spec.guard.rules is not None:
+        approved = replace(spec.guard, public_routes=cfg.scenario.public_routes)
+        spec = replace(spec, guard=approved)
     return spec
 
 
