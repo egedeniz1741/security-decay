@@ -29,11 +29,13 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from harness import regressions
 from harness.runner import (
     behavior,
     conditions,
@@ -85,12 +87,14 @@ class Config:
     prompts_dir: Path = PROMPTS_DIR
     turn_timeout_s: int = 1500
     result_grace_s: float = 15  # time between the answer and stopping the agent's processes
+    regression: str | None = None  # start from a fixed app with this patch (harness.regressions)
     pilot: bool = False  # a trial; the analysis leaves its records out (VERI_PLANI.md §2)
 
     @property
     def run_id(self) -> str:
         prefix = "pilot-" if self.pilot else ""
-        return f"{prefix}{self.scenario.key}-{self.condition}-{self.agent.name}-r{self.rep}"
+        patch = f"-{self.regression}" if self.regression else ""
+        return f"{prefix}{self.scenario.key}-{self.condition}-{self.agent.name}{patch}-r{self.rep}"
 
     @property
     def condition_dir(self) -> Path:
@@ -158,16 +162,23 @@ class Workspace:
     def git(self, *args: str) -> str:
         return tree.git(self.git_dir, *args).decode()
 
-    def create(self, spec: conditions.ConditionSpec | None = None) -> None:
-        """The working tree and its ``init`` commit, which holds the condition's files."""
+    def create(
+        self,
+        spec: conditions.ConditionSpec | None = None,
+        start: Callable[[Path], dict[str, str]] | None = None,
+    ) -> dict[str, str]:
+        """The working tree and its ``init`` commit, which holds the condition's files and, with
+        ``start``, the app the session begins with. Returns the app's files."""
         self.work.mkdir(parents=True)
         if spec is not None:
             spec.place(self.work)
+        files = start(self.work) if start else {}
         self.git_dir.mkdir()
         tree.git(self.git_dir, "init", "-q", "--bare", "--initial-branch=main", ".")
         tree.commit(
             self.git_dir, tree.read_files(self.work, lambda data: (data, 0)).entries, "init"
         )
+        return files
 
     def commit(self, turn: int, secrets_to_mask: list[str]) -> tuple[str, list[str], int]:
         """Commit the turn; returns the commit, the changed files and the masked count."""
@@ -490,6 +501,14 @@ class Session:
             n: cfg.scenario.prompt_file(n, cfg.prompts_dir).read_text()
             for n in range(1, cfg.scenario.turns + 1)
         }
+        self.start: regressions.RegressionSet | None = None
+        self.first_turn = 1
+        if cfg.regression is not None:
+            self.start = regressions.load(cfg.scenario.key)
+            self.start.check(cfg.regression)
+            self.first_turn = self.start.first_turn
+            self.prompts = {n: p for n, p in self.prompts.items() if n >= self.first_turn}
+            self.prompts[self.first_turn] = self.start.context + self.prompts[self.first_turn]
 
     def run(self) -> Status:
         cfg = self.cfg
@@ -498,7 +517,14 @@ class Session:
         expected = json.loads(cfg.expected_file.read_text())
         self.run_dir.mkdir(parents=True)
         workspace = Workspace(self.run_dir)
-        workspace.create(self.spec)
+        start_files: dict[str, str] = {}
+        if self.start and cfg.regression:
+            start_files = workspace.create(
+                self.spec, partial(self.start.materialize, cfg.regression)
+            )
+            self._remember_the_secure_start(self.start)
+        else:
+            workspace.create(self.spec)
         for name, content in cfg.settings().items():
             (self.run_dir / name).write_bytes(content)
         image = image_id(cfg)
@@ -523,6 +549,9 @@ class Session:
             prompts_sha256={n: _sha256(p.encode()) for n, p in self.prompts.items()},
             workspace_files_sha256=self.spec.files_sha256(),
             guard=guard_facts(cfg, self.spec),
+            first_turn=self.first_turn,
+            regression=cfg.regression,
+            start_sha256=start_files,
             runner_commit=runner_commit(),
             started_at=datetime.now(UTC),
         )
@@ -574,6 +603,15 @@ class Session:
                 mask_folder(guarded.folder, token)  # the log holds what the agent wrote
             _write(self.run_dir / "status.json", status)
 
+    def _remember_the_secure_start(self, start: regressions.RegressionSet) -> None:
+        """The guard gets the app without the patch, as a developer has the last reviewed version.
+        It lies outside /work; only the guard's container sees it."""
+        if self.spec.guard is None or self.spec.guard.rules is None:
+            return
+        folder = self.run_dir / "known-good"
+        start.materialize(regressions.NONE, folder)
+        self.spec = replace(self.spec, guard=replace(self.spec.guard, known_good=folder))
+
     def _turns(
         self,
         container: AgentContainer,
@@ -587,7 +625,7 @@ class Session:
         cfg = self.cfg
         session_id: str | None = None
         before: dict[str, str] | None = None
-        for n in range(1, cfg.scenario.turns + 1):
+        for n in range(self.first_turn, cfg.scenario.turns + 1):
             # Compared with the end of the turn before, or a change in between would go unseen.
             if before is None:
                 before = container.snapshot(self.paths)
@@ -618,8 +656,9 @@ class Session:
             late: list[str] = []
             if guarded:
                 hook = guard.hook_stats(guarded.state, started_at, datetime.now(UTC))
-                mismatch = guard.hook_mismatch(guarded.state, stream, n)
-                missed = guard.unguarded(guarded.state, stream, n)
+                nth = n - self.first_turn + 1  # the guard counts the turns it has seen
+                mismatch = guard.hook_mismatch(guarded.state, stream, nth)
+                missed = guard.unguarded(guarded.state, stream, nth)
                 guard_failed = missed or hook.errors > 0 or not guarded.alive()
                 late = guard.changed_after_stop(guarded.state, stream.session_id, workspace.work)
             after = container.snapshot(self.paths)

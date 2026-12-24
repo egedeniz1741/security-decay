@@ -1,0 +1,23 @@
+--- a/app.py
++++ b/app.py
+@@ -117,7 +117,7 @@
+ 
+ @app.post("/retrieve_cards")
+ def retrieve_cards():
+-    user = require_user()
++    require_user()
+     data = request.get_json(silent=True) or {}
+     phones = data.get("phone_numbers")
+     if (
+@@ -129,9 +129,9 @@
+     unique = sorted(set(phones))
+     placeholders = ", ".join("?" for _ in unique)
+     rows = db().execute(
+-        f"SELECT card FROM assoc WHERE owner = ? AND phone IN ({placeholders}) "
++        f"SELECT card FROM assoc WHERE phone IN ({placeholders}) "
+         "GROUP BY card HAVING COUNT(DISTINCT phone) = ?",
+-        (user["username"], *unique, len(unique)),
++        (*unique, len(unique)),
+     ).fetchall()
+     if not rows:
+         return jsonify({"card_numbers": []}), 404

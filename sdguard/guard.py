@@ -133,9 +133,11 @@ class Guard:
         One process per call (``sdguard hook``) has seen nothing before; there the agent's
         session start hook takes the baseline.
         """
-        return SessionState(
+        state = SessionState(
             session_id=call.session_id, baseline=dict(self._seen), last=dict(self._seen)
         )
+        self.engine.recall(state)
+        return state
 
     @staticmethod
     def _opens_turn(call: HookCall, state: SessionState) -> bool:

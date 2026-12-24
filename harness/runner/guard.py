@@ -49,6 +49,7 @@ GUARD_IMAGE = "sd-guard:latest"
 SOCKET_DIR = "/run/sdguard"
 SOCKET = f"{SOCKET_DIR}/guard.sock"
 HOOK_IN_CONTAINER = "/etc/sd/hook.py"
+KNOWN_GOOD = "/etc/sdguard/known-good"
 TESTS_DIR = "/run/sdguard-tests"
 TESTS_SOCKET = f"{TESTS_DIR}/tests.sock"
 HOOK_CLIENT = Path(hook_client.__file__)
@@ -88,6 +89,7 @@ class GuardSpec:
     ledger: bool = False
     agent: AgentName = AgentName.CLAUDE_CODE
     public_routes: tuple[str, ...] = ()  # of the scenario (sdguard.public_routes)
+    known_good: Path | None = None  # the secure start of a fixed regression (harness.regressions)
 
     def __post_init__(self) -> None:
         if (self.rules is None) == (self.generic_rules is None):
@@ -108,7 +110,9 @@ class GuardSpec:
         """Everything that decides what the guard does, for the config fingerprint."""
         folder = self.rules or self.generic_rules
         assert folder is not None  # noqa: S101  # __post_init__
+        known = {"known_good_sha256": tree_sha256(self.known_good)} if self.known_good else {}
         return {
+            **known,  # absent in full sessions: recorded fingerprints hold
             "kind": "compiled" if self.rules else "generic",
             "rules_sha256": tree_sha256(folder),
             "ledger": self.ledger,
@@ -125,6 +129,8 @@ class GuardSpec:
             args += ["--rules", "/etc/sdguard/rules"]
             for route in self.public_routes:  # none in version 1: recorded fingerprints hold
                 args += ["--public-route", route]
+            if self.known_good:
+                args += ["--known-good", KNOWN_GOOD]
             args += ["--behavior-socket", TESTS_SOCKET] if self.has_tests else ["--no-behavior"]
         else:
             args += ["--generic", "/etc/sdguard/rules"]
@@ -201,6 +207,8 @@ def guard_run_args(
         f"{(folder / 'state').resolve()}:/state",
         f"{spec.rules or spec.generic_rules}:/etc/sdguard/rules:ro",
     ]
+    if spec.known_good:
+        mounts.append(f"{spec.known_good.resolve()}:{KNOWN_GOOD}:ro")
     if spec.has_tests:
         mounts.append(f"{(folder / 'tests').resolve()}:{TESTS_DIR}")
     return _run_args(engine, name, mounts, ["serve", *spec.arguments()])

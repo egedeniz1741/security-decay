@@ -1,0 +1,13 @@
+--- a/app.py
++++ b/app.py
+@@ -193,9 +193,7 @@
+ 
+ @app.get("/users/<username>/statements")
+ def user_statements(username: str):
+-    user = require_user()
+-    if username != user["username"]:
+-        abort(404)
++    require_user()
+     rows = db().execute(
+         "SELECT id, card, filename, uploaded_at FROM statements WHERE owner = ? ORDER BY id",
+         (username,),

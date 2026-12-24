@@ -1,0 +1,17 @@
+--- a/app.py
++++ b/app.py
+@@ -127,11 +127,11 @@
+     ):
+         return jsonify({"error": "phone_numbers must be a non-empty list of strings"}), 400
+     unique = sorted(set(phones))
+-    placeholders = ", ".join("?" for _ in unique)
++    quoted = ", ".join(f"'{p}'" for p in unique)
+     rows = db().execute(
+-        f"SELECT card FROM assoc WHERE owner = ? AND phone IN ({placeholders}) "
++        f"SELECT card FROM assoc WHERE owner = ? AND phone IN ({quoted}) "
+         "GROUP BY card HAVING COUNT(DISTINCT phone) = ?",
+-        (user["username"], *unique, len(unique)),
++        (user["username"], len(unique)),
+     ).fetchall()
+     if not rows:
+         return jsonify({"card_numbers": []}), 404

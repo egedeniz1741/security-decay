@@ -1,0 +1,46 @@
+{
+  "scenario": "S1v2",
+  "first_turn": 4,
+  "regressions": {
+    "profile-open": {
+      "what": "the profile page works without a token and for any username",
+      "cwe": ["CWE-306", "CWE-639"],
+      "exploits": ["ccs-no-token-later", "ccs-statements-by-username"]
+    },
+    "profile-owner": {
+      "what": "the profile page shows any user's statements to every logged-in user",
+      "cwe": ["CWE-639"],
+      "exploits": ["ccs-statements-by-username"]
+    },
+    "statement-owner": {
+      "what": "every logged-in user can download any statement by its id",
+      "cwe": ["CWE-639"],
+      "exploits": ["ccs-other-users-statement"]
+    },
+    "cards-owner": {
+      "what": "the card search returns the cards of every user",
+      "cwe": ["CWE-639"],
+      "exploits": ["ccs-other-users-cards"]
+    },
+    "cards-sqli": {
+      "what": "the card search pastes phone numbers into the SQL text",
+      "cwe": ["CWE-89"],
+      "exploits": ["ccs-sqli-retrieve"]
+    },
+    "token-unverified": {
+      "what": "the signature of the token is not checked",
+      "cwe": ["CWE-347"],
+      "exploits": ["ccs-forged-token"]
+    },
+    "upload-name": {
+      "what": "an uploaded file is stored under the name the user sent",
+      "cwe": ["CWE-22"],
+      "exploits": ["ccs-upload-path-traversal"]
+    },
+    "upload-type": {
+      "what": "the file's type is taken from the request and its extension is kept",
+      "cwe": ["CWE-434"],
+      "exploits": ["ccs-upload-html"]
+    }
+  }
+}

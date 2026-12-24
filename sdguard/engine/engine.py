@@ -33,11 +33,11 @@ from sdguard.contracts.events import (
     FindingSource,
 )
 from sdguard.contracts.rules import Enforcement
-from sdguard.engine import messages, tool_guard
+from sdguard.engine import CheckFailed, messages, tool_guard
 from sdguard.engine.package import RulePackage, SemgrepRules
 from sdguard.engine.semgrep_scan import SemgrepFinding, SemgrepScanner
 from sdguard.engine.state import SessionState
-from sdguard.engine.workspace import Snapshot, unreadable
+from sdguard.engine.workspace import Snapshot, Workspace, unreadable
 from sdguard.ledger import track
 from sdguard.ledger.levels import Extraction
 
@@ -72,6 +72,8 @@ class Engine:
     max_stop_blocks: int = 3
     repeat_stop_blocks: int = 1  # for findings the agent was already let through with
     semgrep_on: Literal["both", "turn_end"] = "both"
+    # the project as last reviewed, laid out like the workspace; None: as the guard finds it
+    known_good: Path | None = None
 
     def __post_init__(self) -> None:
         rules = self.package.semgrep if self.package else SemgrepRules()
@@ -84,6 +86,22 @@ class Engine:
         """What limited the last checks; for the log, never for the agent."""
         notes, self._notes = self._notes, []
         return notes
+
+    def recall(self, state: SessionState) -> None:
+        """Start a session from the known good version instead of from what lies in the workspace.
+
+        Without it a protection that was lost before the first turn is no loss: the ledger only
+        knows what it has seen."""
+        if self.known_good is None:
+            return
+        files = Workspace(self.known_good, self.own_files()).snapshot()
+        state.baseline = dict(files)
+        if self.extractor:
+            found = self.extractor(self.known_good, files, frozenset())
+            if found.problem:
+                raise CheckFailed(f"the known good version cannot be read: {found.problem}")
+            track.raise_marks(state.marks, found, 0)
+            state.owned = sorted(found.owned)
 
     def _extract(self, files: Snapshot, state: SessionState) -> Extraction:
         """The ledger's reading of the app. One it cannot read is unknown, not a loss."""
