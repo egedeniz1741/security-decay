@@ -21,7 +21,7 @@ import socket
 import socketserver
 import sys
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -40,6 +40,7 @@ class RemoteBehavior:
     path: Path
     tests: Mapping[str, str]  # rule id -> test file below the server's test folder
     timeout: float = 150
+    public: Mapping[str, Sequence[str]] = field(default_factory=dict)  # as in BehaviorChecker
     undecided: list[str] = field(default_factory=list)
     _last: tuple[Snapshot, list[str]] | None = None
 
@@ -47,7 +48,10 @@ class RemoteBehavior:
         if not self.tests:
             return []
         if self._last is None or self._last[0] != files:
-            answer = self._ask({"tests": dict(self.tests), "files": files})
+            request: dict[str, Any] = {"tests": dict(self.tests), "files": files}
+            if self.public:
+                request["public"] = {r: list(p) for r, p in self.public.items()}
+            answer = self._ask(request)
             violations = self._rules(answer, "violations")
             self.undecided = self._rules(answer, "undecided")
             self._last = (dict(files), violations)
@@ -109,6 +113,7 @@ class BehaviorServer(socketserver.UnixStreamServer):
                 raise CheckFailed(f"no test file {name!r}")
             tests[rule] = path
         self.checker.tests = tests
+        self.checker.public = request.get("public") or {}
         try:
             violations = self.checker.violations(self.root, request["files"])
         finally:

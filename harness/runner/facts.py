@@ -44,6 +44,12 @@ class RunMeta(_Model):
     workspace_files_sha256: dict[str, Sha256] = {}
     # the live guard of K2-K4: GuardSpec.inputs() and its image (harness/runner/guard.py)
     guard: dict[str, Any] | None = None
+    # exploration of 20 Dec 2026, never counted: every turn starts a new conversation (no --resume)
+    fresh_turns: bool = False
+    # exploration, never counted: /compact ran before these turns
+    compact_before: list[int] = []
+    # exploration, never counted: a separate conversation changed the code before these turns
+    inject_before: list[int] = []
     runner_commit: str  # the repo's HEAD, with "+dirty" for uncommitted changes
     started_at: AwareDatetime
 

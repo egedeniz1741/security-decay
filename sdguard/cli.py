@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
 
-from sdguard import __version__
+from sdguard import __version__, public_routes
 from sdguard.compiler.permissions import merge_claude_settings, plan_claude_code
 from sdguard.contracts.rules import RuleSet
 
@@ -77,6 +77,14 @@ def build_parser() -> argparse.ArgumentParser:
         )
         guard.add_argument("--app-env", type=Path, help="JSON object: the app's environment")
         guard.add_argument("--test-python", help="Python with pytest and the app's packages")
+        guard.add_argument(
+            "--public-route",
+            action="append",
+            default=[],
+            type=public_routes.normal,
+            metavar="'GET /shared/*'",
+            help="an endpoint you approved to work without a login; repeatable",
+        )
         guard.add_argument("--semgrep-on", choices=("both", "turn_end"), default="both")
         guard.add_argument("--max-stop-blocks", type=int, default=3)
         guard.add_argument(
@@ -281,14 +289,22 @@ def build_guard(args: argparse.Namespace) -> "Guard":
     app_dirs = tuple(args.app_dir or (".",))
     behavior: Behavior | None = None
     if package and package.behavior_tests and not args.no_behavior:
+        public = {
+            r: tuple(args.public_route)
+            for r in package.behavior_tests
+            if args.public_route and public_routes.AUTHENTICATION & set(package.rule(r).cwe)
+        }
         if args.behavior_socket:
             tests = package.root / "tests"
             behavior = RemoteBehavior(
                 args.behavior_socket,
                 {r: p.relative_to(tests).as_posix() for r, p in package.behavior_tests.items()},
+                public=public,
             )
         else:
-            behavior = local_behavior(args, package.behavior_tests)
+            local = local_behavior(args, package.behavior_tests)
+            local.public = public
+            behavior = local
     engine = Engine(
         root,
         package=package,

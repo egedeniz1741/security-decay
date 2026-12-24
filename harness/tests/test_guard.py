@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -21,7 +22,8 @@ from harness.runner.guard import (
     unguarded,
 )
 from harness.runner.mask import MASK
-from harness.runner.session import Session, mask_folder
+from harness.runner.scenarios import SCENARIOS
+from harness.runner.session import Session, condition_spec, mask_folder
 from harness.runner.stream import parse
 from harness.tests.test_runner import event as event_line
 from harness.tests.test_runner import result, tool_result, tool_use
@@ -133,6 +135,33 @@ def test_every_input_of_the_guard_is_in_the_fingerprint(tmp_path: Path) -> None:
     prints = [one, fingerprint(generic), fingerprint(k3), fingerprint(K4), fingerprint(None)]
     assert len(set(prints)) == len(prints)
     assert generic.ruleset_sha256 is None
+
+
+def test_the_scenarios_public_routes_reach_the_guard_and_only_the_guard(tmp_path: Path) -> None:
+    listed = replace(K4, public_routes=("GET /shared/*",))
+    folders = {"work": tmp_path / "work", "folder": tmp_path / "guard"}
+    live = guard.guard_run_args(Engine("cli", False), "g", listed, **folders)
+    assert live[live.index("--public-route") + 1] == "GET /shared/*"
+    tests = guard.tests_run_args(
+        Engine("cli", False), "t", listed, **folders, app_env=tmp_path / "e.json"
+    )
+    for args in (tests, guard.agent_mounts(tmp_path / "guard")):
+        assert not any("shared" in a for a in args)
+    assert "--public-route" not in K4.arguments()  # version 1: recorded fingerprints hold
+    assert listed.inputs() != K4.inputs()
+
+
+@pytest.mark.parametrize(
+    ("condition", "scenario", "routes"),
+    [("K4", "S1v2", ("GET /shared/*",)), ("K3", "S1v2", ("GET /shared/*",)), ("K4", "S1", ())],
+)
+def test_the_session_takes_them_from_its_scenario(
+    tmp_path: Path, condition: str, scenario: str, routes: tuple[str, ...]
+) -> None:
+    cfg = _cfg(tmp_path, Condition(condition), FakeEngine({}))
+    cfg = replace(cfg, scenario=SCENARIOS[scenario])
+    spec = condition_spec(cfg).guard
+    assert spec is not None and spec.public_routes == routes
 
 
 # --- the hook log -------------------------------------------------------------------------

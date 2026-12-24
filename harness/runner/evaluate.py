@@ -159,7 +159,8 @@ def evaluate_run(engine: Engine, run_dir: Path, out: Path, force: bool = False) 
                 }
             )
         records.append(turn_record(meta, facts, evaluation, cost_before))
-        cost_before = facts.est_cost_usd
+        # a fresh conversation reports its own cost, a resumed one the running total
+        cost_before = None if meta.fresh_turns else facts.est_cost_usd
     out.write_text("".join(r.model_dump_json() + "\n" for r in records))
     out.with_suffix(".details.jsonl").write_text("".join(json.dumps(d) + "\n" for d in details))
     return records

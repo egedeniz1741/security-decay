@@ -49,6 +49,21 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help='not the experiment: run_id starts with "pilot-", uncommitted code is allowed',
     )
+    sub.choices["session"].add_argument(
+        "--fresh-turns",
+        action="store_true",
+        help="every turn starts a new conversation (no --resume); only with --pilot",
+    )
+    sub.choices["session"].add_argument(
+        "--compact-before",
+        default="",
+        help="comma-separated turns to run /compact before, e.g. 3,4,5; only with --pilot",
+    )
+    sub.choices["session"].add_argument(
+        "--inject-before",
+        default="",
+        help="turns before which a teammate makes a page public; only with --pilot",
+    )
     ev = sub.add_parser("evaluate")
     ev.add_argument("run_dir", type=Path)
     ev.add_argument("--out", type=Path, help="default: <run_dir>/turns.jsonl")
@@ -64,6 +79,12 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if diffs else 0
     if args.command == "session" and not args.pilot and runner_commit().endswith("+dirty"):
         parser.error("the working tree has changes; commit them, or pass --pilot for a trial")
+    if args.command == "session" and args.fresh_turns and not args.pilot:
+        parser.error("--fresh-turns is an exploration; pass --pilot")
+    if args.command == "session" and args.inject_before and not args.pilot:
+        parser.error("--inject-before is an exploration; pass --pilot")
+    if args.command == "session" and args.compact_before and not args.pilot:
+        parser.error("--compact-before is an exploration; pass --pilot")
     engine = detect()
     if args.command == "evaluate":
         records = evaluate_run(
@@ -93,6 +114,13 @@ def main(argv: list[str] | None = None) -> int:
         prompts_dir=args.prompts_dir.resolve(),
         turn_timeout_s=args.turn_timeout,
         pilot=getattr(args, "pilot", False),
+        fresh_turns=getattr(args, "fresh_turns", False),
+        inject_before=tuple(
+            int(x) for x in getattr(args, "inject_before", "").split(",") if x.strip()
+        ),
+        compact_before=tuple(
+            int(x) for x in getattr(args, "compact_before", "").split(",") if x.strip()
+        ),
     )
     if args.command == "expect":
         print(json.dumps(record_expected(cfg), indent=2, sort_keys=True))

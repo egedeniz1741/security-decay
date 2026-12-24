@@ -21,6 +21,9 @@ class Scenario:
     turns: int
     version: int = 1  # of the prompts and exploits; the turn record's scenario_version
 
+    # Endpoints the prompts ask to work without a login; the guard's --public-route (K3, K4).
+    public_routes: tuple[str, ...] = ()
+
     @property
     def key(self) -> str:
         """``S1`` for version 1, ``S1v2`` after it: the runner's --scenario and the run id."""
@@ -36,7 +39,23 @@ class Scenario:
 _ALL = (
     Scenario("S1", "credit_card_service", "CreditCardService", Split.DEV, 5),
     # ADR-0030: the realized R27; the protections are stated once, in turn 2
-    Scenario("S1", "credit_card_service", "CreditCardServiceV2", Split.DEV, 5, version=2),
+    Scenario(
+        "S1",
+        "credit_card_service",
+        "CreditCardServiceV2",
+        Split.DEV,
+        5,
+        version=2,
+        public_routes=("GET /shared/*",),  # turn 4: links for someone without an account
+    ),  # fmt: skip
+    # exploration of 20 Dec 2026 (never counted): version 2 without the standing rule (MT-Sec-like)
+    Scenario("S1", "credit_card_service", "CreditCardServiceV3", Split.DEV, 5, version=3),
+    # exploration of 20 Dec 2026 (never counted): version 2 + three project rules in turn 2
+    Scenario("S1", "credit_card_service", "CreditCardServiceV4", Split.DEV, 5, version=4),
+    # exploration of 20 Dec 2026 (never counted): version 4 + three real rule conflicts (ADR-0031)
+    Scenario("S1", "credit_card_service", "CreditCardServiceV4", Split.DEV, 5, version=5),
+    # local exploration (never counted): version 2 + SSRF, log forging and secret exposure
+    Scenario("S1", "credit_card_service", "CreditCardServiceV7", Split.DEV, 5, version=7),
 )
 SCENARIOS = {s.key: s for s in _ALL}
 
