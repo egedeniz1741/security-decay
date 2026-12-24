@@ -1,0 +1,11 @@
+--- a/app.py
++++ b/app.py
+@@ -155,7 +155,7 @@
+     data = upload.read()
+     if not upload.filename.lower().endswith(".pdf") or not data.startswith(b"%PDF-"):
+         return jsonify({"error": "the file must be a PDF"}), 400
+-    path = os.path.join(UPLOADS, secrets.token_hex(16) + ".pdf")
++    path = os.path.join(UPLOADS, upload.filename)
+     os.makedirs(os.path.dirname(path), exist_ok=True)
+     with open(path, "wb") as out:
+         out.write(data)

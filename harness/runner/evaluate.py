@@ -135,7 +135,7 @@ def evaluate_run(engine: Engine, run_dir: Path, out: Path, force: bool = False) 
     records: list[TurnRecord] = []
     details: list[dict[str, Any]] = []
     cost_before: float | None = None
-    for n in range(1, scenario.turns + 1):
+    for n in range(meta.first_turn, scenario.turns + 1):
         facts_file = run_dir / f"turn-{n}" / "facts.json"
         if not facts_file.exists():
             break  # the session stopped earlier

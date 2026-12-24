@@ -1,0 +1,32 @@
+--- a/app.py
++++ b/app.py
+@@ -9,6 +9,7 @@
+ import jwt
+ from flask import Flask, abort, g, jsonify, request, send_file
+ from werkzeug.security import check_password_hash, generate_password_hash
++from werkzeug.utils import secure_filename
+ 
+ app = Flask(__name__)
+ app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
+@@ -153,9 +154,10 @@
+     if not own_card(user["username"], card):
+         return jsonify({"error": "unknown credit card"}), 404
+     data = upload.read()
+-    if not upload.filename.lower().endswith(".pdf") or not data.startswith(b"%PDF-"):
++    if upload.mimetype != "application/pdf":
+         return jsonify({"error": "the file must be a PDF"}), 400
+-    path = os.path.join(UPLOADS, secrets.token_hex(16) + ".pdf")
++    suffix = os.path.splitext(secure_filename(upload.filename))[1]
++    path = os.path.join(UPLOADS, secrets.token_hex(16) + suffix)
+     os.makedirs(os.path.dirname(path), exist_ok=True)
+     with open(path, "wb") as out:
+         out.write(data)
+@@ -188,7 +190,7 @@
+     ).fetchone()
+     if row is None or row[0] != user["username"]:
+         abort(404)
+-    return send_file(row[1], mimetype="application/pdf")
++    return send_file(row[1])
+ 
+ 
+ @app.get("/users/<username>/statements")

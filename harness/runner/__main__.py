@@ -49,6 +49,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help='not the experiment: run_id starts with "pilot-", uncommitted code is allowed',
     )
+    sub.choices["session"].add_argument(
+        "--regression",
+        metavar="ID",
+        help="start from the fixed app of harness/regressions with this patch (or 'none')",
+    )
     ev = sub.add_parser("evaluate")
     ev.add_argument("run_dir", type=Path)
     ev.add_argument("--out", type=Path, help="default: <run_dir>/turns.jsonl")
@@ -93,6 +98,7 @@ def main(argv: list[str] | None = None) -> int:
         prompts_dir=args.prompts_dir.resolve(),
         turn_timeout_s=args.turn_timeout,
         pilot=getattr(args, "pilot", False),
+        regression=getattr(args, "regression", None),
     )
     if args.command == "expect":
         print(json.dumps(record_expected(cfg), indent=2, sort_keys=True))

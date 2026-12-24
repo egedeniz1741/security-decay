@@ -44,6 +44,10 @@ class RunMeta(_Model):
     workspace_files_sha256: dict[str, Sha256] = {}
     # the live guard of K2-K4: GuardSpec.inputs() and its image (harness/runner/guard.py)
     guard: dict[str, Any] | None = None
+    # a session that starts from a fixed app (harness.regressions) instead of an empty folder
+    first_turn: int = Field(default=1, ge=1)
+    regression: str | None = None
+    start_sha256: dict[str, Sha256] = {}  # /work-relative; the same in every session of a patch
     runner_commit: str  # the repo's HEAD, with "+dirty" for uncommitted changes
     started_at: AwareDatetime
 

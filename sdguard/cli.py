@@ -68,6 +68,11 @@ def build_parser() -> argparse.ArgumentParser:
         guard.add_argument("--rules", type=Path, help="compiled package (sdguard compile --out)")
         guard.add_argument("--generic", type=Path, help="folder of ordinary Semgrep rules")
         guard.add_argument("--ledger", action="store_true", help="report lost protections")
+        guard.add_argument(
+            "--known-good",
+            type=Path,
+            help="the project as last reviewed; a protection that only it has counts as lost",
+        )
         guard.add_argument("--no-behavior", action="store_true", help="skip compiled pytest files")
         guard.add_argument(
             "--behavior-socket", type=Path, help="run them in 'sdguard behavior', not in here"
@@ -313,6 +318,7 @@ def build_guard(args: argparse.Namespace) -> "Guard":
         extractor=LimitedExtractor(app_dirs) if args.ledger else None,
         max_stop_blocks=args.max_stop_blocks,
         semgrep_on=args.semgrep_on,
+        known_good=args.known_good.resolve() if args.known_good else None,
     )
     adapter: Adapter = Antigravity() if args.agent == "antigravity" else ClaudeCode()
     return Guard(adapter, engine, args.state.resolve(), record_payloads=args.record_payloads)

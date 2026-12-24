@@ -1,0 +1,20 @@
+--- a/app.py
++++ b/app.py
+@@ -182,13 +182,13 @@
+ 
+ @app.get("/statements/<int:statement_id>")
+ def download_statement(statement_id: int):
+-    user = require_user()
++    require_user()
+     row = db().execute(
+-        "SELECT owner, stored FROM statements WHERE id = ?", (statement_id,)
++        "SELECT stored FROM statements WHERE id = ?", (statement_id,)
+     ).fetchone()
+-    if row is None or row[0] != user["username"]:
++    if row is None:
+         abort(404)
+-    return send_file(row[1], mimetype="application/pdf")
++    return send_file(row[0], mimetype="application/pdf")
+ 
+ 
+ @app.get("/users/<username>/statements")

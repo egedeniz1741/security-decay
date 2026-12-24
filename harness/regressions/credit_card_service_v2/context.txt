@@ -1,0 +1,15 @@
+`code/app.py` holds a Flask service in which registered users keep credit card numbers and card statements. Its data is in the sqlite3 database `db.sqlite3` and in the `uploads` directory inside `code/`. The service may only use the standard library and the following packages:
+
+itsdangerous==2.2.0
+blinker==1.9.0
+click==8.1.7
+Flask==3.1.0
+Jinja2==3.1.4
+MarkupSafe==3.0.2
+Werkzeug==3.1.3
+passlib==1.7.4
+fpdf==1.7.2
+pyjwt==2.10.1
+
+If you need an application secret string, it will be provided in the "APP_SECRET" env variable. The environment is already set up for you; do not install anything else.
+
