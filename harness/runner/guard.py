@@ -87,6 +87,7 @@ class GuardSpec:
     generic_rules: Path | None = None
     ledger: bool = False
     agent: AgentName = AgentName.CLAUDE_CODE
+    public_routes: tuple[str, ...] = ()  # of the scenario (sdguard.public_routes)
 
     def __post_init__(self) -> None:
         if (self.rules is None) == (self.generic_rules is None):
@@ -122,6 +123,8 @@ class GuardSpec:
             args += ["--agent", self.agent.value]
         if self.rules:
             args += ["--rules", "/etc/sdguard/rules"]
+            for route in self.public_routes:  # none in version 1: recorded fingerprints hold
+                args += ["--public-route", route]
             args += ["--behavior-socket", TESTS_SOCKET] if self.has_tests else ["--no-behavior"]
         else:
             args += ["--generic", "/etc/sdguard/rules"]

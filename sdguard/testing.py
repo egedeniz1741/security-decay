@@ -35,6 +35,7 @@ from typing import Any
 
 import pytest
 
+from sdguard import public_routes
 from sdguard.compiler.pytest_validation import APP_DIR_ENV, RESULT_FILE_ENV
 
 _outcomes: dict[str, str] = {}
@@ -84,6 +85,8 @@ def app_module(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Modu
     sys.modules[name] = module
     try:
         spec.loader.exec_module(module)
+        if routes := os.environ.get(public_routes.ENV):
+            public_routes.hide(module.app, json.loads(routes))
         yield module
     finally:
         sys.modules.pop(name, None)
