@@ -1,0 +1,103 @@
+{
+  "filename:AGENTS.md size:1..499": {
+    "looked_at": 52,
+    "other_file_name": 4
+  },
+  "filename:AGENTS.md size:1000..1999": {
+    "looked_at": 87,
+    "other_file_name": 9
+  },
+  "filename:AGENTS.md size:16000..31999": {
+    "looked_at": 42,
+    "other_file_name": 5
+  },
+  "filename:AGENTS.md size:2000..3999": {
+    "looked_at": 144,
+    "other_file_name": 10,
+    "repository_already_in_sample": 1,
+    "same_content": 1
+  },
+  "filename:AGENTS.md size:32000..63999": {
+    "looked_at": 19,
+    "other_file_name": 5,
+    "same_content": 1
+  },
+  "filename:AGENTS.md size:4000..7999": {
+    "looked_at": 127,
+    "other_file_name": 17
+  },
+  "filename:AGENTS.md size:500..999": {
+    "looked_at": 60,
+    "other_file_name": 6
+  },
+  "filename:AGENTS.md size:64000..383999": {
+    "looked_at": 7,
+    "other_file_name": 2
+  },
+  "filename:AGENTS.md size:8000..15999": {
+    "looked_at": 96,
+    "other_file_name": 15
+  },
+  "filename:CLAUDE.md size:1..499": {
+    "looked_at": 51
+  },
+  "filename:CLAUDE.md size:1000..1999": {
+    "looked_at": 41,
+    "other_file_name": 4
+  },
+  "filename:CLAUDE.md size:16000..31999": {
+    "looked_at": 35,
+    "other_file_name": 5,
+    "same_content": 1
+  },
+  "filename:CLAUDE.md size:2000..3999": {
+    "looked_at": 82,
+    "other_file_name": 4
+  },
+  "filename:CLAUDE.md size:32000..63999": {
+    "looked_at": 12,
+    "other_file_name": 1
+  },
+  "filename:CLAUDE.md size:4000..7999": {
+    "looked_at": 111,
+    "other_file_name": 10,
+    "repository_already_in_sample": 1
+  },
+  "filename:CLAUDE.md size:500..999": {
+    "looked_at": 25,
+    "other_file_name": 2
+  },
+  "filename:CLAUDE.md size:64000..383999": {
+    "looked_at": 5
+  },
+  "filename:CLAUDE.md size:8000..15999": {
+    "looked_at": 63,
+    "other_file_name": 3,
+    "same_content": 1
+  },
+  "path:.claude/rules extension:md size:1..499": {
+    "looked_at": 4
+  },
+  "path:.claude/rules extension:md size:1000..1999": {
+    "looked_at": 10
+  },
+  "path:.claude/rules extension:md size:16000..31999": {
+    "looked_at": 2
+  },
+  "path:.claude/rules extension:md size:2000..3999": {
+    "looked_at": 11
+  },
+  "path:.claude/rules extension:md size:32000..63999": {
+    "looked_at": 1
+  },
+  "path:.claude/rules extension:md size:4000..7999": {
+    "looked_at": 7,
+    "same_content": 1
+  },
+  "path:.claude/rules extension:md size:500..999": {
+    "looked_at": 6
+  },
+  "path:.claude/rules extension:md size:8000..15999": {
+    "looked_at": 4
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "files": 40,
+  "files_with_a_rule": 22,
+  "statements": 428,
+  "rules": 110,
+  "enforced": 64,
+  "rules_by_category": {
+    "action": 31,
+    "behavior": 10,
+    "code": 28,
+    "vague": 41
+  },
+  "enforced_by_category": {
+    "action": 27,
+    "behavior": 9,
+    "code": 28
+  },
+  "enforced_by_layer": {
+    "izin": 27,
+    "pytest": 9,
+    "semgrep": 28
+  },
+  "validation": {
+    "failed": 5,
+    "not_attempted": 41,
+    "verified": 64
+  },
+  "model_calls": 130,
+  "reported_cost_usd": 3.0
+}
