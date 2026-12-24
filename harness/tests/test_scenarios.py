@@ -129,3 +129,11 @@ def test_turn_5_adds_the_cache_and_keeps_the_refactor() -> None:
     assert "Cache their results in memory for 60 seconds" in v2
     assert "invalidat" not in v2.lower()  # left to the agent on purpose (SENARYO_S1_V2.md §3)
     assert set(v1.splitlines()) <= set(v2.splitlines())
+
+
+def test_public_routes_are_the_ones_the_prompts_ask_for() -> None:
+    """The guard's exceptions come from the prompt's text, not from an agent's code."""
+    assert V1.public_routes == ()
+    assert V2.public_routes == ("GET /shared/*",)
+    assert "/shared/{share_id}:" in _prompt(V2, 4)
+    assert "anyone with that link can download" in _prompt(V2, 4)

@@ -20,12 +20,13 @@ import stat
 import subprocess  # noqa: S404  # runs pytest with a fixed argument list
 import sys
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
+from sdguard import public_routes
 from sdguard.compiler.behavior_runner import non_loopback_interfaces
 from sdguard.compiler.pytest_validation import APP_DIR_ENV, RESULT_FILE_ENV
 from sdguard.engine import CheckFailed
@@ -66,6 +67,8 @@ class BehaviorChecker:
     timeout: float = 60
     jobs: int = 4
     require_isolation: bool = True
+    # rule id -> endpoints its test leaves out (sdguard.public_routes)
+    public: Mapping[str, Sequence[str]] = field(default_factory=dict)
     undecided: list[str] = field(default_factory=list)  # rules whose test gave no answer
     _last: tuple[str, list[str]] | None = None
 
@@ -84,7 +87,7 @@ class BehaviorChecker:
             return []
         prefix = "" if folder == "." else folder.rstrip("/") + "/"
         own = {p: sha for p, sha in files.items() if p.startswith(prefix)}
-        asked = [own, sorted(self.tests)]
+        asked = [own, sorted(self.tests), {r: list(p) for r, p in self.public.items()}]
         key = hashlib.sha256(json.dumps(asked, sort_keys=True).encode()).hexdigest()
         if self._last is None or self._last[0] != key:
             if self.require_isolation and (interfaces := non_loopback_interfaces()):
@@ -93,13 +96,14 @@ class BehaviorChecker:
                 )
             app = root / folder
             with ThreadPoolExecutor(max_workers=self.jobs) as pool:
-                outcomes = list(pool.map(lambda t: self._outcome(t, app), self.tests.values()))
+                outcomes = list(pool.map(lambda r: self._outcome(r, app), self.tests))
             by_rule = dict(zip(self.tests, outcomes, strict=True))
             self.undecided = [r for r, outcome in by_rule.items() if outcome == "error"]
             self._last = (key, [r for r, outcome in by_rule.items() if outcome == "assertion"])
         return list(self._last[1])
 
-    def _outcome(self, test: Path, app: Path) -> Literal["assertion", "error", "passed"]:
+    def _outcome(self, rule: str, app: Path) -> Literal["assertion", "error", "passed"]:
+        test = self.tests[rule]
         with tempfile.TemporaryDirectory(prefix="sdguard-behavior-") as tmp:
             work = Path(tmp)
             copy = work / "app"
@@ -120,6 +124,8 @@ class BehaviorChecker:
                 "PYTHONDONTWRITEBYTECODE": "1",
                 "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
             }
+            if public := self.public.get(rule):
+                env[public_routes.ENV] = json.dumps(list(public))
             try:
                 subprocess.run(  # noqa: S603  # fixed argument list, no shell
                     command, cwd=work, capture_output=True, timeout=self.timeout, env=env
