@@ -192,8 +192,8 @@ def compile_by_file(
 ) -> bool:
     """Compile the files not yet in ``out``; False when the model could not be reached.
 
-    A file with a question that got no answer (``unheard``) is not kept. Its rules would count as "cannot
-    be compiled" although the model was never heard."""
+    A file with a question that got no answer (``unheard``) is not kept. Its rules would count as
+    "cannot be compiled" although the model was never heard."""
     done = out / "files"
     done.mkdir(parents=True, exist_ok=True)
     order = list(dict.fromkeys(r["file_id"] for r in rows))
